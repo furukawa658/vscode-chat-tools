@@ -22,7 +22,10 @@ jobs:
           path: extensions/tsugi/bin/session-scan-*
           if-no-files-found: error
       - run: |
-          for extension in tsugi ne-memory eien makaseru pack; do
+          for extension in tsugi ne-memory eien makaseru yubisashi pack; do
+            if [ "$extension" != "pack" ]; then
+              test -s "extensions/$extension/dist/extension.js"
+            fi
             cp LICENSE extensions/$extension/LICENSE
             (cd extensions/$extension && ../../node_modules/.bin/vsce package --no-dependencies --skip-license)
           done
