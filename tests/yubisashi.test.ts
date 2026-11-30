@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { boundaryMarkdown, extractBoundaryPoints } from "../src/yubisashi/extractor";
+import { mapWithConcurrency } from "../src/yubisashi/concurrency";
 
 function points(source: string) {
   return extractBoundaryPoints("sample.ts", source);
@@ -83,5 +84,20 @@ describe("Yubisashi boundary extraction", () => {
     expect(markdown).toContain("| `1` | invalid");
     expect(markdown).toContain("| `2` | valid");
     expect(markdown).toContain("| `3` | invalid");
+  });
+
+  test("大量ファイル読取時も最大並列数を超えない", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const result = await mapWithConcurrency(Array.from({ length: 64 }, (_, index) => index), 8, async (index) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      active -= 1;
+      return index * 2;
+    });
+
+    expect(maxActive).toBeLessThanOrEqual(8);
+    expect(result).toEqual(Array.from({ length: 64 }, (_, index) => index * 2));
   });
 });

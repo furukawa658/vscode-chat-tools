@@ -5,6 +5,7 @@ import { classifyCoverage, coverageLabel, CoverageResult } from "./coverage";
 import { extractCSharpBoundaryPoints } from "./contracts";
 import { verifyFourTier } from "./workspace";
 import { BoundaryPoint, boundaryMarkdown, extractBoundaryPoints } from "./extractor";
+import { mapWithConcurrency } from "./concurrency";
 import { analyzePruning } from "./pruner";
 import { runFocusedDotnetTest, runFocusedVitest } from "./runner";
 import { boundaryScaffold } from "./scaffold";
@@ -110,7 +111,7 @@ export function activate(context: vscode.ExtensionContext) {
   const testTexts = async (document: vscode.TextDocument): Promise<Array<{ fileName: string; text: string }>> => {
     const max = vscode.workspace.getConfiguration("yubisashi", document.uri).get("maxTestFiles", 500);
     const files = [...await vscode.workspace.findFiles("**/*.{test,spec}.{ts,tsx}", "**/node_modules/**", max), ...await vscode.workspace.findFiles("**/*Tests.cs", "**/{bin,obj}/**", max)];
-    return Promise.all(files.slice(0, max).map(async (uri) => ({ fileName: uri.fsPath, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) })));
+    return mapWithConcurrency(files.slice(0, max), 8, async (uri) => ({ fileName: uri.fsPath, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) }));
   };
   const refresh = async (document: vscode.TextDocument) => {
     if (!["typescript", "typescriptreact", "csharp"].includes(document.languageId)) return;
@@ -134,7 +135,7 @@ export function activate(context: vscode.ExtensionContext) {
   if (root && existsSync(serverPath)) {
     const lm = vscode.lm as unknown as McpProviderApi;
     const Definition = (vscode as unknown as { McpStdioServerDefinition: new (label: string, command: string, args?: string[], env?: Record<string, string | number | null>, version?: string) => unknown }).McpStdioServerDefinition;
-    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.yubisashi-mcp", { provideMcpServerDefinitions: () => [new Definition("Yubisashi MCP", process.execPath, [serverPath, "--workspace", root], { ELECTRON_RUN_AS_NODE: "1" }, "0.2.0")] }));
+    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.yubisashi-mcp", { provideMcpServerDefinitions: () => [new Definition("Yubisashi MCP", process.execPath, [serverPath, "--workspace", root], { ELECTRON_RUN_AS_NODE: "1" }, "0.2.1")] }));
   }
 
   context.subscriptions.push(
