@@ -1,23 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Chizu codebase map icon">
   <defs>
-    <linearGradient id="sky" x1="24" y1="20" x2="232" y2="236" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#10233f"/>
-      <stop offset="0.55" stop-color="#1b5262"/>
-      <stop offset="1" stop-color="#0b1728"/>
+    <linearGradient id="frame" x1="24" y1="18" x2="232" y2="238" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16e0e8"/>
+      <stop offset="0.52" stop-color="#4f7cff"/>
+      <stop offset="1" stop-color="#f03ac6"/>
     </linearGradient>
-    <linearGradient id="map" x1="56" y1="54" x2="196" y2="204" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#f4d35e"/>
-      <stop offset="1" stop-color="#ff8f66"/>
+    <radialGradient id="space" cx="0" cy="0" r="1" gradientTransform="translate(92 62) rotate(57) scale(220)">
+      <stop stop-color="#18264a"/>
+      <stop offset="1" stop-color="#080b18"/>
+    </radialGradient>
+    <linearGradient id="map" x1="55" y1="68" x2="198" y2="190" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d8fbff"/>
+      <stop offset="0.5" stop-color="#79dfe8"/>
+      <stop offset="1" stop-color="#667cff"/>
     </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="256" height="256" rx="48" fill="url(#sky)"/>
-  <path d="M31 78c33-25 58-9 79-28 22-20 58-19 115-3M21 111c43-27 71-9 94-30 25-23 59-17 120 1M32 154c37-21 63-6 88-28 29-25 68-13 105 4M48 202c26-17 55-10 78-25 27-18 57-17 88-5" fill="none" stroke="#84d7ca" stroke-opacity=".24" stroke-width="7" stroke-linecap="round"/>
-  <path d="M54 65l42 18 34-26 38 18 34-12v135l-42 12-35-22-42 21-29-17V65z" fill="url(#map)" fill-opacity=".92" stroke="#fff5db" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M96 83v126M130 57v131M168 75v135" fill="none" stroke="#0b1728" stroke-opacity=".45" stroke-width="4"/>
-  <path d="M75 111l32 26 31-18 36 25 19-17" fill="none" stroke="#10233f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="75" cy="111" r="9" fill="#fff5db" stroke="#10233f" stroke-width="5"/>
-  <circle cx="107" cy="137" r="9" fill="#fff5db" stroke="#10233f" stroke-width="5"/>
-  <circle cx="138" cy="119" r="9" fill="#fff5db" stroke="#10233f" stroke-width="5"/>
-  <circle cx="174" cy="144" r="9" fill="#fff5db" stroke="#10233f" stroke-width="5"/>
-  <path d="M203 27l5 13 14 5-14 5-5 14-5-14-14-5 14-5 5-13z" fill="#fff5db"/>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#frame)"/>
+  <rect x="17" y="17" width="222" height="222" rx="40" fill="url(#space)" stroke="#c9fdff" stroke-opacity=".6" stroke-width="2"/>
+  <path d="M34 181 222 75M34 203 222 97M58 224 222 132" stroke="#5b6ca0" stroke-opacity=".28" stroke-width="2"/>
+  <circle cx="197" cy="53" r="15" fill="#f03ac6" opacity=".72"/>
+  <circle cx="203" cy="46" r="4" fill="#fff" opacity=".72"/>
+  <circle cx="49" cy="61" r="3" fill="#b9fbff"/>
+  <circle cx="219" cy="118" r="2.5" fill="#fff"/>
+  <circle cx="41" cy="147" r="2" fill="#f7b8ff"/>
+  <path d="M48 72 91 88 132 59 172 78 208 63 208 182 168 197 128 176 88 203 48 181Z" fill="url(#map)" stroke="#d9fdff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M91 88v115M132 59v117M172 78v119" fill="none" stroke="#11182d" stroke-opacity=".42" stroke-width="4"/>
+  <path d="m67 111 31 33 31-25 38 35 25-29" fill="none" stroke="#f03ac6" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+  <circle cx="67" cy="111" r="9" fill="#fff" stroke="#20e9ee" stroke-width="4" filter="url(#glow)"/>
+  <circle cx="98" cy="144" r="9" fill="#fff" stroke="#4f7cff" stroke-width="4" filter="url(#glow)"/>
+  <circle cx="129" cy="119" r="9" fill="#fff" stroke="#f03ac6" stroke-width="4" filter="url(#glow)"/>
+  <circle cx="167" cy="154" r="9" fill="#fff" stroke="#20e9ee" stroke-width="4" filter="url(#glow)"/>
+  <circle cx="192" cy="125" r="9" fill="#fff" stroke="#f03ac6" stroke-width="4" filter="url(#glow)"/>
+  <path d="M176 35c9 0 16 7 16 16s-7 16-16 16c-3 0-5-.5-7-2l-17 14-5-6 17-13c-3-3-4-6-4-9 0-9 7-16 16-16Z" fill="#f9f4e8" stroke="#101528" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="176" cy="51" r="6" fill="#20e9ee" filter="url(#glow)"/>
 </svg>
