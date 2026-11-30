@@ -30,9 +30,11 @@ for (const [source, destination] of [
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-typescript.wasm"), "tree-sitter-typescript.wasm"],
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-tsx.wasm"), "tree-sitter-tsx.wasm"],
 ]) copyFileSync(source, join(shitatameParsers, destination));
-const shitatameSvg = readFileSync(join("extensions", "shitatame", "icon.svg"), "utf8");
-writeFileSync(join("extensions", "shitatame", "icon.png"), new Resvg(shitatameSvg, { fitTo: { mode: "width", value: 256 } }).render().asPng());
-console.log("built shitatame server, parsers, and icon");
+for (const extension of ["shitatame", "chizu"]) {
+  const svg = readFileSync(join("extensions", extension, "icon.svg"), "utf8");
+  writeFileSync(join("extensions", extension, "icon.png"), new Resvg(svg, { fitTo: { mode: "width", value: 256 } }).render().asPng());
+}
+console.log("built shitatame server, parsers, and refreshed extension icons");
 
 const makaseruDist = join("extensions", "makaseru", "dist");
 mkdirSync(makaseruDist, { recursive: true });
