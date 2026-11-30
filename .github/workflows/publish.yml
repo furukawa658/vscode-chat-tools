@@ -13,19 +13,80 @@ on:
           - ne-memory
           - eien
           - makaseru
+          - shintoghi
           - pack
 jobs:
+  build-shintoghi:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: shintoghi-linux-x64
+            executable: shintoghi
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            asset: shintoghi-linux-arm64
+            executable: shintoghi
+          - os: macos-13
+            target: x86_64-apple-darwin
+            asset: shintoghi-darwin-x64
+            executable: shintoghi
+          - os: macos-14
+            target: aarch64-apple-darwin
+            asset: shintoghi-darwin-arm64
+            executable: shintoghi
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: shintoghi-win32-x64.exe
+            executable: shintoghi.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross compiler
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: sudo apt-get update && sudo apt-get install --yes gcc-aarch64-linux-gnu
+      - run: rustup target add ${{ matrix.target }}
+      - name: Build Rust binary
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        shell: bash
+        run: |
+          cargo build --release --target ${{ matrix.target }} --manifest-path extensions/shintoghi/rust-core/Cargo.toml
+          mkdir -p artifact
+          cp extensions/shintoghi/rust-core/target/${{ matrix.target }}/release/${{ matrix.executable }} artifact/${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shintoghi-binary-${{ matrix.target }}
+          path: artifact/${{ matrix.asset }}
+          if-no-files-found: error
   publish:
+    needs: build-shintoghi
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shintoghi-binary-*
+          path: extensions/shintoghi/bin
+          merge-multiple: true
+      - run: chmod +x extensions/shintoghi/bin/shintoghi-linux-* extensions/shintoghi/bin/shintoghi-darwin-*
       - uses: oven-sh/setup-bun@v2
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
       - run: bun install --frozen-lockfile
+      - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
       - run: bun run build
       - run: bun test
+      - name: Verify native package contents
+        run: |
+          test -x extensions/shintoghi/bin/shintoghi-linux-x64
+          test -x extensions/shintoghi/bin/shintoghi-linux-arm64
+          test -x extensions/shintoghi/bin/shintoghi-darwin-x64
+          test -x extensions/shintoghi/bin/shintoghi-darwin-arm64
+          test -f extensions/shintoghi/bin/shintoghi-win32-x64.exe
       # pack は依存先の公開後でないと失敗するため最後に公開する
       - name: Publish
         env:
@@ -33,7 +94,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru pack"
+            targets="tsugi ne-memory eien makaseru shintoghi pack"
           else
             targets="$TARGET_EXTENSION"
           fi
