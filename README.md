@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code drifts from basic-design documents.
+Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.
 
-Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, and Shitatame are seven focused VS Code extensions. Install them separately or get the development workflow from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Shitatame, and Chizu are eight focused VS Code extensions that support daily development and Copilot Chat workflows. Install them separately or get the full set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -15,7 +15,8 @@ Japanese: [README.ja.md](README.ja.md)
 | Shintoghi | AI-generated code compiles but does not match neighboring project structure |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
-| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the development workflow in one click |
+| [Chizu MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, and guarded impact-aware changes |
+| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the complete Copilot Chat workflow in one click |
 
 ## Development
 

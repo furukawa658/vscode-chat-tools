@@ -14,6 +14,7 @@ for (const [dir, entry] of [
   ["shintoghi", "src/shintoghi/extension-rust.ts"],
   ["yubisashi", "src/yubisashi/extension.ts"],
   ["shitatame", "src/shitatame/extension.ts"],
+  ["chizu", "src/chizu/extension.ts"],
 ]) {
   await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
   console.log(`built ${dir}`);
@@ -43,3 +44,13 @@ const yubisashiDist = join("extensions", "yubisashi", "dist");
 mkdirSync(yubisashiDist, { recursive: true });
 await build({ entryPoints: ["src/yubisashi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(yubisashiDist, "mcp-server.js"), minify: true });
 console.log("built yubisashi server");
+
+const chizuDist = join("extensions", "chizu", "dist");
+const chizuWasm = join(chizuDist, "wasm");
+mkdirSync(chizuWasm, { recursive: true });
+await build({ entryPoints: ["src/chizu/server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(chizuDist, "mcp-server.js"), minify: true });
+copyFileSync(join("node_modules", "web-tree-sitter", "tree-sitter.wasm"), join(chizuWasm, "tree-sitter.wasm"));
+for (const wasm of ["tree-sitter-typescript.wasm", "tree-sitter-tsx.wasm", "tree-sitter-javascript.wasm", "tree-sitter-python.wasm", "tree-sitter-c_sharp.wasm"]) {
+  copyFileSync(join("node_modules", "tree-sitter-wasms", "out", wasm), join(chizuWasm, wasm));
+}
+console.log("built chizu server and WASM parsers");

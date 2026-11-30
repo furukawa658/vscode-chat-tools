@@ -72,6 +72,7 @@ async function run() {
     tsugi: { id: "ShunsukeF.tsugi", commands: ["tsugi.handoff", "tsugi.split"] },
     eien: { id: "ShunsukeF.eien", commands: ["eien.start", "eien.stop", "eien.report"] },
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
+    chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
   };
   const definition = definitions[target];
   assert.ok(definition, `unknown target: ${target}`);
@@ -83,6 +84,13 @@ async function run() {
   for (const command of definition.commands) assert.ok(commands.includes(command), `${command} was not registered`);
 
   await delay(500);
+  if (target === "chizu") {
+    const extensionRoot = extension.extensionUri.fsPath;
+    for (const file of ["tree-sitter.wasm", "tree-sitter-typescript.wasm", "tree-sitter-tsx.wasm", "tree-sitter-javascript.wasm", "tree-sitter-python.wasm", "tree-sitter-c_sharp.wasm"]) {
+      assert.ok(existsSync(join(extensionRoot, "dist", "wasm", file)), `Chizu is missing ${file}`);
+    }
+    return;
+  }
   await installSessionFixtures(userDataDir);
 
   if (target === "tsugi") {

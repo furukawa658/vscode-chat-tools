@@ -16,6 +16,7 @@ on:
           - shintoghi
           - yubisashi
           - shitatame
+          - chizu
           - pack
 jobs:
   build-shintoghi:
@@ -101,7 +102,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu pack"
           else
             targets="$TARGET_EXTENSION"
           fi

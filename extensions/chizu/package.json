@@ -1,0 +1,61 @@
+{
+  "name": "chizu-mcp",
+  "displayName": "Chizu MCP - Codebase Map & Impact Tracing",
+  "description": "Give Copilot Chat a compact codebase map, symbol ranges, bounded source reads, and VS Code language-server caller trees before it edits your project.",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "mcp",
+    "copilot-chat",
+    "codebase-map",
+    "repository-map",
+    "code-intelligence",
+    "dependency-graph",
+    "call-graph",
+    "impact-analysis",
+    "language-server",
+    "ai-coding"
+  ],
+  "version": "0.1.0",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.chizu-mcp",
+        "label": "Chizu MCP"
+      }
+    ],
+    "commands": [
+      {
+        "command": "chizu.showStatus",
+        "title": "Chizu MCP: Show Status"
+      }
+    ],
+    "configuration": {
+      "title": "Chizu MCP",
+      "properties": {
+        "chizu.allowEdits": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow Chizu MCP editing tools to apply workspace edits after preview and validation."
+        }
+      }
+    }
+  },
+  "icon": "icon.png"
+}

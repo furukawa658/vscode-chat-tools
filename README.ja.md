@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Copilot Chatと日常の開発作業が途切れる場面を、7つの拡張機能でつなぐ。
+Copilot Chatと日常の開発作業が途切れる場面を、8つの拡張機能でつなぐ。
 
-コンテキストが限界に近づく前、夜間作業が途中で止まったとき、同じ修正指示を繰り返したとき、軽量エージェントへ作業を任せるとき、AI生成コードの構造を確かめるとき、境界値を確認するとき、コードと基本設計書の差分を追跡するときに使える。Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatameは責務を分ける。個別にも入れられるが、[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)なら一度にそろえられる。
+コンテキストが限界に近づく前、夜間作業が途中で止まったとき、同じ修正指示を繰り返したとき、軽量エージェントへ作業を任せるとき、AI生成コードの構造や境界値、基本設計書との差分、コードベースの影響範囲を確かめるときに使える。Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizuは責務を分ける。個別にも入れられるが、[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)なら一度にそろえられる。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
@@ -13,7 +13,8 @@ Copilot Chatと日常の開発作業が途切れる場面を、7つの拡張機�
 | Shintoghi | AIが書いたコードは通るが、同じフォルダーの実装構造から浮いている |
 | [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
-| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 7つの拡張機能をまとめて導入する |
+| [Chizu MCP](extensions/chizu/README.md) | VS Codeの地図・型・呼び出し元・依存関係を使い、影響を確認してから安全に変更する |
+| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 8つの拡張機能をまとめて導入する |
 
 ## 開発
 
