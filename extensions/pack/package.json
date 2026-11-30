@@ -1,7 +1,7 @@
 {
   "name": "vscode-chat-tools-pack",
-  "displayName": "Copilot Chat Power Pack: Tsugi, Eien, Ne, Makaseru & Shintoghi",
-  "description": "All-in-one Copilot Chat toolkit: context handoff, reusable rules, overnight automation, verified task delegation, and structural code-outlier detection.",
+  "displayName": "Copilot Chat Power Pack: Tsugi, Eien, Ne, Makaseru, Shintoghi & Yubisashi",
+  "description": "All-in-one Copilot Chat and developer toolkit: context handoff, reusable rules, overnight automation, verified task delegation, structural code-outlier detection, and deterministic boundary-value testing.",
   "version": "0.4.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
@@ -35,7 +35,8 @@
     "ShunsukeF.ne-memory",
     "ShunsukeF.eien",
     "ShunsukeF.makaseru-mcp",
-    "ShunsukeF.shintoghi"
+    "ShunsukeF.shintoghi",
+    "ShunsukeF.yubisashi"
   ],
   "icon": "icon.png"
 }

@@ -14,6 +14,7 @@ on:
           - eien
           - makaseru
           - shintoghi
+          - yubisashi
           - pack
 jobs:
   build-shintoghi:
@@ -94,11 +95,14 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi pack"
           else
             targets="$TARGET_EXTENSION"
           fi
           for e in $targets; do
+            if [ "$e" != "pack" ]; then
+              test -s "extensions/$e/dist/extension.js"
+            fi
             cp LICENSE extensions/$e/LICENSE
             (cd extensions/$e && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license)
           done

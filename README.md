@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Keep Copilot Chat moving: before context runs out, when a task stalls overnight, and after you have corrected the same thing too many times.
+Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after you have corrected the same thing too many times, and while checking exact test boundaries.
 
-Tsugi, Eien, Ne, Makaseru, and Shintoghi are five focused VS Code extensions that share the Copilot Chat workflow. Install them separately or get the full set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Shintoghi, and Yubisashi are six focused VS Code extensions that support daily development and Copilot Chat workflows. Install them separately or get the full set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -13,7 +13,8 @@ Japanese: [README.ja.md](README.ja.md)
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
 | Shintoghi | AI-generated code compiles but does not match neighboring project structure |
-| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the complete Copilot Chat workflow in one click |
+| [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
+| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the complete Copilot Chat and boundary-testing workflow in one click |
 
 ## Development
 

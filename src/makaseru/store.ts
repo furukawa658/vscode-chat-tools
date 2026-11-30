@@ -77,6 +77,15 @@ interface Question {
   answeredAt?: string;
 }
 
+interface FinalReport {
+  summary: string;
+  modifiedFiles: string[];
+  facts: Fact[];
+  assumptions: string[];
+  criteria: CriterionResult[];
+  actualChanges: string[];
+}
+
 interface TaskRecord extends DispatchInput {
   taskId: string;
   workspaceHash: string;
@@ -86,7 +95,7 @@ interface TaskRecord extends DispatchInput {
   attemptCount: number;
   questions: Question[];
   baseline: Record<string, string>;
-  finalReport?: Record<string, unknown>;
+  finalReport?: FinalReport;
   escalationReason?: string;
   createdAt: string;
   updatedAt: string;
@@ -367,42 +376,27 @@ export class MakaseruStore {
 
   async complete(input: CompleteInput): Promise<CompletionResult> {
     const taskBefore = await this.withDb((db) => this.requireChildTask(db, input.taskId, input.handoffToken));
-    if (!["IN_PROGRESS", "CREATED"].includes(taskBefore.status)) throw new Error(`TASK_STATUS_ERROR: ${taskBefore.status}`);
+    if (taskBefore.status !== "IN_PROGRESS") throw new Error(`TASK_STATUS_ERROR: ${taskBefore.status}`);
 
-    const reasons = this.validateSubmission(taskBefore, input);
-    const currentSnapshot = await this.captureWorkspaceSnapshot(taskBefore.allowedScope);
-    const actualChanges = this.changedPaths(taskBefore.baseline, currentSnapshot);
-    for (const changed of actualChanges) {
-      const full = resolve(this.workspaceRoot, changed);
-      if (existsSync(full)) {
-        try { resolveInside(this.workspaceRoot, changed); }
-        catch { reasons.push(`SYMLINK_ESCAPE: ${changed}`); }
-      }
-    }
-    if (taskBefore.kind === "INSPECT" && actualChanges.length > 0) reasons.push(`GIT_READONLY_VIOLATION: ${actualChanges.join(", ")}`);
-    const reported = new Set(input.modifiedFiles.map(normalizePath));
-    for (const changed of actualChanges) if (!reported.has(changed)) reasons.push(`UNREPORTED_CHANGE: ${changed}`);
-    for (const changed of actualChanges) if (!matchesScope(changed, taskBefore.allowedScope)) reasons.push(`SCOPE_VIOLATION: ${changed}`);
-    if ((taskBefore.kind === "EDIT" || taskBefore.kind === "DRAFT") && actualChanges.length === 0) reasons.push("GATE_NO_ACTUAL_CHANGE");
-    if (reasons.length === 0) reasons.push(...await this.runVerificationGates(taskBefore.verificationGates ?? [], actualChanges.length > 0));
+    const verification = await this.verifySubmission(taskBefore, input);
 
     return this.withDb((db) => {
       const task = this.requireChildTask(db, input.taskId, input.handoffToken);
       if (task.status !== taskBefore.status || task.attemptCount !== taskBefore.attemptCount || task.updatedAt !== taskBefore.updatedAt) throw new Error("TASK_CHANGED_DURING_VERIFICATION");
       task.attemptCount += 1;
       task.updatedAt = new Date().toISOString();
-      if (reasons.length > 0) {
+      if (verification.reasons.length > 0) {
         task.status = task.attemptCount >= task.maxAttempts ? "ESCALATED" : "IN_PROGRESS";
-        if (task.status === "ESCALATED") task.escalationReason = reasons.join(" | ");
+        if (task.status === "ESCALATED") task.escalationReason = verification.reasons.join(" | ");
       } else if (input.assumptions.length > 0) {
         task.status = "NEEDS_PARENT_REVIEW";
-        task.finalReport = { summary: input.summary, modifiedFiles: input.modifiedFiles, facts: input.facts, assumptions: input.assumptions, criteria: input.criteria, actualChanges };
+        task.finalReport = { summary: input.summary, modifiedFiles: input.modifiedFiles, facts: input.facts, assumptions: input.assumptions, criteria: input.criteria, actualChanges: verification.actualChanges };
       } else {
         task.status = "COMPLETED";
-        task.finalReport = { summary: input.summary, modifiedFiles: input.modifiedFiles, facts: input.facts, assumptions: [], criteria: input.criteria, actualChanges };
+        task.finalReport = { summary: input.summary, modifiedFiles: input.modifiedFiles, facts: input.facts, assumptions: [], criteria: input.criteria, actualChanges: verification.actualChanges };
       }
       this.writeTask(db, task);
-      return { taskId: task.taskId, status: task.status, attemptsUsed: task.attemptCount, reasons };
+      return { taskId: task.taskId, status: task.status, attemptsUsed: task.attemptCount, reasons: verification.reasons };
     });
   }
 
@@ -410,10 +404,18 @@ export class MakaseruStore {
     const taskBefore = await this.withDb((db) => this.requireParentTask(db, taskId, parentSecret));
     if (taskBefore.status !== "NEEDS_PARENT_REVIEW") throw new Error(`TASK_STATUS_ERROR: ${taskBefore.status}`);
     if (approve) {
-      const currentSnapshot = await this.captureWorkspaceSnapshot(taskBefore.allowedScope);
-      const actualChange = this.changedPaths(taskBefore.baseline, currentSnapshot).length > 0;
-      const gateReasons = await this.runVerificationGates(taskBefore.verificationGates ?? [], actualChange);
-      if (gateReasons.length > 0) throw new Error(`REVIEW_VERIFICATION_FAILED: ${gateReasons.join(" | ")}`);
+      if (!taskBefore.finalReport) throw new Error("REVIEW_VERIFICATION_FAILED: MISSING_FINAL_REPORT");
+      const submission: CompleteInput = {
+        taskId,
+        handoffToken: taskBefore.handoffToken,
+        summary: taskBefore.finalReport.summary,
+        modifiedFiles: taskBefore.finalReport.modifiedFiles,
+        facts: taskBefore.finalReport.facts,
+        assumptions: taskBefore.finalReport.assumptions,
+        criteria: taskBefore.finalReport.criteria,
+      };
+      const verification = await this.verifySubmission(taskBefore, submission);
+      if (verification.reasons.length > 0) throw new Error(`REVIEW_VERIFICATION_FAILED: ${verification.reasons.join(" | ")}`);
     }
     return this.withDb((db) => {
       const task = this.requireParentTask(db, taskId, parentSecret);
@@ -471,6 +473,39 @@ export class MakaseruStore {
       remainingAttempts: Math.max(0, task.maxAttempts - task.attemptCount),
       questions: task.questions,
     };
+  }
+
+  private async verifySubmission(task: TaskRecord, input: CompleteInput): Promise<{ reasons: string[]; actualChanges: string[] }> {
+    const reasons = this.validateSubmission(task, input);
+    const snapshotBeforeGates = await this.captureWorkspaceSnapshot(task.allowedScope);
+    let actualChanges = this.changedPaths(task.baseline, snapshotBeforeGates);
+    reasons.push(...this.validateWorkspaceChanges(task, input.modifiedFiles, snapshotBeforeGates, actualChanges));
+    if (reasons.length === 0) reasons.push(...await this.runVerificationGates(task.verificationGates ?? [], actualChanges.length > 0));
+
+    const snapshotAfterGates = await this.captureWorkspaceSnapshot(task.allowedScope);
+    const changedDuringVerification = this.changedPaths(snapshotBeforeGates, snapshotAfterGates);
+    if (changedDuringVerification.length > 0) reasons.push(`WORKSPACE_CHANGED_DURING_VERIFICATION: ${changedDuringVerification.join(", ")}`);
+    actualChanges = this.changedPaths(task.baseline, snapshotAfterGates);
+    return { reasons, actualChanges };
+  }
+
+  private validateWorkspaceChanges(task: TaskRecord, modifiedFiles: string[], snapshot: Record<string, string>, actualChanges: string[]): string[] {
+    const reasons: string[] = [];
+    const scopedUnsafePaths = Object.entries(snapshot)
+      .filter(([path, hash]) => hash === "<unsafe>" && matchesScope(path, task.allowedScope))
+      .map(([path]) => path);
+    for (const path of new Set([...actualChanges, ...scopedUnsafePaths])) {
+      if (existsSync(resolve(this.workspaceRoot, path))) {
+        try { resolveInside(this.workspaceRoot, path); }
+        catch { reasons.push(`SYMLINK_ESCAPE: ${path}`); }
+      }
+    }
+    if (task.kind === "INSPECT" && actualChanges.length > 0) reasons.push(`GIT_READONLY_VIOLATION: ${actualChanges.join(", ")}`);
+    const reported = new Set(modifiedFiles.map(normalizePath));
+    for (const changed of actualChanges) if (!reported.has(changed)) reasons.push(`UNREPORTED_CHANGE: ${changed}`);
+    for (const changed of actualChanges) if (!matchesScope(changed, task.allowedScope)) reasons.push(`SCOPE_VIOLATION: ${changed}`);
+    if ((task.kind === "EDIT" || task.kind === "DRAFT") && actualChanges.length === 0) reasons.push("GATE_NO_ACTUAL_CHANGE");
+    return reasons;
   }
 
   private validateSubmission(task: TaskRecord, input: CompleteInput): string[] {
@@ -550,23 +585,46 @@ export class MakaseruStore {
   }
 
   private async captureWorkspaceSnapshot(allowedScope: string[]): Promise<Record<string, string>> {
-    try {
-      const { stdout } = await execFileAsync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: this.workspaceRoot, encoding: "buffer", maxBuffer: 20_000_000 });
-      const paths = stdout.toString("utf8").split("\0").filter(Boolean).map(normalizePath);
-      return Object.fromEntries(paths.map((path) => [path, this.hashPath(path)]));
-    } catch {
-      const paths: string[] = [];
+    const scopedPaths = new Set<string>();
+    if (allowedScope.length > 0) {
       const visit = (directory: string) => {
         for (const entry of readdirSync(directory, { withFileTypes: true })) {
           if ([".git", "node_modules", "dist"].includes(entry.name)) continue;
-          const relativePath = normalizePath(relative(this.workspaceRoot, resolve(directory, entry.name)));
-          if (entry.isDirectory()) visit(resolve(directory, entry.name));
-          else if (allowedScope.some((pattern) => matchesScope(relativePath, [pattern]))) paths.push(relativePath);
+          const fullPath = resolve(directory, entry.name);
+          if (this.isStoreArtifact(fullPath)) continue;
+          const relativePath = normalizePath(relative(this.workspaceRoot, fullPath));
+          if (entry.isDirectory()) visit(fullPath);
+          else if (matchesScope(relativePath, allowedScope)) scopedPaths.add(relativePath);
         }
       };
       visit(this.workspaceRoot);
-      return Object.fromEntries(paths.map((path) => [path, this.hashPath(path)]));
     }
+
+    try {
+      const { stdout } = await execFileAsync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: this.workspaceRoot, encoding: "buffer", maxBuffer: 20_000_000 });
+      for (const path of stdout.toString("utf8").split("\0").filter(Boolean).map(normalizePath)) {
+        if (!this.isStoreArtifact(path)) scopedPaths.add(path);
+      }
+    } catch {
+      const visit = (directory: string) => {
+        for (const entry of readdirSync(directory, { withFileTypes: true })) {
+          if ([".git", "node_modules", "dist"].includes(entry.name)) continue;
+          const fullPath = resolve(directory, entry.name);
+          if (this.isStoreArtifact(fullPath)) continue;
+          const relativePath = normalizePath(relative(this.workspaceRoot, fullPath));
+          if (entry.isDirectory()) visit(fullPath);
+          else if (allowedScope.length === 0 || matchesScope(relativePath, allowedScope)) scopedPaths.add(relativePath);
+        }
+      };
+      visit(this.workspaceRoot);
+    }
+    return Object.fromEntries([...scopedPaths].map((path) => [path, this.hashPath(path)]));
+  }
+
+  private isStoreArtifact(path: string): boolean {
+    const fullPath = resolve(this.workspaceRoot, path);
+    const statusFile = statusPath(this.databasePath);
+    return fullPath === this.databasePath || fullPath === statusFile || fullPath.startsWith(`${this.databasePath}.`);
   }
 
   private hashPath(path: string): string {

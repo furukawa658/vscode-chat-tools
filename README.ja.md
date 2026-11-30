@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Copilot Chatの作業が途切れる場面を、5つの拡張機能でつなぐ。
+Copilot Chatと日常の開発作業が途切れる場面を、6つの拡張機能でつなぐ。
 
-コンテキストが限界に近づく前、夜間作業が途中で止まったとき、同じ修正指示を繰り返したとき、軽量エージェントへ作業を任せるとき、AI生成コードの構造が他の実装から浮いたときに使える。Tsugi・Eien・Ne・Makaseru・Shintoghiは責務を分ける。個別にも入れられるが、[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)なら一度にそろえられる。
+コンテキストが限界に近づく前、夜間作業が途中で止まったとき、同じ修正指示を繰り返したとき、軽量エージェントへ作業を任せるとき、AI生成コードの構造が他の実装から浮いたとき、境界値を確かめるときに使える。Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashiは責務を分ける。個別にも入れられるが、[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)なら一度にそろえられる。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
@@ -11,6 +11,7 @@ Copilot Chatの作業が途切れる場面を、5つの拡張機能でつなぐ�
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示を繰り返す。内容を確認して、再利用できるルールにする |
 | Makaseru MCP | 軽量エージェントへ小さな作業を渡す。親へ判断を戻し、完了後は許可範囲・根拠・ファイルの実状態を確かめる |
 | Shintoghi | AIが書いたコードは通るが、同じフォルダーの実装構造から浮いている |
+| [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
 | [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 5つの拡張機能をまとめて導入する |
 
 ## 開発

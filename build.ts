@@ -11,6 +11,7 @@ for (const [dir, entry] of [
   ["ne-memory", "src/ne/extension.ts"],
   ["makaseru", "src/makaseru/extension.ts"],
   ["shintoghi", "src/shintoghi/extension-rust.ts"],
+  ["yubisashi", "src/yubisashi/extension.ts"],
 ]) {
   await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
   console.log(`built ${dir}`);
