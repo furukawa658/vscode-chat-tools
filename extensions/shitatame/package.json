@@ -16,7 +16,7 @@
   "engines": {
     "vscode": "^1.105.0"
   },
-  "categories": ["Documentation", "Programming Languages", "Other"],
+  "categories": ["Programming Languages", "Other"],
   "keywords": [
     "basic-design",
     "specification",
