@@ -1,10 +1,10 @@
-# Copilot Chat Power Pack (Tsugi · Eien · Ne · Makaseru · Yubisashi)
+# Copilot Chat Power Pack (Tsugi · Eien · Ne · Makaseru · Shintoghi · Yubisashi)
 
-Five focused extensions for daily **GitHub Copilot Chat**, **Copilot Agent**, and TypeScript boundary-testing workflows, from live context tracking to verified task handoff and exact boundary inspection.
+Six focused extensions for daily **GitHub Copilot Chat**, **Copilot Agent**, and TypeScript boundary-testing workflows, from live context tracking to verified task handoff, structural code-outlier detection, and exact boundary inspection.
 
-## Why install all three? (The Complete Copilot Loop)
+## Why install the Pack?
 
-Long Copilot sessions usually fail in three predictable ways: **context bloat**, **repeating the same corrections**, and **stalled or runaway overnight runs**. Each extension solves one stage without overlapping:
+Each extension owns one failure point in the agent workflow without duplicating the others.
 
 | Stage | Extension | What it solves | Key safeguard |
 | :--- | :--- | :--- | :--- |
@@ -12,11 +12,12 @@ Long Copilot sessions usually fail in three predictable ways: **context bloat**,
 | **2. Across sessions** | **Ne** | Detects corrections you keep repeating and turns them into `.github/copilot-instructions.md` or global rules. | **5-second review window** with root-cause explanation and one-click undo. |
 | **3. Overnight / AFK** | **Eien** | Resumes stalled Copilot chats overnight and enforces a strict AI credit budget circuit breaker. | Stops immediately at your credit cap; saves rollback-ready **Git checkpoints** off-branch. |
 | **4. Delegated work** | **Makaseru MCP** | Gives lightweight agents bounded tasks and verifies scope, evidence, and objective completion. | Pauses for parent decisions and keeps completion tied to objective checks. |
-| **5. Boundary testing** | **Yubisashi** | Extracts exact TypeScript and Zod boundaries and offers focused Vitest scaffolds. | Uses the TypeScript AST locally; unsupported values are skipped instead of guessed. |
+| **5. Structural review** | **Shintoghi** | Flags source files that drift away from neighboring project patterns. | Runs locally and reports an outlier, not a correctness proof. |
+| **6. Boundary testing** | **Yubisashi** | Extracts exact TypeScript and Zod boundaries and offers focused Vitest scaffolds. | Uses the TypeScript AST locally; unsupported values are skipped instead of guessed. |
 
 ## Built for control and safety
 
-- **Independent and modular:** Each tool works standalone. Disable or configure any of the three anytime.
+- **Independent and modular:** Each tool works standalone. Disable or configure any of the five anytime.
 - **Local-first and transparent:** No external servers or telemetry. All session scanning runs locally in VS Code.
 - **Reversible by design:** Git checkpoints (`refs/eien/checkpoint`), rule rollbacks, and draft-only handoff prompts keep you in full control.
 

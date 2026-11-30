@@ -1,0 +1,128 @@
+{
+  "name": "shintoghi",
+  "displayName": "Shintoghi - Structural Hallucination Guard",
+  "description": "Detect structurally inconsistent AI-generated code by comparing each saved file with sibling files in the same folder.",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "AI",
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "copilot",
+    "hallucination",
+    "structural-analysis",
+    "linter",
+    "agent",
+    "outlier"
+  ],
+  "version": "0.1.0",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.shintoghi",
+        "label": "Shintoghi Structural Guard"
+      }
+    ],
+    "commands": [
+      {
+        "command": "shintoghi.scanDocument",
+        "title": "Shintoghi: Scan Current File"
+      },
+      {
+        "command": "shintoghi.scanFolder",
+        "title": "Shintoghi: Scan Workspace"
+      },
+      {
+        "command": "shintoghi.copyLastResult",
+        "title": "Shintoghi: Copy Last Verdict JSON"
+      },
+      {
+        "command": "shintoghi.toggleEnabled",
+        "title": "Shintoghi: Toggle Automatic Scanning"
+      }
+    ],
+    "configuration": {
+      "title": "Shintoghi",
+      "properties": {
+        "shintoghi.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Scan saved source files for structural outliers."
+        },
+        "shintoghi.targetExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "ts",
+            "tsx",
+            "cs",
+            "rs",
+            "py",
+            "go"
+          ],
+          "description": "File extensions monitored by Shintoghi."
+        },
+        "shintoghi.minReferenceFiles": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 1,
+          "description": "Minimum sibling files required before a verdict is produced."
+        },
+        "shintoghi.alpha": {
+          "type": "number",
+          "default": 0.05,
+          "minimum": 0.01,
+          "maximum": 0.49,
+          "description": "Conformal significance level. Lower values report fewer statistical outliers."
+        },
+        "shintoghi.rankK": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 16,
+          "description": "Rank of the low-rank SVD reference subspace."
+        },
+        "shintoghi.enableSubagentExplanation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Ask a Copilot language model to explain only confirmed structural outliers."
+        },
+        "shintoghi.maxReferenceFiles": {
+          "type": "integer",
+          "default": 40,
+          "minimum": 1,
+          "description": "Maximum sibling files read for one document."
+        },
+        "shintoghi.maxFileBytes": {
+          "type": "integer",
+          "default": 200000,
+          "minimum": 1000,
+          "description": "Maximum bytes read from one unopened sibling file."
+        },
+        "shintoghi.maxFolderScanFiles": {
+          "type": "integer",
+          "default": 200,
+          "minimum": 1,
+          "description": "Maximum files checked by the workspace scan command."
+        }
+      }
+    }
+  },
+  "icon": "icon.png"
+}
