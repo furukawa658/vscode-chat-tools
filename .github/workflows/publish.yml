@@ -19,6 +19,7 @@ on:
           - pack
 jobs:
   build-shintoghi:
+    if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,15 +66,18 @@ jobs:
           if-no-files-found: error
   publish:
     needs: build-shintoghi
+    if: ${{ always() && (needs.build-shintoghi.result == 'success' || needs.build-shintoghi.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
         with:
           pattern: shintoghi-binary-*
           path: extensions/shintoghi/bin
           merge-multiple: true
       - run: chmod +x extensions/shintoghi/bin/shintoghi-linux-* extensions/shintoghi/bin/shintoghi-darwin-*
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
       - uses: oven-sh/setup-bun@v2
       - uses: mlugg/setup-zig@v2
         with:
@@ -83,6 +87,7 @@ jobs:
       - run: bun run build
       - run: bun test
       - name: Verify native package contents
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
         run: |
           test -x extensions/shintoghi/bin/shintoghi-linux-x64
           test -x extensions/shintoghi/bin/shintoghi-linux-arm64
