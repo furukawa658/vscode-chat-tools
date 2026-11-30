@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Keep Copilot Chat moving: before context runs out, when a task stalls overnight, and after you have corrected the same thing too many times. Keep generated code aligned with basic-design documents with Shitatame.
+Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code drifts from basic-design documents.
 
-Tsugi, Eien, Ne, Makaseru, and Shitatame are focused VS Code extensions. Install them separately, or get the Copilot Chat workflow from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Yubisashi, and Shitatame are focused VS Code extensions. Install them separately, or get the development workflow from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -12,8 +12,9 @@ Japanese: [README.ja.md](README.ja.md)
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at your nightly budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
+| [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
-| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the complete Copilot Chat workflow in one click |
+| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the development workflow in one click |
 
 ## Development
 
