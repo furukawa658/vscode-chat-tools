@@ -15,6 +15,7 @@ for (const [dir, entry] of [
   ["yubisashi", "src/yubisashi/extension.ts"],
   ["shitatame", "src/shitatame/extension.ts"],
   ["chizu", "src/chizu/extension.ts"],
+  ["waza", "src/waza/extension.ts"],
 ]) {
   await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
   console.log(`built ${dir}`);
@@ -30,7 +31,7 @@ for (const [source, destination] of [
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-typescript.wasm"), "tree-sitter-typescript.wasm"],
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-tsx.wasm"), "tree-sitter-tsx.wasm"],
 ]) copyFileSync(source, join(shitatameParsers, destination));
-for (const extension of ["shitatame", "shintoghi", "yubisashi", "ne-memory", "chizu"]) {
+for (const extension of ["shitatame", "shintoghi", "yubisashi", "ne-memory", "chizu", "waza", "pack"]) {
   const svg = readFileSync(join("extensions", extension, "icon.svg"), "utf8");
   const png = new Resvg(svg, { fitTo: { mode: "width", value: 256 } }).render().asPng();
   writeFileSync(join("extensions", extension, "icon.png"), png);
