@@ -1,0 +1,54 @@
+{
+  "name": "yubisashi",
+  "displayName": "Yubisashi - Boundary Value & Zod Test Sniper",
+  "description": "Point to exact TypeScript and Zod boundaries, inspect N-1, N, and N+1 expectations, and copy focused Vitest boundary scaffolds without guessing values.",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Testing",
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "testing",
+    "boundary-value",
+    "typescript",
+    "zod",
+    "vitest",
+    "off-by-one",
+    "static-analysis",
+    "test-generation"
+  ],
+  "version": "0.1.0",
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "yubisashi.scanDocument",
+        "title": "Yubisashi: Scan Boundary Values"
+      }
+    ],
+    "configuration": {
+      "title": "Yubisashi",
+      "properties": {
+        "yubisashi.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Analyze TypeScript and Zod boundaries in open editors."
+        }
+      }
+    }
+  },
+  "icon": "icon.png"
+}
