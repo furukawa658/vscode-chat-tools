@@ -1,0 +1,91 @@
+{
+  "name": "shitatame",
+  "displayName": "Shitatame - Drift-Driven Basic Design Sync",
+  "description": "AST-based C#, TypeScript Zod, and SQL DDL extraction for basic-design drift detection, surgical synchronization, diagrams, and on-demand full export.",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/shitatame",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": ["Programming Languages", "Other"],
+  "keywords": [
+    "basic-design",
+    "specification",
+    "drift-detection",
+    "documentation",
+    "csharp",
+    "typescript",
+    "zod",
+    "sql",
+    "mcp"
+  ],
+  "version": "0.2.0",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.shitatame",
+        "label": "Shitatame Basic Design Sync MCP"
+      }
+    ],
+    "commands": [
+      {
+        "command": "shitatame.bootstrap",
+        "title": "Shitatame: Bootstrap Basic Design"
+      },
+      {
+        "command": "shitatame.checkDrift",
+        "title": "Shitatame: Check Design Drift"
+      },
+      {
+        "command": "shitatame.syncDrift",
+        "title": "Shitatame: Sync Detected Design Drift",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "shitatame.exportFull",
+        "title": "Shitatame: Export Full Basic Design",
+        "icon": "$(export)"
+      },
+      {
+        "command": "shitatame.showMenu",
+        "title": "Shitatame: Open Design Sync Menu"
+      }
+    ],
+    "configuration": {
+      "title": "Shitatame",
+      "properties": {
+        "shitatame.docsDirectory": {
+          "type": "string",
+          "default": "docs/basic-design",
+          "description": "Output directory for generated Markdown specifications and the delivery IR bundle."
+        },
+        "shitatame.autoDetectOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Detect basic-design drift after supported source files are saved."
+        },
+        "shitatame.useLanguageModelSummaries": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use Copilot to summarize detected drift for revision history when a model is available."
+        }
+      }
+    }
+  },
+  "icon": "icon.png"
+}
