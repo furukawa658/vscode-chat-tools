@@ -1,7 +1,7 @@
 {
   "name": "yubisashi",
-  "displayName": "Yubisashi - Boundary Value & Zod Test Sniper",
-  "description": "Point to exact TypeScript and Zod boundaries, inspect N-1, N, and N+1 expectations, and copy focused Vitest boundary scaffolds without guessing values.",
+  "displayName": "Yubisashi - Deterministic Boundary & 4-Tier Contract Sniper",
+  "description": "Point to exact TypeScript/Zod boundaries, verify Vitest coverage, inspect OpenAPI/C#/DB drift, diagnose test bloat, run focused tests, and expose read-only MCP tools.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -10,7 +10,7 @@
     "url": "https://github.com/furukawa658/vscode-chat-tools"
   },
   "engines": {
-    "vscode": "^1.96.0"
+    "vscode": "^1.105.0"
   },
   "categories": [
     "Testing",
@@ -23,20 +23,41 @@
     "typescript",
     "zod",
     "vitest",
-    "off-by-one",
-    "static-analysis",
-    "test-generation"
+    "xunit",
+    "openapi",
+    "csharp",
+    "mcp",
+    "static-analysis"
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "activationEvents": [
     "onLanguage:typescript",
-    "onLanguage:typescriptreact"
+    "onLanguage:typescriptreact",
+    "onLanguage:csharp"
   ],
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.yubisashi-mcp",
+        "label": "Yubisashi MCP"
+      }
+    ],
     "commands": [
       {
         "command": "yubisashi.scanDocument",
         "title": "Yubisashi: Scan Boundary Values"
+      },
+      {
+        "command": "yubisashi.scanWorkspace",
+        "title": "Yubisashi: Refresh Workspace Coverage"
+      },
+      {
+        "command": "yubisashi.verifyFourTier",
+        "title": "Yubisashi: Verify 4-Tier Contract Drift"
+      },
+      {
+        "command": "yubisashi.runFocusedTest",
+        "title": "Yubisashi: Run Focused Vitest/xUnit"
       }
     ],
     "configuration": {
@@ -45,7 +66,14 @@
         "yubisashi.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Analyze TypeScript and Zod boundaries in open editors."
+          "description": "Analyze TypeScript, Zod, and C# boundaries in open editors."
+        },
+        "yubisashi.maxTestFiles": {
+          "type": "number",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "Maximum number of workspace test files scanned for exact boundary coverage."
         }
       }
     }
