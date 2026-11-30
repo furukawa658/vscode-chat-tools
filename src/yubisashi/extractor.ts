@@ -1,9 +1,13 @@
 import ts from "typescript";
 
+export type BoundaryValueKind = "number" | "string" | "array";
+
 export interface BoundaryCandidate {
   value: string;
+  literal: string;
   valid: boolean;
   reason: string;
+  kind: BoundaryValueKind;
 }
 
 export interface BoundaryPoint {
@@ -13,7 +17,8 @@ export interface BoundaryPoint {
   character: number;
   subject: string;
   expression: string;
-  source: "comparison" | "zod";
+  source: "comparison" | "zod" | "csharp";
+  kind: BoundaryValueKind;
   candidates: BoundaryCandidate[];
 }
 
@@ -112,11 +117,16 @@ function numericCandidates(operator: string, literal: NumericLiteral, label: str
   const parsed = decimalParts(literal.raw);
   if (!parsed) return [];
   const relations = [-1, 0, 1] as const;
-  return relations.map((relation) => ({
-    value: formatUnits(parsed.units + BigInt(relation), parsed.scale),
-    valid: accepts(operator, relation),
-    reason: relation < 0 ? `${label}: below` : relation === 0 ? `${label}: exact` : `${label}: above`,
-  }));
+  return relations.map((relation) => {
+    const value = formatUnits(parsed.units + BigInt(relation), parsed.scale);
+    return {
+      value,
+      literal: value,
+      valid: accepts(operator, relation),
+      reason: relation < 0 ? `${label}: below` : relation === 0 ? `${label}: exact` : `${label}: above`,
+      kind: "number",
+    };
+  });
 }
 
 function binaryBoundary(node: ts.BinaryExpression, sourceFile: ts.SourceFile): BoundaryPoint | undefined {
@@ -141,12 +151,42 @@ function binaryBoundary(node: ts.BinaryExpression, sourceFile: ts.SourceFile): B
     subject: subjectNode.getText(sourceFile),
     expression: node.getText(sourceFile),
     source: "comparison",
+    kind: "number",
     candidates: numericCandidates(operator, literal, "Boundary"),
   };
 }
 
-function zodBoundary(node: ts.CallExpression, sourceFile: ts.SourceFile): BoundaryPoint | undefined {
+function zodKind(expression: ts.Expression, _sourceFile: ts.SourceFile, aliases: Set<string>): BoundaryValueKind | undefined {
+  const visit = (cursor: ts.Expression): BoundaryValueKind | undefined => {
+    if (!ts.isCallExpression(cursor) || !ts.isPropertyAccessExpression(cursor.expression)) return undefined;
+    const receiver = cursor.expression.expression;
+    if (ts.isIdentifier(receiver) && aliases.has(receiver.text)) {
+      const method = cursor.expression.name.text;
+      return method === "array" || method === "string" || method === "number" ? method : undefined;
+    }
+    return visit(receiver);
+  };
+  return visit(expression);
+}
+
+function zodLengthCandidates(operator: string, literal: NumericLiteral, kind: "string" | "array", label: string): BoundaryCandidate[] {
+  return numericCandidates(operator, literal, label).map((candidate) => {
+    const length = Math.max(0, Math.floor(Number(candidate.value)));
+    const actual = kind === "string" ? "x".repeat(length) : Array.from({ length }, (_, index) => index + 1);
+    const serialized = JSON.stringify(actual);
+    return {
+      ...candidate,
+      value: kind === "string" ? `length ${length}` : `items ${length}`,
+      literal: serialized,
+      kind,
+    };
+  });
+}
+
+function zodBoundary(node: ts.CallExpression, sourceFile: ts.SourceFile, aliases: Set<string>): BoundaryPoint | undefined {
   if (!ts.isPropertyAccessExpression(node.expression)) return undefined;
+  const kind = zodKind(node.expression.expression, sourceFile, aliases);
+  if (!kind) return undefined;
   const method = node.expression.name.text;
   const firstArgument = node.arguments[0];
   const literal = firstArgument ? numericLiteral(firstArgument) : undefined;
@@ -162,23 +202,24 @@ function zodBoundary(node: ts.CallExpression, sourceFile: ts.SourceFile): Bounda
       lt: "<",
     } as Record<string, string>)[method];
   } else {
-    if (method === "positive") return specialZodBoundary(node, sourceFile, method, [
-      { value: "0", valid: false, reason: "positive: exact zero" },
-      { value: "1", valid: true, reason: "positive: smallest positive sample" },
+    if (kind !== "number") return undefined;
+    if (method === "positive") return specialZodBoundary(node, sourceFile, method, kind, [
+      { value: "0", literal: "0", valid: false, reason: "positive: exact zero", kind },
+      { value: "1", literal: "1", valid: true, reason: "positive: smallest positive sample", kind },
     ]);
-    if (method === "nonnegative") return specialZodBoundary(node, sourceFile, method, [
-      { value: "-1", valid: false, reason: "nonnegative: below zero" },
-      { value: "0", valid: true, reason: "nonnegative: exact zero" },
-      { value: "1", valid: true, reason: "nonnegative: above zero" },
+    if (method === "nonnegative") return specialZodBoundary(node, sourceFile, method, kind, [
+      { value: "-1", literal: "-1", valid: false, reason: "nonnegative: below zero", kind },
+      { value: "0", literal: "0", valid: true, reason: "nonnegative: exact zero", kind },
+      { value: "1", literal: "1", valid: true, reason: "nonnegative: above zero", kind },
     ]);
-    if (method === "negative") return specialZodBoundary(node, sourceFile, method, [
-      { value: "-1", valid: true, reason: "negative: smallest negative sample" },
-      { value: "0", valid: false, reason: "negative: exact zero" },
+    if (method === "negative") return specialZodBoundary(node, sourceFile, method, kind, [
+      { value: "-1", literal: "-1", valid: true, reason: "negative: smallest negative sample", kind },
+      { value: "0", literal: "0", valid: false, reason: "negative: exact zero", kind },
     ]);
-    if (method === "nonpositive") return specialZodBoundary(node, sourceFile, method, [
-      { value: "-1", valid: true, reason: "nonpositive: below zero" },
-      { value: "0", valid: true, reason: "nonpositive: exact zero" },
-      { value: "1", valid: false, reason: "nonpositive: above zero" },
+    if (method === "nonpositive") return specialZodBoundary(node, sourceFile, method, kind, [
+      { value: "-1", literal: "-1", valid: true, reason: "nonpositive: below zero", kind },
+      { value: "0", literal: "0", valid: true, reason: "nonpositive: exact zero", kind },
+      { value: "1", literal: "1", valid: false, reason: "nonpositive: above zero", kind },
     ]);
   }
   if (!operator || !literal) return undefined;
@@ -192,7 +233,10 @@ function zodBoundary(node: ts.CallExpression, sourceFile: ts.SourceFile): Bounda
     subject: node.expression.expression.getText(sourceFile),
     expression: node.getText(sourceFile),
     source: "zod",
-    candidates: numericCandidates(operator, literal, `Zod .${method}()`),
+    kind,
+    candidates: kind === "number"
+      ? numericCandidates(operator, literal, `Zod .${method}()`)
+      : zodLengthCandidates(operator, literal, kind, `Zod .${method}()`),
   };
 }
 
@@ -200,6 +244,7 @@ function specialZodBoundary(
   node: ts.CallExpression,
   sourceFile: ts.SourceFile,
   method: string,
+  kind: BoundaryValueKind,
   candidates: BoundaryCandidate[],
 ): BoundaryPoint {
   const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
@@ -211,6 +256,7 @@ function specialZodBoundary(
     subject: ts.isPropertyAccessExpression(node.expression) ? node.expression.expression.getText(sourceFile) : node.getText(sourceFile),
     expression: node.getText(sourceFile),
     source: "zod",
+    kind,
     candidates,
   };
 }
@@ -218,6 +264,14 @@ function specialZodBoundary(
 export function extractBoundaryPoints(fileName: string, text: string): BoundaryPoint[] {
   const scriptKind = fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, scriptKind);
+  const aliases = new Set(["z", "zod"]);
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== "zod") continue;
+    const clause = statement.importClause;
+    if (clause?.name) aliases.add(clause.name.text);
+    if (clause?.namedBindings && ts.isNamespaceImport(clause.namedBindings)) aliases.add(clause.namedBindings.name.text);
+    if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings)) for (const element of clause.namedBindings.elements) if (element.propertyName?.text === "z" || (!element.propertyName && element.name.text === "z")) aliases.add(element.name.text);
+  }
   const points: BoundaryPoint[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isBinaryExpression(node)) {
@@ -225,7 +279,7 @@ export function extractBoundaryPoints(fileName: string, text: string): BoundaryP
       if (boundary) points.push(boundary);
     }
     if (ts.isCallExpression(node)) {
-      const boundary = zodBoundary(node, sourceFile);
+      const boundary = zodBoundary(node, sourceFile, aliases);
       if (boundary) points.push(boundary);
     }
     ts.forEachChild(node, visit);

@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.1.12",
     "proper-lockfile": "^4.1.2",
     "sql.js": "^1.17.0"
   }
