@@ -21,7 +21,10 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "node-sql-parser": "^5.4.0",
     "proper-lockfile": "^4.1.2",
-    "sql.js": "^1.17.0"
+    "sql.js": "^1.17.0",
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "0.24.7"
   }
 }

@@ -24,6 +24,8 @@ export interface EndpointSpec {
   method: string;
   path: string;
   responses: Array<{ status: number; description: string }>;
+  requestTypes?: string[];
+  responseTypes?: string[];
 }
 
 export interface ExtractedSpec {

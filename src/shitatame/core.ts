@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type {
   BusinessRule,
   DriftItem,
@@ -16,6 +17,16 @@ const supportedValueTypes = new Set(["int", "long", "short", "byte", "decimal", 
 
 function normalizePath(filePath: string): string {
   return filePath.replaceAll("\\", "/");
+}
+
+export function resolveWorkspaceOutputPath(workspacePath: string, configuredPath: string): string {
+  const workspace = resolve(workspacePath);
+  const target = resolve(workspace, configuredPath);
+  const difference = relative(workspace, target);
+  if (isAbsolute(configuredPath) || difference === ".." || difference.startsWith(`..${sep}`) || isAbsolute(difference)) {
+    throw new Error("Shitatame output directory must stay inside the workspace folder");
+  }
+  return target;
 }
 
 function normalizeUnknown(value: unknown): unknown {
@@ -383,6 +394,15 @@ export function mergeDrift(baseline: SpecIrDocument, drift: DriftItem, timestamp
   return { ...baseline, units, updatedAt: timestamp };
 }
 
+export function mergeObservedDrifts(existing: DriftItem[], observed: DriftItem[], affectedFiles: string[]): DriftItem[] {
+  const touched = new Set(affectedFiles.map(normalizePath));
+  const observedIds = new Set(observed.map((drift) => drift.unitId));
+  const retained = existing.filter((drift) =>
+    !observedIds.has(drift.unitId) && !drift.sourceFiles.some((file) => touched.has(normalizePath(file))),
+  );
+  return [...retained, ...observed];
+}
+
 export function driftSummary(drift: DriftItem): string {
   if (drift.driftType === "new_unit") return `New specification: ${drift.title}`;
   if (drift.driftType === "deleted_unit") return `Removed specification: ${drift.title}`;
@@ -412,6 +432,32 @@ function escapeCell(value: string): string {
   return value.replaceAll("|", "\\|").replaceAll("\n", " ");
 }
 
+function mermaidIdentifier(value: string): string {
+  const clean = value.replace(/[^A-Za-z0-9_]/g, "_") || "item";
+  const prefix = /^[A-Za-z_]/.test(clean) ? clean : `item_${clean}`;
+  return prefix === value ? prefix : `${prefix}_${createHash("sha256").update(value).digest("hex").slice(0, 6)}`;
+}
+
+function mermaidLabel(value: string): string {
+  return value.replaceAll("\"", "'").replaceAll("\n", " ");
+}
+
+export function narrativeFromMarkdown(markdown: string, fallback: SpecUnit["narrative"]): SpecUnit["narrative"] {
+  const readBlock = (name: string) => {
+    const start = `<!-- shitatame:${name}:start -->`;
+    const end = `<!-- shitatame:${name}:end -->`;
+    const hasStart = markdown.includes(start);
+    const hasEnd = markdown.includes(end);
+    if (hasStart !== hasEnd) throw new Error(`Malformed Shitatame marker pair for ${name}`);
+    if (!hasStart) return undefined;
+    return markdown.slice(markdown.indexOf(start) + start.length, markdown.indexOf(end)).trim();
+  };
+  return {
+    businessPurpose: readBlock("purpose") ?? fallback.businessPurpose,
+    operationalNotes: readBlock("notes") ?? fallback.operationalNotes,
+  };
+}
+
 export function renderUnitMarkdown(unit: SpecUnit, revisionHistory: SpecIrDocument["revisionHistory"]): string {
   const lines = [
     `# Basic Design: ${unit.title} (${unit.unitId})`,
@@ -431,6 +477,8 @@ export function renderUnitMarkdown(unit: SpecUnit, revisionHistory: SpecIrDocume
       "## API contract",
       "",
       `- Method and path: \`${unit.extracted.endpoint.method} ${unit.extracted.endpoint.path}\``,
+      ...(unit.extracted.endpoint.requestTypes?.length ? [`- Request types: ${unit.extracted.endpoint.requestTypes.map((item) => `\`${item}\``).join(", ")}`] : []),
+      ...(unit.extracted.endpoint.responseTypes?.length ? [`- Response types: ${unit.extracted.endpoint.responseTypes.map((item) => `\`${item}\``).join(", ")}`] : []),
       "",
       "| Status | Description |",
       "| --- | --- |",
@@ -454,6 +502,33 @@ export function renderUnitMarkdown(unit: SpecUnit, revisionHistory: SpecIrDocume
       lines.push(`| \`${escapeCell(field.physicalName)}\` | ${escapeCell(field.logicalName ?? "")} | \`${escapeCell(field.dataType)}\` | ${field.required ? "Yes" : "No"} | ${escapeCell(constraints.join(", "))} |`);
     }
     lines.push("<!-- shitatame:fields:end -->", "");
+  }
+  if (unit.category === "entity" && unit.extracted.fields.length > 0) {
+    const entity = mermaidIdentifier(unit.unitId.replace(/^(ENTITY|TBL)-/, ""));
+    lines.push(
+      "## Entity diagram",
+      "```mermaid",
+      "erDiagram",
+      `  ${entity} {`,
+      ...unit.extracted.fields.map((field) => `    ${mermaidIdentifier(field.dataType)} ${mermaidIdentifier(field.physicalName)}${field.required ? ' "required"' : ""}`),
+      "  }",
+      "```",
+      "",
+    );
+  }
+  if (unit.extracted.stateTransitions?.length) {
+    lines.push(
+      "## State transitions",
+      "| From | To | Trigger |",
+      "| --- | --- | --- |",
+      ...unit.extracted.stateTransitions.map((transition) => `| ${escapeCell(transition.from)} | ${escapeCell(transition.to)} | ${escapeCell(transition.trigger)} |`),
+      "",
+      "```mermaid",
+      "stateDiagram-v2",
+      ...unit.extracted.stateTransitions.map((transition) => `  ${mermaidIdentifier(transition.from)} --> ${mermaidIdentifier(transition.to)}: ${mermaidLabel(transition.trigger)}`),
+      "```",
+      "",
+    );
   }
   if (unit.extracted.rules.length > 0) {
     lines.push("## Business rules", "| Rule ID | Description | Condition |", "| --- | --- | --- |");

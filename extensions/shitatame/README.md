@@ -1,6 +1,6 @@
 # Shitatame - Drift-Driven Basic Design Sync
 
-Shitatame keeps basic-design specifications synchronized with supported source code without regenerating the complete document set on every save.
+Shitatame keeps basic-design specifications synchronized with supported source code without regenerating the complete document set on every save. It uses packaged Tree-sitter WASM parsers for C# and TypeScript and a structured SQL parser for TransactSQL CREATE TABLE statements.
 
 ## Workflow
 
@@ -13,19 +13,21 @@ Shitatame keeps basic-design specifications synchronized with supported source c
 
 | Source | Extracted content |
 | --- | --- |
-| C# DTO, record, entity | Properties, types, required flags, DataAnnotations, XML summaries, FluentValidation |
-| C# Minimal API | HTTP method, route, response status |
-| TypeScript Zod | Fields, types, optional flags, min/max, regex |
-| SQL DDL | Table columns, types, lengths, `NOT NULL` |
+| C# DTO, record, entity | Properties, positional records, types, required flags, DataAnnotations, XML summaries, cross-file FluentValidation |
+| C# Minimal API | HTTP method, route, response status, request and response type references |
+| C# state changes | Status guard-to-assignment transitions |
+| TypeScript Zod | Fields, JSDoc logical names, types, optional flags, min/max, regex |
+| SQL DDL | TransactSQL CREATE TABLE columns, types, lengths, `NOT NULL` |
 
 ## Outputs
 
 - `.shitatame/spec-ir.json`: deterministic intermediate representation
 - `docs/basic-design/*.md`: one document per detected specification unit
+- Mermaid entity and state diagrams inside generated Markdown
 - `docs/basic-design/INDEX.md`: document index
 - `docs/basic-design/shitatame-delivery-bundle.json`: export input for Excel, Word, or other delivery renderers
 
-Human-authored business purpose and operational notes inside protected Markdown markers are preserved during synchronization.
+Human-authored business purpose and operational notes inside protected Markdown markers are preserved during synchronization. Malformed marker pairs stop the write instead of overwriting narrative content. Configured output paths must remain inside the selected workspace root.
 
 ## MCP tools
 
@@ -45,9 +47,12 @@ Shitatame registers these MCP tools for supported coding agents:
 
 ## Settings
 
-- `shitatame.docsDirectory`: generated Markdown directory
+- `shitatame.docsDirectory`: generated Markdown directory, also passed to the MCP server
 - `shitatame.autoDetectOnSave`: enable or disable save-time checks
+- `shitatame.useLanguageModelSummaries`: use Copilot for revision-history summaries when available; deterministic fallback remains enabled
 
 ## Notes
 
-The first release intentionally uses deterministic syntax extraction. It does not claim that arbitrary business meaning can be inferred from code. Review generated text and preserve implementation decisions in the protected narrative sections.
+Shitatame manages one workspace root per VS Code window and shows a warning in multi-root workspaces. Keep the Shitatame target project as the first workspace root.
+
+Shitatame does not infer arbitrary business meaning from code. It records syntax-derived facts deterministically and uses optional model summaries only for concise revision text. Review generated documents and preserve implementation decisions in the protected narrative sections.

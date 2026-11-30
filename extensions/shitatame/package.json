@@ -1,7 +1,7 @@
 {
   "name": "shitatame",
   "displayName": "Shitatame - Drift-Driven Basic Design Sync",
-  "description": "Detect specification drift from C#, TypeScript Zod, and SQL DDL, patch only affected basic-design documents, and export a complete bundle on demand.",
+  "description": "AST-based C#, TypeScript Zod, and SQL DDL extraction for basic-design drift detection, surgical synchronization, diagrams, and on-demand full export.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -28,7 +28,7 @@
     "sql",
     "mcp"
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "activationEvents": ["onStartupFinished"],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -78,6 +78,11 @@
           "type": "boolean",
           "default": true,
           "description": "Detect basic-design drift after supported source files are saved."
+        },
+        "shitatame.useLanguageModelSummaries": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use Copilot to summarize detected drift for revision history when a model is available."
         }
       }
     }
