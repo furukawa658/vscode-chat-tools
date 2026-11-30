@@ -22,9 +22,13 @@ export interface FocusedTestResult {
   args: string[];
 }
 
+function isCrossPlatformAbsolute(value: string): boolean {
+  return isAbsolute(value) || /^[A-Za-z]:[\\/]/.test(value) || /^\\\\/.test(value);
+}
+
 export function focusedVitestCommand(request: FocusedTestRequest): { command: string; args: string[] } {
   if (!request.testFile || !request.testName.trim()) throw new Error("Both testFile and testName are required.");
-  if (isAbsolute(request.testFile)) throw new Error("testFile must be workspace-relative.");
+  if (isCrossPlatformAbsolute(request.testFile)) throw new Error("testFile must be workspace-relative.");
   if (request.testFile.includes("..")) throw new Error("testFile must stay inside the workspace.");
   const command = process.platform === "win32"
     ? join(request.workspaceRoot, "node_modules", ".bin", "vitest.cmd")
@@ -34,7 +38,7 @@ export function focusedVitestCommand(request: FocusedTestRequest): { command: st
 
 export function focusedDotnetCommand(request: FocusedDotnetTestRequest): { command: string; args: string[] } {
   if (!request.projectFile || !request.testName.trim()) throw new Error("Both projectFile and testName are required.");
-  if (isAbsolute(request.projectFile) || request.projectFile.includes("..")) throw new Error("projectFile must stay inside the workspace.");
+  if (isCrossPlatformAbsolute(request.projectFile) || request.projectFile.includes("..")) throw new Error("projectFile must stay inside the workspace.");
   return { command: process.platform === "win32" ? "dotnet.exe" : "dotnet", args: ["test", request.projectFile, "--filter", `FullyQualifiedName~${request.testName}`, "--no-restore"] };
 }
 
