@@ -1,9 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="32" fill="#f4f1e8"/>
-  <path d="M128 24 216 56v66c0 56-36 94-88 112-52-18-88-56-88-112V56z" fill="#17324d"/>
-  <path d="M128 42 198 68v52c0 43-25 74-70 93z" fill="#e45c3a"/>
-  <path d="M128 42 58 68v52c0 43 25 74 70 93z" fill="#ffffff"/>
-  <path d="M128 56v144" stroke="#17324d" stroke-width="8"/>
-  <circle cx="97" cy="122" r="18" fill="none" stroke="#17324d" stroke-width="8"/>
-  <path d="m157 106 18 16-18 16" fill="none" stroke="#17324d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <clipPath id="frame"><rect x="6" y="6" width="244" height="244" rx="48"/></clipPath>
+    <linearGradient id="sky" x1="128" y1="6" x2="128" y2="250" gradientUnits="userSpaceOnUse"><stop stop-color="#11162F"/><stop offset="0.38" stop-color="#4B315B"/><stop offset="0.66" stop-color="#C55D73"/><stop offset="0.84" stop-color="#F2A36D"/><stop offset="1" stop-color="#2B1B39"/></linearGradient>
+    <linearGradient id="metal" x1="58" y1="64" x2="196" y2="204" gradientUnits="userSpaceOnUse"><stop stop-color="#33E6D2"/><stop offset="0.52" stop-color="#F7FFF9"/><stop offset="1" stop-color="#FFB45C"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="6" y="6" width="244" height="244" fill="url(#sky)"/>
+    <circle cx="194" cy="108" r="29" fill="#FFD69A" opacity="0.13"/><circle cx="194" cy="108" r="13" fill="#FFE7B0" opacity="0.95"/>
+    <g fill="#FFF1DC" opacity="0.68"><circle cx="54" cy="48" r="2"/><circle cx="88" cy="72" r="1.4"/><circle cx="144" cy="38" r="1.2"/><circle cx="220" cy="92" r="1.5"/><circle cx="36" cy="103" r="1.2"/></g>
+    <path d="M6 178 Q62 154 116 178 T250 170 V250 H6 Z" fill="#201A34" opacity="0.9"/>
+    <g stroke="url(#metal)" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+      <path d="M128 55 V190 M88 190 H168 M108 166 H148" stroke-width="10"/>
+      <path d="M57 88 H199" stroke-width="12"/>
+      <path d="M78 88 L54 132 M78 88 L102 132 M178 88 L154 132 M178 88 L202 132" stroke-width="6"/>
+      <path d="M45 132 H111 Q103 160 78 160 Q53 160 45 132 Z M145 132 H211 Q203 160 178 160 Q153 160 145 132 Z" fill="#11162F" stroke-width="8"/>
+      <circle cx="128" cy="88" r="17" fill="#11162F" stroke-width="8"/>
+    </g>
+  </g>
+  <rect x="6" y="6" width="244" height="244" rx="48" stroke="#A85D7A" stroke-width="3"/><rect x="13" y="13" width="230" height="230" rx="41" stroke="#E4FFF2" stroke-opacity="0.18"/>
 </svg>
