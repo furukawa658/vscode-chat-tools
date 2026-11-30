@@ -2,7 +2,7 @@
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code drifts from basic-design documents.
 
-Tsugi, Eien, Ne, Makaseru, Yubisashi, and Shitatame are focused VS Code extensions. Install them separately, or get the development workflow from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, and Shitatame are seven focused VS Code extensions. Install them separately or get the development workflow from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -12,6 +12,7 @@ Japanese: [README.ja.md](README.ja.md)
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at your nightly budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
+| Shintoghi | AI-generated code compiles but does not match neighboring project structure |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
 | [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the development workflow in one click |

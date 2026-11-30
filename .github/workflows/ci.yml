@@ -13,6 +13,7 @@ jobs:
           version: 0.15.2
       - run: bun install --frozen-lockfile
       - run: bun x tsc --noEmit
+      - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
       - run: bun run build
       - run: bun test
       - run: ./extensions/tsugi/bin/session-scan-linux-x64 tests/fixtures/usage.jsonl
@@ -22,7 +23,7 @@ jobs:
           path: extensions/tsugi/bin/session-scan-*
           if-no-files-found: error
       - run: |
-          for extension in tsugi ne-memory eien makaseru yubisashi shitatame pack; do
+          for extension in tsugi ne-memory eien makaseru shintoghi yubisashi shitatame pack; do
             if [ "$extension" != "pack" ]; then
               test -s "extensions/$extension/dist/extension.js"
             fi

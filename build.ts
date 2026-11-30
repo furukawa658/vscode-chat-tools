@@ -3,10 +3,19 @@ import { build } from "esbuild";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildZig } from "./scripts/build-zig";
+import "./scripts/build-shintoghi";
 
 buildZig();
-for (const [dir, src] of [["tsugi", "tsugi"], ["eien", "eien"], ["ne-memory", "ne"], ["makaseru", "makaseru"], ["yubisashi", "yubisashi"], ["shitatame", "shitatame"]]) {
-  await build({ entryPoints: [`src/${src}/extension.ts`], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
+for (const [dir, entry] of [
+  ["tsugi", "src/tsugi/extension.ts"],
+  ["eien", "src/eien/extension.ts"],
+  ["ne-memory", "src/ne/extension.ts"],
+  ["makaseru", "src/makaseru/extension.ts"],
+  ["shintoghi", "src/shintoghi/extension-rust.ts"],
+  ["yubisashi", "src/yubisashi/extension.ts"],
+  ["shitatame", "src/shitatame/extension.ts"],
+]) {
+  await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
   console.log(`built ${dir}`);
 }
 
