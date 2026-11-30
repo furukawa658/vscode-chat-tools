@@ -54,6 +54,74 @@ describe("MakaseruStore", () => {
     expect(result.status).toBe("COMPLETED");
   });
 
+  test("rejects completion before the task is accepted", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "target.txt"), "changed before acceptance\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-unaccepted",
+      kind: "EDIT",
+      goal: "Update target",
+      constraints: [],
+      allowedScope: ["target.txt"],
+      criteria: [{ id: "C1", description: "Target is updated" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 2,
+      maxQuestions: 1,
+      verificationGates: [{ type: "require_actual_change" }],
+    });
+
+    await expect(store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Updated target",
+      modifiedFiles: ["target.txt"],
+      facts: [{ statement: "Target changed", reference: "target.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt now contains the requested text" }],
+    })).rejects.toThrow("TASK_STATUS_ERROR: CREATED");
+  });
+
+  test("detects ignored files changed during an inspection task", async () => {
+    const workspace = mkdtempSync(join(tmpdir(), "makaseru-git-test-"));
+    const databaseDirectory = mkdtempSync(join(tmpdir(), "makaseru-db-test-"));
+    dirs.push(workspace, databaseDirectory);
+    const gitInit = Bun.spawnSync(["git", "init"], { cwd: workspace });
+    expect(gitInit.exitCode).toBe(0);
+    writeFileSync(join(workspace, ".gitignore"), "ignored.txt\n", "utf8");
+    writeFileSync(join(workspace, "ignored.txt"), "initial\n", "utf8");
+    const store = new MakaseruStore(join(databaseDirectory, "state.sqlite"), workspace);
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-ignored",
+      kind: "INSPECT",
+      goal: "Inspect without changes",
+      constraints: [],
+      allowedScope: ["ignored.txt"],
+      criteria: [{ id: "C1", description: "Inspection does not change files" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 2,
+      maxQuestions: 1,
+    });
+    await store.accept(dispatched.taskId, dispatched.handoffToken);
+    writeFileSync(join(workspace, "ignored.txt"), "changed\n", "utf8");
+
+    const result = await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Inspected the ignored file",
+      modifiedFiles: [],
+      facts: [{ statement: "The ignored file exists", reference: "ignored.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "ignored.txt was inspected without an intended edit" }],
+    });
+
+    expect(result.status).toBe("IN_PROGRESS");
+    expect(result.reasons).toContain("GIT_READONLY_VIOLATION: ignored.txt");
+    expect(result.reasons).toContain("UNREPORTED_CHANGE: ignored.txt");
+  }, 15_000);
+
   test("passes workspace ground truth to the child without parent secrets", async () => {
     const store = await createStore();
     const dispatched = await store.dispatch({
@@ -348,6 +416,117 @@ describe("MakaseruStore", () => {
 
     await expect(approval).rejects.toThrow("TASK_CHANGED_DURING_REVIEW");
     await expect(store.report(dispatched.taskId, dispatched.parentSecret)).resolves.toMatchObject({ status: "IN_PROGRESS" });
+  });
+
+  test("rejects completion when the workspace changes during verification", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "target.txt"), "initial\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-completion-race",
+      kind: "EDIT",
+      goal: "Update target",
+      constraints: [],
+      allowedScope: ["target.txt"],
+      criteria: [{ id: "C1", description: "Target is updated" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 2,
+      maxQuestions: 1,
+      verificationGates: [{ type: "command_exit_zero", command: "bun", args: ["test"] }],
+    });
+    await store.accept(dispatched.taskId, dispatched.handoffToken);
+    writeFileSync(join(workspace, "target.txt"), "verified\n", "utf8");
+    const storeInternals = store as unknown as { runVerificationGates: () => Promise<string[]> };
+    storeInternals.runVerificationGates = async () => {
+      writeFileSync(join(workspace, "target.txt"), "changed during verification\n", "utf8");
+      return [];
+    };
+
+    const result = await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Updated target",
+      modifiedFiles: ["target.txt"],
+      facts: [{ statement: "Target changed", reference: "target.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt:1 now contains verified" }],
+    });
+
+    expect(result.status).toBe("IN_PROGRESS");
+    expect(result.reasons).toContain("WORKSPACE_CHANGED_DURING_VERIFICATION: target.txt");
+  });
+
+  test("rejects approval when files changed after submission", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "source.txt"), "source\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-review-scope",
+      kind: "INSPECT",
+      goal: "Inspect source",
+      constraints: [],
+      allowedScope: [],
+      criteria: [{ id: "C1", description: "Source is inspected" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 2,
+      maxQuestions: 1,
+    });
+    await store.accept(dispatched.taskId, dispatched.handoffToken);
+    await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Inspected source",
+      modifiedFiles: [],
+      facts: [{ statement: "Source exists", reference: "source.txt:1" }],
+      assumptions: ["The new policy is already effective"],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "source.txt:1 was inspected" }],
+    });
+    writeFileSync(join(workspace, "late.txt"), "late change\n", "utf8");
+
+    await expect(store.review(dispatched.taskId, dispatched.parentSecret, true))
+      .rejects.toThrow("REVIEW_VERIFICATION_FAILED: GIT_READONLY_VIOLATION: late.txt");
+    await expect(store.report(dispatched.taskId, dispatched.parentSecret)).resolves.toMatchObject({ status: "NEEDS_PARENT_REVIEW" });
+  });
+
+  test("rejects approval when verification changes the workspace", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "target.txt"), "initial\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-review-race",
+      kind: "EDIT",
+      goal: "Update target",
+      constraints: [],
+      allowedScope: ["target.txt"],
+      criteria: [{ id: "C1", description: "Target is updated" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 2,
+      maxQuestions: 1,
+      verificationGates: [{ type: "require_actual_change" }],
+    });
+    await store.accept(dispatched.taskId, dispatched.handoffToken);
+    writeFileSync(join(workspace, "target.txt"), "submitted\n", "utf8");
+    await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Updated target",
+      modifiedFiles: ["target.txt"],
+      facts: [{ statement: "Target changed", reference: "target.txt:1" }],
+      assumptions: ["The caller expects this exact value"],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt:1 now contains submitted" }],
+    });
+    const storeInternals = store as unknown as { runVerificationGates: () => Promise<string[]> };
+    storeInternals.runVerificationGates = async () => {
+      writeFileSync(join(workspace, "target.txt"), "changed during approval\n", "utf8");
+      return [];
+    };
+
+    await expect(store.review(dispatched.taskId, dispatched.parentSecret, true))
+      .rejects.toThrow("REVIEW_VERIFICATION_FAILED: WORKSPACE_CHANGED_DURING_VERIFICATION: target.txt");
+    await expect(store.report(dispatched.taskId, dispatched.parentSecret)).resolves.toMatchObject({ status: "NEEDS_PARENT_REVIEW" });
   });
 
   test("marks assumptions for parent review instead of completing", async () => {
