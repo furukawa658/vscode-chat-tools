@@ -47,9 +47,26 @@ describe("Yubisashi boundary extraction", () => {
       "z.string().min(3)",
       "z.string().min(3).max(10)",
     ]);
-    expect(extracted[0].candidates.map((candidate) => candidate.value)).toEqual(["2", "3", "4"]);
-    expect(extracted[1].candidates.map((candidate) => candidate.value)).toEqual(["9", "10", "11"]);
+    expect(extracted[0].candidates.map((candidate) => candidate.value)).toEqual(["length 2", "length 3", "length 4"]);
+    expect(extracted[0].candidates.map((candidate) => candidate.literal)).toEqual(['"xx"', '"xxx"', '"xxxx"']);
+    expect(extracted[1].candidates.map((candidate) => candidate.value)).toEqual(["length 9", "length 10", "length 11"]);
     expect(extracted[1].candidates.map((candidate) => candidate.valid)).toEqual([true, true, false]);
+  });
+
+  test("Zod由来でないmin/maxメソッドは境界として扱わない", () => {
+    expect(points("const value = anything.min(3).max(10);")).toEqual([]);
+  });
+
+  test("配列長の候補を実際の配列リテラルで生成する", () => {
+    const [point] = points("const schema = z.array(z.string()).min(2);");
+    expect(point.kind).toBe("array");
+    expect(point.candidates.map((candidate) => candidate.literal)).toEqual(["[1]", "[1,2]", "[1,2,3]"]);
+  });
+
+  test("Zod import aliasとmultilineチェーンを抽出する", () => {
+    const extracted = points('import { z as schema } from "zod";\nconst value = schema.string()\n  .min(3)\n  .max(10);');
+    expect(extracted).toHaveLength(2);
+    expect(extracted[0].kind).toBe("string");
   });
 
   test("Zodの符号制約を抽出し、値に依存しない境界にも対応する", () => {
