@@ -13,6 +13,7 @@ on:
           - ne-memory
           - eien
           - makaseru
+          - shitatame
           - pack
 jobs:
   publish:
@@ -33,7 +34,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru pack"
+            targets="tsugi ne-memory eien makaseru shitatame pack"
           else
             targets="$TARGET_EXTENSION"
           fi

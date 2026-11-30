@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Keep Copilot Chat moving: before context runs out, when a task stalls overnight, and after you have corrected the same thing too many times.
+Keep Copilot Chat moving: before context runs out, when a task stalls overnight, and after you have corrected the same thing too many times. Keep generated code aligned with basic-design documents with Shitatame.
 
-Tsugi, Eien, Ne, and Makaseru are four focused VS Code extensions that share the Copilot Chat workflow. Install them separately or get the full set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, and Shitatame are focused VS Code extensions. Install them separately, or get the Copilot Chat workflow from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -12,6 +12,7 @@ Japanese: [README.ja.md](README.ja.md)
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at your nightly budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
+| Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
 | [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the complete Copilot Chat workflow in one click |
 
 ## Development
