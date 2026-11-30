@@ -1,7 +1,7 @@
 export interface SessionOption {
   id: string;
   title: string;
-  requestCount: number;
+  requestCount?: number;
   mtimeMs: number;
   usagePercent?: number;
 }
@@ -34,8 +34,9 @@ export function renderSidebarHtml(options: SidebarRenderOptions): string {
   const renderedSessionOptions = sessionOptions.length
     ? sessionOptions.map((option) => {
       const usage = option.usagePercent === undefined ? "" : ` · ${option.usagePercent}%`;
+      const requestCount = option.requestCount === undefined ? "" : ` · ${option.requestCount} ${ja ? "往復" : "exchanges"}`;
       const updated = new Intl.DateTimeFormat(ja ? "ja-JP" : "en", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(option.mtimeMs));
-      const label = `${option.title}${usage} · ${option.requestCount} ${ja ? "往復" : "exchanges"} · ${updated}`;
+      const label = `${option.title}${usage}${requestCount} · ${updated}`;
       return `<option value="${escapeHtml(option.id)}" ${option.id === selectedId ? "selected" : ""}>${escapeHtml(label)}</option>`;
     }).join("")
     : `<option>${t.noSession}</option>`;

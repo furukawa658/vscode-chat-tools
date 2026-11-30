@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findSessionFile, replaySession, SessionFormatError, sessionFileId } from "../src/core/session";
+import { findSessionFile, replaySession, SessionFormatError, sessionFileId, summarizeSessionFiles } from "../src/core/session";
 import { chatSelection, computeUsage, lastRequestState } from "../src/core/usage";
 import { diagnose } from "../src/core/diagnose";
 import { clusterCorrections, detectCorrections, parseRuleProposal, summarizeAiResponse } from "../src/ne/detect";
@@ -40,6 +40,12 @@ describe("session", () => {
     expect(sessionFileId(files[0].path)).toBe("chat-b");
     expect(findSessionFile(files, "chat-a")).toBe(files[1]);
     expect(findSessionFile(files, "missing")).toBeUndefined();
+  });
+  test("一覧要約はセッション本文を読まずに生成する", () => {
+    const files = [{ path: join("missing", "12345678-rest.jsonl"), mtimeMs: 1234 }];
+    expect(summarizeSessionFiles(files)).toEqual([
+      { id: "12345678-rest", title: "Chat 12345678", mtimeMs: 1234 },
+    ]);
   });
   test("形式違反はエラー", () => {
     expect(() => replaySession(L({ kind: 9 }))).toThrow(SessionFormatError);
