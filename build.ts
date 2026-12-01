@@ -3,9 +3,11 @@ import { build } from "esbuild";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildZig } from "./scripts/build-zig";
+import { buildFastmd } from "./scripts/build-fastmd";
 import "./scripts/build-shintoghi";
 
 buildZig();
+await buildFastmd();
 for (const [dir, entry] of [
   ["tsugi", "src/tsugi/extension.ts"],
   ["eien", "src/eien/extension.ts"],
@@ -16,6 +18,7 @@ for (const [dir, entry] of [
   ["shitatame", "src/shitatame/extension.ts"],
   ["chizu", "src/chizu/extension.ts"],
   ["waza", "src/waza/extension.ts"],
+  ["fastmd", "src/fastmd/extension.ts"],
 ]) {
   await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
   console.log(`built ${dir}`);
@@ -31,7 +34,7 @@ for (const [source, destination] of [
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-typescript.wasm"), "tree-sitter-typescript.wasm"],
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-tsx.wasm"), "tree-sitter-tsx.wasm"],
 ]) copyFileSync(source, join(shitatameParsers, destination));
-for (const extension of ["shitatame", "shintoghi", "yubisashi", "ne-memory", "chizu", "waza", "pack"]) {
+for (const extension of ["shitatame", "shintoghi", "yubisashi", "ne-memory", "chizu", "waza", "fastmd", "pack"]) {
   const svg = readFileSync(join("extensions", extension, "icon.svg"), "utf8");
   const png = new Resvg(svg, { fitTo: { mode: "width", value: 256 } }).render().asPng();
   writeFileSync(join("extensions", extension, "icon.png"), png);

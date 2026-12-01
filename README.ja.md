@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Copilot Chatと日常の開発作業が途切れる場面を、9つの拡張機能でつなぐ。
+Copilot Chatと日常の文書作業が途切れる場面を、10個の拡張機能でつなぐ。
 
-コンテキストが限界に近づく前、夜間作業が途中で止まったとき、同じ修正指示を繰り返したとき、軽量エージェントへ作業を任せるとき、AI生成コードの構造や境界値、基本設計書との差分、コードベースの影響範囲を確かめるとき、完了した手順を再利用するときに使える。Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・Wazaは責務を分ける。個別にも入れられるが、[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)なら作業をつなぐ8つを一度にそろえられる。
+Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・WazaはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には作業をつなぐ8つをまとめて導入できる。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
@@ -15,10 +15,11 @@ Copilot Chatと日常の開発作業が途切れる場面を、9つの拡張機�
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
 | [Chizu MCP](extensions/chizu/README.md) | VS Codeの地図・型・呼び出し元・依存関係を使い、影響を確認してから安全に変更する |
 | [Waza](extensions/waza/README.ja.md) | 選んだ作業記録とGit差分から、確認と検証を経たAgent Skillを作る |
+| [Fastmd](extensions/fastmd/README.ja.md) | ブロック、表、コード、Mermaidを直接編集しながら通常のMarkdownファイルを保持する |
 | [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 作業をつなぐ8つの拡張機能をまとめて導入する |
 
 ## 開発
 
-- `bun run build` でバンドル、`bun test C:/.../tests` でテストする
+- `bun run build` でバンドル、`bun test C:/.../tests` でテストする。FastmdはRustの `wasm32-unknown-unknown` ターゲットを必要とする
 - 公開はGitHub Actionsの `publish` を手動実行する(`VSCE_PAT` が必要)。公開済みの版は再公開できないため、`package.json` の版を上げる
 - Tsugi・Eien・Neは非公開のチャット保存形式を読む。形式が変わったら `src/core/session.ts` を直し、該当する3拡張とPackを再公開する

@@ -1,0 +1,3 @@
+.vscodeignore
+rust-core/**
+**/*.map

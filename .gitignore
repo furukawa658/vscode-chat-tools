@@ -5,5 +5,6 @@ tmp
 extensions/tsugi/bin
 extensions/shintoghi/bin
 extensions/shintoghi/rust-core/target
+extensions/fastmd/rust-core/target
 *.vsix
 
