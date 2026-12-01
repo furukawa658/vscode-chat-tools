@@ -1,6 +1,6 @@
-# MemPresser
+# Mempressor
 
-MemPresser monitors the working set used by VS Code on Windows and can trim inactive physical pages with a status bar click.
+Mempressor monitors the working set used by VS Code on Windows and can trim inactive physical pages with a status bar click.
 
 The extension runs a small native Rust helper that calls the Windows `EmptyWorkingSet` API. By default it targets only the process tree for the current VS Code window. It does not terminate processes, restart extension hosts, close editors, or reduce committed memory usage.
 
@@ -17,22 +17,22 @@ The extension runs a small native Rust helper that calls the Windows `EmptyWorki
 
 ## Commands
 
-- `MemPresser: Compress VS Code Working Set`
-- `MemPresser: Refresh Memory Status`
-- `MemPresser: Show Status Log`
+- `Mempressor: Compress VS Code Working Set`
+- `Mempressor: Refresh Memory Status`
+- `Mempressor: Show Status Log`
 
 ## Settings
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `memPresser.enabled` | `true` | Enables status monitoring. |
-| `memPresser.scope` | `currentWindow` | Uses the current window process tree. Set `all` only when all VS Code windows should be targeted. |
-| `memPresser.pollingIntervalSeconds` | `15` | Status polling interval. Minimum 5 seconds. |
-| `memPresser.autoCompressThresholdMb` | `0` | Automatically compresses above this MB value. Zero disables it. |
-| `memPresser.trimOnWindowBlur` | `false` | Enables compression after the window remains unfocused. |
-| `memPresser.blurDelaySeconds` | `3` | Unfocused delay before compression. |
-| `memPresser.cooldownSeconds` | `300` | Cooldown between automatic operations. |
-| `memPresser.showNotifications` | `true` | Shows automatic operation messages. |
+| `mempressor.enabled` | `true` | Enables status monitoring. |
+| `mempressor.scope` | `currentWindow` | Uses the current window process tree. Set `all` only when all VS Code windows should be targeted. |
+| `mempressor.pollingIntervalSeconds` | `15` | Status polling interval. Minimum 5 seconds. |
+| `mempressor.autoCompressThresholdMb` | `0` | Automatically compresses above this MB value. Zero disables it. |
+| `mempressor.trimOnWindowBlur` | `false` | Enables compression after the window remains unfocused. |
+| `mempressor.blurDelaySeconds` | `3` | Unfocused delay before compression. |
+| `mempressor.cooldownSeconds` | `300` | Cooldown between automatic operations. |
+| `mempressor.showNotifications` | `true` | Shows automatic operation messages. |
 
 ## Important behavior
 
@@ -47,4 +47,5 @@ Automatic compression is disabled by default. Start with manual compression and 
 
 ## Privacy
 
-MemPresser does not send data off the machine. It reads process IDs, parent process IDs, executable names, and working set counters for VS Code process trees. It does not inspect document contents, source code, command lines, environment variables, or network activity.
+Mempressor does not send data off the machine. It reads process IDs, parent process IDs, executable names, and working set counters for VS Code process trees. It does not inspect document contents, source code, command lines, environment variables, or network activity.
+

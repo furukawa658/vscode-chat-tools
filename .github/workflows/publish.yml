@@ -136,7 +136,7 @@ jobs:
           test -x extensions/shintoghi/bin/shintoghi-darwin-x64
           test -x extensions/shintoghi/bin/shintoghi-darwin-arm64
           test -f extensions/shintoghi/bin/shintoghi-win32-x64.exe
-      - name: Verify MemPresser native package contents
+      - name: Verify Mempressor native package contents
         if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
         run: |
           test -f extensions/mem-presser/bin/mem-presser-win32-x64.exe

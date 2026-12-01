@@ -14,4 +14,4 @@ if (process.platform === "win32") {
 }
 await build({ entryPoints: [join("src", "mem-presser", "extension.ts")], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: join(root, "dist", "extension.js"), minify: true });
 writeFileSync(join(root, "icon.png"), new Resvg(readFileSync(join(root, "icon.svg"), "utf8"), { fitTo: { mode: "width", value: 256 } }).render().asPng());
-console.log("built MemPresser extension");
+console.log("built Mempressor extension");

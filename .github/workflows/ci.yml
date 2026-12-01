@@ -43,7 +43,7 @@ jobs:
       - run: cargo test --manifest-path extensions/mem-presser/rust-core/Cargo.toml
       - run: bun run build:mem-presser
       - run: bun test ./tests/mem-presser-runtime.test.ts
-      - name: Verify MemPresser VSIX contents
+      - name: Verify Mempressor VSIX contents
         shell: pwsh
         run: |
           Set-Location extensions/mem-presser

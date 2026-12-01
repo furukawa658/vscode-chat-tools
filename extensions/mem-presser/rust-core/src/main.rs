@@ -62,8 +62,8 @@ fn close_handles(handles: &[(u32, windows_sys::Win32::Foundation::HANDLE)]) {
 
 fn run(operation: &str, scope: Scope) -> Result<MemoryResult, String> {
     if operation == "trim" {
-        let lock_file = OpenOptions::new().read(true).write(true).create(true).open(env::temp_dir().join("mem-presser.lock")).map_err(|e| format!("Could not open MemPresser lock: {e}"))?;
-        lock_file.try_lock_exclusive().map_err(|e| format!("Another MemPresser operation is running: {e}"))?;
+        let lock_file = OpenOptions::new().read(true).write(true).create(true).open(env::temp_dir().join("mem-presser.lock")).map_err(|e| format!("Could not open Mempressor lock: {e}"))?;
+        lock_file.try_lock_exclusive().map_err(|e| format!("Another Mempressor operation is running: {e}"))?;
         return run_with_handles(operation, scope);
     }
     run_with_handles(operation, scope)
@@ -107,3 +107,4 @@ fn main() -> ExitCode {
     let scope = match parse_scope(&arguments) { Ok(v) => v, Err(e) => { eprintln!("{e}"); return ExitCode::from(2); } };
     match run(operation, scope) { Ok(result) => if serde_json::to_writer(std::io::stdout(), &result).is_ok() { println!(); ExitCode::SUCCESS } else { ExitCode::FAILURE }, Err(e) => { eprintln!("{e}"); ExitCode::FAILURE } }
 }
+
