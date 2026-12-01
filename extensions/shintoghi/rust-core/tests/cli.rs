@@ -89,6 +89,12 @@ fn mcp_lists_verification_tools() {
     let tools = response["result"]["tools"].as_array().unwrap();
     let names = tools.iter().filter_map(|tool| tool["name"].as_str()).collect::<Vec<_>>();
     assert_eq!(names, vec!["verify_file", "verify_and_rank_candidates"]);
+
+    let candidate_tool = tools.iter().find(|tool| tool["name"] == "verify_and_rank_candidates").unwrap();
+    let item_schema = &candidate_tool["inputSchema"]["properties"]["candidates"]["items"];
+    assert_eq!(item_schema["type"], "object");
+    assert_eq!(item_schema["required"], serde_json::json!(["id", "text"]));
+    assert_eq!(item_schema["properties"]["strategy"]["type"], "string");
 }
 
 #[test]
