@@ -35,7 +35,7 @@ for (const [source, destination] of [
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-typescript.wasm"), "tree-sitter-typescript.wasm"],
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-tsx.wasm"), "tree-sitter-tsx.wasm"],
 ]) copyFileSync(source, join(shitatameParsers, destination));
-for (const extension of ["shitatame", "shintoghi", "fastmd"]) {
+for (const extension of ["fastmd"]) {
   const svg = readFileSync(join("extensions", extension, "icon.svg"), "utf8");
   const png = new Resvg(svg, { fitTo: { mode: "width", value: 256 } }).render().asPng();
   writeFileSync(join("extensions", extension, "icon.png"), png);
