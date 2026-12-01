@@ -74,7 +74,7 @@ async function run() {
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
-    "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["memPresser.compress", "memPresser.refresh", "memPresser.showStatus"] },
+    "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["mempressor.compress", "mempressor.refresh", "mempressor.showStatus"] },
   };
   const definition = definitions[target];
   assert.ok(definition, `unknown target: ${target}`);
@@ -103,8 +103,8 @@ async function run() {
   }
   if (target === "mem-presser") {
     const extensionRoot = extension.extensionUri.fsPath;
-    assert.ok(existsSync(join(extensionRoot, "bin", "mem-presser-win32-x64.exe")), "MemPresser is missing the x64 native binary");
-    await vscode.commands.executeCommand("memPresser.refresh");
+    assert.ok(existsSync(join(extensionRoot, "bin", "mem-presser-win32-x64.exe")), "Mempressor is missing the x64 native binary");
+    await vscode.commands.executeCommand("mempressor.refresh");
     await delay(500);
     return;
   }

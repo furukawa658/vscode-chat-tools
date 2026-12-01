@@ -2,7 +2,7 @@
   "name": "fastmd",
   "displayName": "Fastmd - Fast Visual Markdown Editor",
   "description": "Edit Markdown visually with blocks, tables, code, and Mermaid while keeping the file as Markdown.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",

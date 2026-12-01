@@ -1,6 +1,6 @@
-# MemPresser
+# Mempressor
 
-MemPresserはWindows上のVS Codeワーキングセットを監視し、ステータスバーのクリックで不要な物理ページを切り詰める拡張機能である。
+MempressorはWindows上のVS Codeワーキングセットを監視し、ステータスバーのクリックで不要な物理ページを切り詰める拡張機能である。
 
 小型のRustネイティブヘルパーからWindowsの`EmptyWorkingSet` APIを呼び出す。既定では現在のVS Codeウィンドウのプロセスツリーだけを対象とする。プロセスの終了、拡張ホストの再起動、エディターの終了、コミットメモリの削減は行わない。
 
@@ -17,7 +17,7 @@ MemPresserはWindows上のVS Codeワーキングセットを監視し、ステ�
 
 ## コマンドと設定
 
-コマンド、既定値、設定例は英語READMEに記載する。自動圧縮は既定で無効であり、`memPresser.scope`の既定値は`currentWindow`である。
+コマンド、既定値、設定例は英語READMEに記載する。自動圧縮は既定で無効であり、`mempressor.scope`の既定値は`currentWindow`である。
 
 ## 重要な動作
 
@@ -28,4 +28,5 @@ MemPresserはWindows上のVS Codeワーキングセットを監視し、ステ�
 - Windows 10またはWindows 11
 - x64またはarm64版VS Code
 
-MemPresserは取得した情報を外部へ送信しない。PID、親PID、実行ファイル名、ワーキングセット値だけを読む。
+Mempressorは取得した情報を外部へ送信しない。PID、親PID、実行ファイル名、ワーキングセット値だけを読む。
+
