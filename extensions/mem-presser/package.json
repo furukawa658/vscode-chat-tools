@@ -1,15 +1,15 @@
 {
   "name": "mem-presser",
   "displayName": "Mempressor - VS Code Working Set Optimizer",
-  "description": "Monitor and compress VS Code working set memory on Windows with a lightweight native helper.",
+  "description": "Trim inactive VS Code memory in one click on Windows and keep your editor session open.",
   "publisher": "ShunsukeF",
   "license": "MIT",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "main": "./dist/extension.js",
   "repository": { "type": "git", "url": "https://github.com/furukawa658/vscode-chat-tools" },
   "engines": { "vscode": "^1.96.0" },
   "categories": ["Other"],
-  "keywords": ["memory", "ram", "working-set", "windows", "performance", "optimizer", "status-bar"],
+  "keywords": ["memory", "ram", "working set", "windows", "performance", "optimizer", "vscode memory", "status bar", "emptyworkingset", "speed"],
   "activationEvents": ["onStartupFinished"],
   "contributes": {
     "commands": [

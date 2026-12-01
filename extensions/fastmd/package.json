@@ -1,8 +1,8 @@
 {
   "name": "fastmd",
   "displayName": "Fastmd - Fast Visual Markdown Editor",
-  "description": "Edit Markdown visually with blocks, tables, code, and Mermaid while keeping the file as Markdown.",
-  "version": "0.1.1",
+  "description": "Edit Markdown visually with blocks, tables, code, and live Mermaid while keeping a normal .md file.",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",
@@ -25,9 +25,15 @@
     "markdown",
     "editor",
     "wysiwyg",
+    "visual editor",
     "mermaid",
+    "documentation",
+    "technical writing",
+    "readme",
+    "table editor",
     "rust",
-    "table"
+    "wasm",
+    "local-first"
   ],
   "extensionKind": [
     "ui"

@@ -1,31 +1,41 @@
 # Fastmd
 
-Fastmd is a visual Markdown editor for VS Code. Edit blocks, tables, code, and Mermaid diagrams while keeping the document as a normal Markdown file.
+## Markdown editing, without living in raw syntax
 
-## Features
+Fastmd turns VS Code Markdown files into a fast visual editor for blocks, tables, code, and Mermaid diagrams. Your file stays plain Markdown, your normal Git workflow stays intact, and you can switch back to source at any time.
 
-- Block editing for headings, paragraphs, lists, quotes, dividers, and YAML front matter
-- Inline bold, italic, strikethrough, and inline-code editing
-- Table editing with row, column, and alignment controls
-- Code blocks with language labels and tab indentation
-- Strict, live Mermaid preview
-- Drag or button-based block reordering
-- VS Code save, dirty-state, undo, and redo integration
-- Rust WebAssembly parser and serializer for fast Markdown conversion
+## Start in one command
 
-## Open a document
+1. Open any `.md` file in VS Code.
+2. Run `Fastmd: Open Markdown Visually` from the Command Palette.
+3. Write visually, save normally, and keep the result as Markdown.
 
-Open a Markdown file, then run `Fastmd: Open Markdown Visually` from the Command Palette. You can also use the editor-title action or choose `Reopen Editor With...` and select `Fastmd`.
+No account, cloud workspace, or document conversion is required.
 
-Use `Fastmd: Open Markdown Source` to return to the normal VS Code text editor.
+## Why install Fastmd
+
+- **Visual block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter
+- **Write docs faster**: edit bold, italic, strikethrough, and inline code directly
+- **Tables without syntax wrestling**: add or remove rows and columns and control alignment
+- **Code-friendly**: keep language labels and natural Tab indentation in code blocks
+- **Live Mermaid diagrams**: preview diagrams while you edit with strict security settings
+- **Reorder in seconds**: drag blocks or use the built-in move controls
+- **Native VS Code workflow**: save state, Undo, Redo, and dirty-state tracking stay connected
+- **Always Markdown**: VS Code's text document remains the source of truth
+- **Local and private**: document content is processed inside VS Code, not on a remote service
+- **Rust-powered conversion**: WebAssembly handles Markdown parsing and serialization
+
+## Built for real Markdown work
+
+Use Fastmd for READMEs, technical documentation, design notes, release notes, meeting records, and developer guides. When you need exact source control, run `Fastmd: Open Markdown Source` and continue in the normal VS Code editor.
 
 ## Editing model
 
-VS Code's `TextDocument` remains the source of truth. Fastmd converts supported block types into an editable model and writes canonical Markdown back to the document. This means blank-line spacing and some equivalent Markdown syntax may be normalized after the first edit. Unsupported syntax remains available as paragraph text, but it may not provide a specialized visual control.
+Fastmd converts supported Markdown blocks into a visual editing model and writes canonical Markdown back to the same `TextDocument`. The first edit may normalize blank-line spacing or equivalent syntax. Unsupported syntax remains available as paragraph text, although it may not have a specialized control yet.
 
 ## Privacy and security
 
-Fastmd processes documents locally. Mermaid runs with strict security settings and the Webview uses a restrictive content security policy. No document content is sent to a remote service.
+Documents are processed locally. Mermaid runs in strict mode, the Webview uses a restrictive content security policy, and no document content is sent to a remote service.
 
 ## Build from source
 
