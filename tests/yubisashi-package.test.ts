@@ -6,8 +6,8 @@ const manifest = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions
 const pack = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "pack", "package.json"), "utf8"));
 
 describe("Yubisashi package contract", () => {
-  test("0.2.6のMCP・C#・限定実行を公開マニフェストへ登録する", () => {
-    expect(manifest.version).toBe("0.2.6");
+  test("0.2.7のMCP・C#・限定実行を公開マニフェストへ登録する", () => {
+    expect(manifest.version).toBe("0.2.7");
     expect(manifest.activationEvents).toContain("onLanguage:csharp");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.yubisashi-mcp");
     expect(manifest.contributes.commands.map((command: { command: string }) => command.command)).toEqual(expect.arrayContaining([
