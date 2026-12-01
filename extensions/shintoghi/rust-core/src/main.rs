@@ -351,21 +351,7 @@ fn handle_mcp(request: Value) -> Value {
                 "type": "object", "properties": { "file": { "type": "string" } }, "required": ["file"]
             } },
             { "name": "verify_and_rank_candidates", "description": "Rank candidate implementations using residual reward and UCB1", "inputSchema": {
-                "type": "object", "properties": {
-                    "target_dir": { "type": "string" },
-                    "candidates": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "id": { "type": "string" },
-                                "text": { "type": "string" },
-                                "strategy": { "type": "string" }
-                            },
-                            "required": ["id", "text"]
-                        }
-                    }
-                }, "required": ["target_dir", "candidates"]
+                "type": "object", "properties": { "target_dir": { "type": "string" }, "candidates": { "type": "array" } }, "required": ["target_dir", "candidates"]
             } }
         ] })),
         "tools/call" => {
