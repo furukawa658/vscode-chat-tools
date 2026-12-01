@@ -11,7 +11,7 @@ function argumentValue(name: string, fallback: string): string {
 const workspaceRoot = argumentValue("--workspace", process.cwd());
 const databasePath = argumentValue("--db", process.env.MAKASERU_DB_PATH ?? `${workspaceRoot}/.makaseru/state.sqlite`);
 const store = new MakaseruStore(databasePath, workspaceRoot);
-const server = new McpServer({ name: "makaseru-mcp", version: "0.2.4" });
+const server = new McpServer({ name: "makaseru-mcp", version: "0.2.5" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const resourceText = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(value) }] });
 const variable = (value: string | string[]) => decodeURIComponent(Array.isArray(value) ? value[0] : value);
@@ -26,31 +26,36 @@ const verificationGateSchema = z.object({
   needle: z.string().optional(),
   mustExist: z.boolean().optional(),
 });
+const taskIdSchema = z.string().regex(/^task_[0-9a-f]{16}$/, "Use the exact taskId returned by makaseru_dispatch_subtask for this workspace server; do not invent a placeholder.");
+const parentSessionIdSchema = z.string().min(1).describe("A stable, unique parent-session identifier. Reuse it for later tasks and board operations in this workspace server.");
+const handoffTokenSchema = z.string().regex(/^[0-9a-f]{32}$/, "Use the exact handoffToken returned by makaseru_dispatch_subtask for this task.");
+const parentSecretSchema = z.string().regex(/^[0-9a-f]{32}$/, "Use the exact parentSecret returned by makaseru_dispatch_subtask for this task; do not redact, replace, or generate this value.");
+const questionIdSchema = z.string().regex(/^q_[1-9][0-9]*$/, "Use the exact OPEN question id returned by makaseru_ask_parent, for example q_1.");
 
 server.registerResource(
   "makaseru-task-contract",
   new ResourceTemplate("makaseru://tasks/{taskId}/contract{?handoffToken}", { list: undefined }),
   { title: "Makaseru task contract", description: "Read the secret-free contract for one task using its handoff token.", mimeType: "application/json" },
-  async (uri, variables) => resourceText(uri, await store.readContractResource(variable(variables.taskId), variable(variables.handoffToken))),
+  async (uri, variables) => resourceText(uri, await store.readContractResource(taskIdSchema.parse(variable(variables.taskId)), handoffTokenSchema.parse(variable(variables.handoffToken)))),
 );
 server.registerResource(
   "makaseru-task-state",
   new ResourceTemplate("makaseru://tasks/{taskId}/state{?handoffToken}", { list: undefined }),
   { title: "Makaseru task state", description: "Read the secret-free state and open questions for one task using its handoff token.", mimeType: "application/json" },
-  async (uri, variables) => resourceText(uri, await store.readStateResource(variable(variables.taskId), variable(variables.handoffToken))),
+  async (uri, variables) => resourceText(uri, await store.readStateResource(taskIdSchema.parse(variable(variables.taskId)), handoffTokenSchema.parse(variable(variables.handoffToken)))),
 );
 server.registerResource(
   "makaseru-active-board",
   new ResourceTemplate("makaseru://board/active{?parentSessionId,parentSecret}", { list: undefined }),
   { title: "Makaseru active board", description: "Read the secret-free active board for one authenticated parent session.", mimeType: "application/json" },
-  async (uri, variables) => resourceText(uri, await store.readActiveBoardResource(variable(variables.parentSessionId), variable(variables.parentSecret))),
+  async (uri, variables) => resourceText(uri, await store.readActiveBoardResource(parentSessionIdSchema.parse(variable(variables.parentSessionId)), parentSecretSchema.parse(variable(variables.parentSecret)))),
 );
 
 server.registerTool("makaseru_dispatch_subtask", {
   title: "Register a bounded subtask",
-  description: "Parent tool. Register one small task with objective acceptance criteria. Keep parentSecret private and pass childHandoffPrompt to the child agent.",
+  description: "Parent tool. Register one small task and preserve the exact returned taskId and parentSecret in parent context. Later tasks with the same parentSessionId reuse that parentSecret. Passing the exact parentSecret back only to Makaseru parent tools is required; never expose it to the child or invent placeholder values. Use this same workspace's Makaseru server for all later calls.",
   inputSchema: {
-    parentSessionId: z.string().min(1),
+    parentSessionId: parentSessionIdSchema,
     kind: z.enum(["INSPECT", "EDIT", "VERIFY", "DRAFT"]),
     goal: z.string().min(1),
     constraints: z.array(z.string()).default([]),
@@ -91,11 +96,11 @@ server.registerTool("makaseru_ask_parent", {
 
 server.registerTool("makaseru_answer_question", {
   title: "Answer a child question",
-  description: "Parent tool. Answer an open question and resume the task. A parentSecret is required and must not be sent to the child.",
+  description: "Parent tool. Answer an open question and resume the task. Use the exact taskId and parentSecret returned by this workspace server's makaseru_dispatch_subtask call, and the exact open questionId returned by makaseru_ask_parent. Do not invent placeholder, zero, sequential, or sample values. Keep parentSecret out of child handoff prompts and user-visible text.",
   inputSchema: {
-    taskId: z.string().min(1),
-    parentSecret: z.string().length(32),
-    questionId: z.string().min(1),
+    taskId: taskIdSchema.describe("The exact taskId returned by makaseru_dispatch_subtask for this workspace server."),
+    parentSecret: parentSecretSchema.describe("The exact 32-character parentSecret returned by makaseru_dispatch_subtask. Passing it only to this parent tool is allowed and required; do not redact it here."),
+    questionId: questionIdSchema.describe("The exact OPEN question id returned by makaseru_ask_parent, for example q_1."),
     answer: z.string().min(1),
     addConstraint: z.string().optional(),
     addAllowedScope: z.string().optional(),
@@ -120,8 +125,8 @@ server.registerTool("makaseru_review_completion", {
   title: "Approve or reject a completion with assumptions",
   description: "Parent tool. Resolve NEEDS_PARENT_REVIEW. Approve only after checking the reported assumptions.",
   inputSchema: {
-    taskId: z.string().min(1),
-    parentSecret: z.string().length(32),
+    taskId: taskIdSchema,
+    parentSecret: parentSecretSchema,
     approve: z.boolean(),
     reason: z.string().optional(),
   },
@@ -131,8 +136,8 @@ server.registerTool("makaseru_collect_report", {
   title: "Collect a compact task report",
   description: "Parent tool. Return the verified task state, open questions, assumptions, final report, or escalation reason.",
   inputSchema: {
-    taskId: z.string().min(1),
-    parentSecret: z.string().length(32),
+    taskId: taskIdSchema,
+    parentSecret: parentSecretSchema,
   },
 }, async (input) => text(await store.report(input.taskId, input.parentSecret)));
 
@@ -141,7 +146,7 @@ server.registerTool("makaseru_list_tasks", {
   description: "Parent tool. Return at most 30 lines: task ID, state, and goal.",
   inputSchema: {
     parentSessionId: z.string().min(1),
-    parentSecret: z.string().length(32),
+    parentSecret: parentSecretSchema,
   },
 }, async (input) => ({ content: [{ type: "text", text: await store.board(input.parentSessionId, input.parentSecret) }] }));
 

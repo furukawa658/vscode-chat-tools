@@ -229,7 +229,6 @@ export class MakaseruStore {
 
     const taskId = `task_${randomBytes(8).toString("hex")}`;
     const handoffToken = randomBytes(16).toString("hex");
-    const parentSecret = randomBytes(16).toString("hex");
     const now = new Date().toISOString();
     const task: TaskRecord = {
       ...input,
@@ -240,7 +239,7 @@ export class MakaseruStore {
       taskId,
       workspaceHash: this.workspaceHash,
       handoffToken,
-      parentSecret,
+      parentSecret: "",
       status: "CREATED",
       attemptCount: 0,
       questions: [],
@@ -256,6 +255,8 @@ export class MakaseruStore {
           throw new Error(`DEPENDENCY_NOT_READY: ${dependency}`);
         }
       }
+      const existingTask = this.allTasks(db).find((candidate) => candidate.workspaceHash === this.workspaceHash && candidate.parentSessionId === input.parentSessionId);
+      task.parentSecret = existingTask?.parentSecret ?? randomBytes(16).toString("hex");
       this.writeTask(db, task);
       return undefined;
     });
@@ -263,7 +264,7 @@ export class MakaseruStore {
     return {
       taskId,
       handoffToken,
-      parentSecret,
+      parentSecret: task.parentSecret,
       workspaceHash: this.workspaceHash,
       status: "CREATED",
       childHandoffPrompt: `Execute Makaseru task ${taskId} with handoff token ${handoffToken}. First call makaseru_accept_subtask. Never guess; use makaseru_ask_parent if blocked. Submit only verified evidence with makaseru_complete_subtask.`,
@@ -312,10 +313,8 @@ export class MakaseruStore {
 
   async readActiveBoardResource(parentSessionId: string, parentSecret: string): Promise<ActiveBoardResource> {
     return this.withDb((db) => {
-      const matchingWorkspace = this.allTasks(db).filter((task) => task.workspaceHash === this.workspaceHash);
-      const authorized = matchingWorkspace.some((task) => task.parentSessionId === parentSessionId && task.parentSecret === parentSecret);
-      if (!authorized) throw new Error("PARENT_IDENTITY_MISMATCH");
-      const tasks = matchingWorkspace.filter((task) => task.parentSessionId === parentSessionId);
+      const tasks = this.allTasks(db).filter((task) => task.workspaceHash === this.workspaceHash && task.parentSessionId === parentSessionId && task.parentSecret === parentSecret);
+      if (tasks.length === 0) throw new Error("PARENT_IDENTITY_MISMATCH: Use the exact parentSessionId and parentSecret returned for this workspace server.");
       const summary = (task: TaskRecord) => ({ taskId: task.taskId, goal: task.goal, status: task.status });
       return {
         created: tasks.filter((task) => task.status === "CREATED").map(summary),
@@ -648,7 +647,9 @@ export class MakaseruStore {
 
   private requireParentTask(db: Database, taskId: string, parentSecret: string): TaskRecord {
     const task = this.readTask(db, taskId);
-    if (!task || task.workspaceHash !== this.workspaceHash || task.parentSecret !== parentSecret) throw new Error("PARENT_IDENTITY_MISMATCH");
+    if (!task || task.workspaceHash !== this.workspaceHash || task.parentSecret !== parentSecret) {
+      throw new Error("PARENT_IDENTITY_MISMATCH: Use the exact taskId and parentSecret from the same makaseru_dispatch_subtask result, on this task's workspace server. Do not invent, reuse, or redact either value.");
+    }
     return task;
   }
 

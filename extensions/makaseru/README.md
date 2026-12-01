@@ -41,8 +41,12 @@ Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of compl
    ```
 
 3. Ask your parent Copilot Chat agent to dispatch one bounded task with `makaseru_dispatch_subtask`.
-4. Pass only the returned `childHandoffPrompt` to the child agent. Keep `parentSecret` private.
+4. Pass only the returned `childHandoffPrompt` to the child agent. Keep `parentSecret` private in parent context.
 5. Let the child execute or ask for a decision, then submit the result with `makaseru_complete_subtask`. Review any task that remains in `NEEDS_PARENT_REVIEW`.
+
+For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. Use the Makaseru server for the same workspace. Makaseru reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId`, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
+
+If Makaseru reports `PARENT_IDENTITY_MISMATCH`, recover by repeating the call with the original dispatch result on the correct workspace server. If the dispatch result is no longer available, dispatch a new task instead of inventing a replacement secret.
 
 ## MCP Tools
 
