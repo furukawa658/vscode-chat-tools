@@ -47,13 +47,12 @@ jobs:
         shell: pwsh
         run: |
           Set-Location extensions/mem-presser
-          $vsce = Resolve-Path ../../node_modules/.bin/vsce.cmd
-          $files = & $vsce ls
+          $files = bun x vsce ls
           $files
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not ($files -match 'bin/mem-presser-win32-x64.exe')) { throw 'Missing x64 native binary' }
           if ($files -match 'rust-core/' -or $files -match 'target/') { throw 'Native source or build output leaked into VSIX' }
-          & $vsce package --no-dependencies --skip-license
+          bun x vsce package --no-dependencies --skip-license
   chizu-windows:
     runs-on: windows-latest
     steps:
