@@ -10,6 +10,7 @@ import { createKeyedDebouncer } from "./debounce";
 import { analyzePruning } from "./pruner";
 import { runFocusedDotnetTest, runFocusedVitest } from "./runner";
 import { boundaryScaffold } from "./scaffold";
+import { isIgnoredYubisashiPath } from "./path-filter";
 
 interface CachedBoundaries {
   version: number;
@@ -96,10 +97,16 @@ class BoundaryCodeLensProvider implements vscode.CodeLensProvider {
 }
 
 class PruningCodeLensProvider implements vscode.CodeLensProvider {
+  private readonly cache = new WeakMap<vscode.TextDocument, { version: number; lenses: vscode.CodeLens[] }>();
+
   provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[] {
     if (!/(?:\.(test|spec)\.[jt]sx?|Tests?\.cs)$/i.test(document.fileName)) return [];
+    const cached = this.cache.get(document);
+    if (cached?.version === document.version) return cached.lenses;
     const boundaries = new Set<string>();
-    return analyzePruning(document.fileName, document.getText(), boundaries).map((finding) => new vscode.CodeLens(new vscode.Range(finding.line - 1, 0, finding.line - 1, 0), { title: `Yubisashi: ${finding.kind} — ${finding.reason}`, command: "yubisashi.showPruningReason", arguments: [finding] }));
+    const lenses = analyzePruning(document.fileName, document.getText(), boundaries).map((finding) => new vscode.CodeLens(new vscode.Range(finding.line - 1, 0, finding.line - 1, 0), { title: `Yubisashi: ${finding.kind} — ${finding.reason}`, command: "yubisashi.showPruningReason", arguments: [finding] }));
+    this.cache.set(document, { version: document.version, lenses });
+    return lenses;
   }
 }
 
@@ -109,19 +116,23 @@ export function activate(context: vscode.ExtensionContext) {
   const refreshGenerations = new Map<string, number>();
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 96);
   status.command = "yubisashi.scanWorkspace";
-  const testTextCaches = new Map<number, Promise<Array<{ fileName: string; text: string }>>>();
+  const testTextCaches = new Map<string, Promise<Array<{ fileName: string; text: string }>>>();
   const yieldToExtensionHost = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   const testTexts = async (document: vscode.TextDocument): Promise<Array<{ fileName: string; text: string }>> => {
     const max = vscode.workspace.getConfiguration("yubisashi", document.uri).get("maxTestFiles", 500);
-    let cached = testTextCaches.get(max);
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    const cacheKey = `${folder?.uri.toString() ?? "workspace"}:${max}`;
+    let cached = testTextCaches.get(cacheKey);
     if (!cached) {
+      const typeScriptPattern = folder ? new vscode.RelativePattern(folder, "**/*.{test,spec}.{ts,tsx}") : "**/*.{test,spec}.{ts,tsx}";
+      const cSharpPattern = folder ? new vscode.RelativePattern(folder, "**/*Tests.cs") : "**/*Tests.cs";
       cached = (async () => {
-        const files = [...await vscode.workspace.findFiles("**/*.{test,spec}.{ts,tsx}", "**/node_modules/**", max), ...await vscode.workspace.findFiles("**/*Tests.cs", "**/{bin,obj}/**", max)];
-        return mapWithConcurrency(files.slice(0, max), 8, async (uri) => ({ fileName: uri.fsPath, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) }));
+        const files = [...await vscode.workspace.findFiles(typeScriptPattern, "**/{node_modules,dist,out,.next,coverage}/**", max), ...await vscode.workspace.findFiles(cSharpPattern, "**/{bin,obj,dist,out}/**", max)];
+        return mapWithConcurrency(files.slice(0, max), 4, async (uri) => ({ fileName: uri.fsPath, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) }));
       })();
-      cached.catch(() => testTextCaches.delete(max));
-      testTextCaches.set(max, cached);
+      cached.catch(() => testTextCaches.delete(cacheKey));
+      testTextCaches.set(cacheKey, cached);
     }
     return cached;
   };
@@ -157,18 +168,25 @@ export function activate(context: vscode.ExtensionContext) {
     try { await refresh(document); }
     catch (error) { console.error("Yubisashi refresh failed", error); }
   };
-  const debouncedRefresh = createKeyedDebouncer((document: vscode.TextDocument) => refreshSafely(document), 300);
+  const debouncedRefresh = createKeyedDebouncer((document: vscode.TextDocument) => refreshSafely(document), 300, 2);
+  const invalidateTestTexts = () => testTextCaches.clear();
+  const testChangeRefresh = createKeyedDebouncer(() => {
+    invalidateTestTexts();
+    for (const document of vscode.workspace.textDocuments) {
+      const cached = cache.get(document.uri.toString());
+      if (cached && cached.points.length > 0) debouncedRefresh.schedule(document.uri.toString(), document);
+    }
+  }, 300, 1);
+  const refreshAfterTestChange = (uri: vscode.Uri) => {
+    if (uri.scheme !== "file" || isIgnoredYubisashiPath(uri.fsPath)) return;
+    testChangeRefresh.schedule("test-files", undefined);
+  };
   const clear = (document: vscode.TextDocument) => {
     const key = document.uri.toString();
     debouncedRefresh.cancel(key);
     refreshGenerations.delete(key);
     cache.delete(key);
     diagnostics.delete(document.uri);
-  };
-  const invalidateTestTexts = () => testTextCaches.clear();
-  const refreshAfterTestChange = () => {
-    invalidateTestTexts();
-    for (const document of vscode.workspace.textDocuments) debouncedRefresh.schedule(document.uri.toString(), document);
   };
   const testTypeScriptWatcher = vscode.workspace.createFileSystemWatcher("**/*.{test,spec}.{ts,tsx}");
   const testCSharpWatcher = vscode.workspace.createFileSystemWatcher("**/*Tests.cs");
@@ -177,19 +195,19 @@ export function activate(context: vscode.ExtensionContext) {
     watcher.onDidChange(refreshAfterTestChange);
     watcher.onDidDelete(refreshAfterTestChange);
   }
-  for (const document of vscode.workspace.textDocuments) void refreshSafely(document);
+  for (const document of vscode.workspace.textDocuments) debouncedRefresh.schedule(document.uri.toString(), document);
 
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   const serverPath = join(context.extensionUri.fsPath, "dist", "mcp-server.js");
   if (root && existsSync(serverPath)) {
     const lm = vscode.lm as unknown as McpProviderApi;
     const Definition = (vscode as unknown as { McpStdioServerDefinition: new (label: string, command: string, args?: string[], env?: Record<string, string | number | null>, version?: string) => unknown }).McpStdioServerDefinition;
-    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.yubisashi-mcp", { provideMcpServerDefinitions: () => [new Definition("Yubisashi MCP", process.execPath, [serverPath, "--workspace", root], { ELECTRON_RUN_AS_NODE: "1" }, "0.2.1")] }));
+    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.yubisashi-mcp", { provideMcpServerDefinitions: () => [new Definition("Yubisashi MCP", process.execPath, [serverPath, "--workspace", root], { ELECTRON_RUN_AS_NODE: "1" }, "0.2.8")] }));
   }
 
   context.subscriptions.push(
     diagnostics, status, testTypeScriptWatcher, testCSharpWatcher,
-    { dispose: () => debouncedRefresh.dispose() },
+    { dispose: () => { testChangeRefresh.dispose(); debouncedRefresh.dispose(); } },
     vscode.languages.registerHoverProvider([{ language: "typescript" }, { language: "typescriptreact" }, { language: "csharp" }], new BoundaryHoverProvider(cache)),
     vscode.languages.registerCodeActionsProvider([{ language: "typescript" }, { language: "typescriptreact" }, { language: "csharp" }], new BoundaryCodeActionProvider(cache), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.languages.registerCodeLensProvider([{ language: "typescript" }, { language: "typescriptreact" }, { language: "csharp" }], new BoundaryCodeLensProvider(cache)),
@@ -197,7 +215,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidOpenTextDocument((document) => debouncedRefresh.schedule(document.uri.toString(), document)),
     vscode.workspace.onDidChangeTextDocument((event) => debouncedRefresh.schedule(event.document.uri.toString(), event.document)),
     vscode.workspace.onDidCloseTextDocument(clear),
-    vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration("yubisashi")) { invalidateTestTexts(); for (const document of vscode.workspace.textDocuments) void refreshSafely(document); } }),
+    vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration("yubisashi")) { invalidateTestTexts(); for (const document of vscode.workspace.textDocuments) debouncedRefresh.schedule(document.uri.toString(), document); } }),
     vscode.commands.registerCommand("yubisashi.scanDocument", async () => {
       const document = vscode.window.activeTextEditor?.document;
       if (!document || !["typescript", "typescriptreact", "csharp"].includes(document.languageId)) { await vscode.window.showInformationMessage("Open a TypeScript or C# document to scan boundary values."); return; }
