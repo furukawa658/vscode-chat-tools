@@ -41,6 +41,7 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
+      - run: rustup target add wasm32-unknown-unknown
       - run: bun install --frozen-lockfile
       - run: bun x tsc --noEmit
       - run: bun run build
