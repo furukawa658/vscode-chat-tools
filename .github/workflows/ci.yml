@@ -33,6 +33,26 @@ jobs:
             (cd extensions/$extension && ../../node_modules/.bin/vsce package --no-dependencies --skip-license)
           done
           node scripts/verify-chizu-vsix.mjs
+  mem-presser-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun x tsc --noEmit
+      - run: cargo test --manifest-path extensions/mem-presser/rust-core/Cargo.toml
+      - run: bun run build:mem-presser
+      - run: bun test ./tests/mem-presser-runtime.test.ts
+      - name: Verify MemPresser VSIX contents
+        shell: pwsh
+        run: |
+          Set-Location extensions/mem-presser
+          $files = bun x vsce ls
+          $files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($files -match 'bin/mem-presser-win32-x64.exe')) { throw 'Missing x64 native binary' }
+          if ($files -match 'rust-core/' -or $files -match 'target/') { throw 'Native source or build output leaked into VSIX' }
+          bun x vsce package --no-dependencies --skip-license
   chizu-windows:
     runs-on: windows-latest
     steps:

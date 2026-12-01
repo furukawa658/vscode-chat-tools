@@ -74,6 +74,7 @@ async function run() {
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
+    "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["memPresser.compress", "memPresser.refresh", "memPresser.showStatus"] },
   };
   const definition = definitions[target];
   assert.ok(definition, `unknown target: ${target}`);
@@ -98,6 +99,13 @@ async function run() {
     await delay(1000);
     const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
     assert.ok(tabs.some((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "fastmd.editor"), "Fastmd custom editor did not open");
+    return;
+  }
+  if (target === "mem-presser") {
+    const extensionRoot = extension.extensionUri.fsPath;
+    assert.ok(existsSync(join(extensionRoot, "bin", "mem-presser-win32-x64.exe")), "MemPresser is missing the x64 native binary");
+    await vscode.commands.executeCommand("memPresser.refresh");
+    await delay(500);
     return;
   }
   if (target === "chizu") {

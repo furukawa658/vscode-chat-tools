@@ -6,5 +6,7 @@ extensions/tsugi/bin
 extensions/shintoghi/bin
 extensions/shintoghi/rust-core/target
 extensions/fastmd/rust-core/target
+extensions/mem-presser/bin
+extensions/mem-presser/rust-core/target
 *.vsix
 

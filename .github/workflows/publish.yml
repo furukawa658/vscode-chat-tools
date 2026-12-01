@@ -19,6 +19,7 @@ on:
           - chizu
           - fastmd
           - waza
+          - mem-presser
           - pack
 jobs:
   build-shintoghi:
@@ -67,9 +68,39 @@ jobs:
           name: shintoghi-binary-${{ matrix.target }}
           path: artifact/${{ matrix.asset }}
           if-no-files-found: error
+  build-mem-presser:
+    if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+          - target: aarch64-pc-windows-msvc
+            arch: arm64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - name: Test Rust core
+        if: matrix.arch == 'x64'
+        run: cargo test --manifest-path extensions/mem-presser/rust-core/Cargo.toml
+      - name: Build Rust binary
+        shell: pwsh
+        run: cargo build --release --target ${{ matrix.target }} --manifest-path extensions/mem-presser/rust-core/Cargo.toml
+      - name: Stage Rust binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifact | Out-Null
+          Copy-Item extensions/mem-presser/rust-core/target/${{ matrix.target }}/release/mem-presser.exe artifact/mem-presser-win32-${{ matrix.arch }}.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mem-presser-binary-${{ matrix.target }}
+          path: artifact/mem-presser-win32-${{ matrix.arch }}.exe
+          if-no-files-found: error
   publish:
-    needs: build-shintoghi
-    if: ${{ always() && (needs.build-shintoghi.result == 'success' || needs.build-shintoghi.result == 'skipped') }}
+    needs: [build-shintoghi, build-mem-presser]
+    if: ${{ always() && (needs.build-shintoghi.result == 'success' || needs.build-shintoghi.result == 'skipped') && (needs.build-mem-presser.result == 'success' || needs.build-mem-presser.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +109,12 @@ jobs:
         with:
           pattern: shintoghi-binary-*
           path: extensions/shintoghi/bin
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
+        with:
+          pattern: mem-presser-binary-*
+          path: extensions/mem-presser/bin
           merge-multiple: true
       - run: chmod +x extensions/shintoghi/bin/shintoghi-linux-* extensions/shintoghi/bin/shintoghi-darwin-*
         if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
@@ -99,6 +136,14 @@ jobs:
           test -x extensions/shintoghi/bin/shintoghi-darwin-x64
           test -x extensions/shintoghi/bin/shintoghi-darwin-arm64
           test -f extensions/shintoghi/bin/shintoghi-win32-x64.exe
+      - name: Verify MemPresser native package contents
+        if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
+        run: |
+          test -f extensions/mem-presser/bin/mem-presser-win32-x64.exe
+          test -f extensions/mem-presser/bin/mem-presser-win32-arm64.exe
+          files=$(cd extensions/mem-presser && ../../node_modules/.bin/vsce ls)
+          grep -q '^bin/mem-presser-win32-x64.exe$' <<< "$files"
+          grep -q '^bin/mem-presser-win32-arm64.exe$' <<< "$files"
       # pack は依存先の公開後でないと失敗するため最後に公開する
       - name: Publish
         env:
@@ -106,7 +151,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd waza pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd waza mem-presser pack"
           else
             targets="$TARGET_EXTENSION"
           fi
