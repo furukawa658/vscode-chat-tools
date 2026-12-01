@@ -66,6 +66,9 @@ describe("Makaseru MCP stdio server", () => {
         "makaseru_list_tasks",
         "makaseru_review_completion",
       ]);
+      const answerTool = tools.tools.find((tool) => tool.name === "makaseru_answer_question");
+      expect(answerTool?.description).toContain("Use the exact taskId and parentSecret");
+      expect(answerTool?.description).toContain("this workspace server");
 
       const dispatched = parseText<{ taskId: string; handoffToken: string; parentSecret: string }>(await client.callTool({
         name: "makaseru_dispatch_subtask",
@@ -148,7 +151,8 @@ describe("Makaseru MCP stdio server", () => {
           maxQuestions: 1,
         },
       }));
-      await client.callTool({
+      expect(waiting.parentSecret).toBe(dispatched.parentSecret);
+      const question = parseText<{ id: string; status: string }>(await client.callTool({
         name: "makaseru_ask_parent",
         arguments: {
           taskId: waiting.taskId,
@@ -157,7 +161,29 @@ describe("Makaseru MCP stdio server", () => {
           question: "Which marker is next?",
           options: ["REVIEWED", "PUBLISHED"],
         },
+      }));
+      expect(question.id).toBe("q_1");
+      const invalidAnswer = await client.callTool({
+        name: "makaseru_answer_question",
+        arguments: {
+          taskId: "unused",
+          parentSecret: "12345678901234567890123456789012",
+          questionId: "retry-command",
+          answer: "REVIEWED",
+        },
       });
+      expect(invalidAnswer.isError).toBe(true);
+      expect(JSON.stringify(invalidAnswer)).toContain("Use the exact taskId returned by makaseru_dispatch_subtask");
+      const answer = parseText<{ taskId: string; status: string }>(await client.callTool({
+        name: "makaseru_answer_question",
+        arguments: {
+          taskId: waiting.taskId,
+          parentSecret: waiting.parentSecret,
+          questionId: question.id,
+          answer: "REVIEWED",
+        },
+      }));
+      expect(answer).toEqual({ taskId: waiting.taskId, status: "IN_PROGRESS" });
       const board = parseResource<{
         waitingParent: Array<{ taskId: string; questions: Array<{ question: string }> }>;
         completed: Array<{ taskId: string; status: string }>;
@@ -165,8 +191,9 @@ describe("Makaseru MCP stdio server", () => {
         uri: `makaseru://board/active?parentSessionId=parent-mcp-test&parentSecret=${dispatched.parentSecret}`,
       }));
       expect(board.completed).toEqual([{ taskId: dispatched.taskId, goal: "Add the completed marker", status: "COMPLETED" }]);
-      expect(board.waitingParent).toEqual(expect.arrayContaining([
-        expect.objectContaining({ taskId: waiting.taskId, questions: [expect.objectContaining({ question: "Which marker is next?" })] }),
+      expect(board.waitingParent).toEqual([]);
+      expect(board.inProgress).toEqual(expect.arrayContaining([
+        expect.objectContaining({ taskId: waiting.taskId, goal: "Clarify the next marker", status: "IN_PROGRESS" }),
       ]));
       const boardText = JSON.stringify(board);
       expect(boardText).not.toContain(dispatched.parentSecret);
