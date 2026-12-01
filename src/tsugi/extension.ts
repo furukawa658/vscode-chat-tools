@@ -1,20 +1,21 @@
 import * as vscode from "vscode";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { findSessionFile, Json, listSessionFiles, loadSession, SessionFile, sessionFileId, summarizeSessionFiles, userText, responseText } from "../core/session";
+import { findSessionFile, Json, listSessionFiles, loadSession, SessionFile, sessionFileId, userText, responseText } from "../core/session";
 import { computeUsage, Usage } from "../core/usage";
-import { diagnose } from "../core/diagnose";
 import { computeUsageWithZig, stopZigScanner, ZigSessionMetadata } from "../core/zig";
 import { diffSummary } from "../core/git";
 import { buildHandoff } from "../core/handoff";
 import { buildSplitHandoff, parseSplitTasks, SplitTask } from "../core/split";
 import { askModel, chatSessionsDir, workspaceFolders, resolveChatLaunchSelection, sendToNewChat } from "../core/workspace";
 import { renderSidebarHtml, SessionOption } from "./sidebar";
+import { createSessionOptions, SessionOptionDetail } from "./session-options";
 
-function createSessionOptions(files: SessionFile[]): SessionOption[] {
-  return summarizeSessionFiles(files);
-}
+type CachedSessionMetadata = ZigSessionMetadata & SessionOptionDetail & {
+  mtimeMs: number;
+  usage: Usage;
+};
 
 class TsugiSidebarProvider implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
@@ -76,25 +77,61 @@ export function activate(ctx: vscode.ExtensionContext) {
   const dir = chatSessionsDir(ctx);
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   const selectedSessionKey = "tsugi.selectedSessionId";
+  const metadataCacheKey = "tsugi.selectedSessionMetadata";
   let selectedSessionId = ctx.workspaceState.get<string>(selectedSessionKey);
-  let metadataCache: (ZigSessionMetadata & { path: string; mtimeMs: number; title: string; usage: Usage }) | undefined;
+  let metadataCache = ctx.workspaceState.get<CachedSessionMetadata>(metadataCacheKey);
+  let sessionFiles: SessionFile[] | undefined;
   let zigDisabled = false;
   let refreshing = false;
+  let refreshAgain = false;
+  let reloadAgain = false;
 
-  async function refresh(): Promise<void> {
-    if (!dir || refreshing) {
+  function stopWithFormatWarning(message: string): void {
+    const ja = vscode.workspace.getConfiguration("tsugi").get<string>("language", "en") === "ja";
+    bar.text = ja ? "$(warning) Tsugi停止" : "$(warning) Tsugi stopped";
+    bar.tooltip = ja
+      ? `${message}\nVS Code ${vscode.version}。保存形式が変わった可能性がある。`
+      : `${message}\nVS Code ${vscode.version}. The chat storage format may have changed.`;
+    bar.command = { command: "tsugi.handoff", title: "Hand off selected chat", arguments: [selectedSessionId] };
+    bar.show();
+  }
+
+  function cacheSession(file: SessionFile, session: Json, usage: NonNullable<ReturnType<typeof computeUsage>>): CachedSessionMetadata {
+    const requests: Json[] = Array.isArray(session?.requests) ? session.requests : [];
+    const firstRequest = requests.map((request) => userText(request).trim()).find(Boolean) ?? "Untitled chat";
+    return {
+      path: file.path,
+      mtimeMs: file.mtimeMs,
+      title: firstRequest.replace(/\s+/g, " ").slice(0, 100),
+      requestCount: requests.length,
+      usage,
+      contextSize: usage.contextSize,
+      modelId: usage.modelId,
+      mode: usage.mode,
+    };
+  }
+
+  async function refresh(reloadFiles = false): Promise<void> {
+    if (!dir) {
       bar.hide();
+      return;
+    }
+    if (refreshing) {
+      refreshAgain = true;
+      reloadAgain ||= reloadFiles;
       return;
     }
     refreshing = true;
     try {
-      const files = listSessionFiles(dir);
+      if (!sessionFiles || reloadFiles) sessionFiles = listSessionFiles(dir);
+      const files = sessionFiles;
+      const recentFiles = files.slice(0, 50);
       const selectedFile = findSessionFile(files, selectedSessionId);
-      const optionFiles = selectedFile && !files.slice(0, 50).some((file) => file.path === selectedFile.path)
-        ? [selectedFile, ...files.slice(0, 50)]
-        : files.slice(0, 50);
+      const optionFiles = selectedFile && !recentFiles.some((file) => file.path === selectedFile.path)
+        ? [selectedFile, ...recentFiles]
+        : recentFiles;
       const baseOverheadTokens = vscode.workspace.getConfiguration("tsugi").get<number>("baseOverheadTokens", 0);
-      const options = createSessionOptions(optionFiles);
+      let options = createSessionOptions(optionFiles, metadataCache);
       const availableSelectedId = options.some((option) => option.id === selectedSessionId) ? selectedSessionId : options[0]?.id;
       const file = findSessionFile(files, availableSelectedId);
       if (!availableSelectedId || !file) {
@@ -106,34 +143,26 @@ export function activate(ctx: vscode.ExtensionContext) {
         selectedSessionId = availableSelectedId;
         await ctx.workspaceState.update(selectedSessionKey, selectedSessionId);
         metadataCache = undefined;
+        options = createSessionOptions(optionFiles);
       }
 
       let baseline: Usage | undefined;
       if (!metadataCache || metadataCache.path !== file.path) {
-        const diagnosis = diagnose(dir, file.path);
-        if (!diagnosis.ok) {
-          const ja = vscode.workspace.getConfiguration("tsugi").get<string>("language", "en") === "ja";
-          bar.text = ja ? "$(warning) Tsugi停止" : "$(warning) Tsugi stopped";
-          bar.tooltip = ja
-            ? `${diagnosis.message}\nVS Code ${vscode.version}。保存形式が変わった可能性がある。`
-            : `${diagnosis.message}\nVS Code ${vscode.version}. The chat storage format may have changed.`;
-          bar.command = { command: "tsugi.handoff", title: "Hand off selected chat", arguments: [selectedSessionId] };
-          return bar.show();
+        let session: Json;
+        try {
+          session = loadSession(file.path);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "チャット保存ファイルを読めない";
+          stopWithFormatWarning(message);
+          return;
         }
-        const session = loadSession(file.path);
         baseline = computeUsage(session, baseOverheadTokens);
-        if (!baseline) return bar.hide();
-        const requests: Json[] = Array.isArray(session?.requests) ? session.requests : [];
-        const title = requests.map((request) => userText(request).trim()).find(Boolean)?.replace(/\s+/g, " ").slice(0, 100) ?? `Chat ${sessionFileId(file.path).slice(0, 8)}`;
-        metadataCache = {
-          path: file.path,
-          mtimeMs: file.mtimeMs,
-          title,
-          usage: baseline,
-          contextSize: baseline.contextSize,
-          modelId: baseline.modelId,
-          mode: baseline.mode,
-        };
+        if (!baseline) {
+          stopWithFormatWarning("promptTokensがない。Developer: Set Log Level... でGitHub Copilot ChatをDebugまたはTraceに設定する");
+          return;
+        }
+        metadataCache = cacheSession(file, session, baseline);
+        await ctx.workspaceState.update(metadataCacheKey, metadataCache);
       }
       const displayedOptions = options.map((option) => option.id === selectedSessionId && metadataCache
         ? { ...option, title: metadataCache.title }
@@ -166,9 +195,11 @@ export function activate(ctx: vscode.ExtensionContext) {
       const usage = metadataCache.usage;
       if (!usage) return bar.hide();
       const pct = Math.round(usage.ratio * 100);
+      metadataCache.usagePercent = pct;
+      provider.updateSessionOptions(createSessionOptions(optionFiles, metadataCache), selectedSessionId);
       const categories = usage.promptBreakdown.map((part) => `${part.label} ${part.percentage}%`).join(" · ");
       const tools = usage.toolNames.length ? `\nTools in this turn: ${usage.toolNames.join(", ")}` : "";
-      const title = displayedOptions.find((option) => option.id === selectedSessionId)?.title ?? selectedSessionId;
+      const title = metadataCache.title;
       bar.text = `$(comment-discussion) ${pct}%`;
       bar.tooltip = `${usage.occupiedTokens.toLocaleString()} / ${usage.contextSize.toLocaleString()} tokens (${usage.promptTokens.toLocaleString()} prompt + ${usage.completionTokens.toLocaleString()} completion). Click to hand off.\nSelected chat: ${title}\nModel: ${usage.modelId || "current"} · Mode: ${usage.mode || "current"}${categories ? `\n${categories}` : ""}${tools}\nChange the source in the Tsugi sidebar.`;
       bar.command = { command: "tsugi.handoff", title: "Hand off selected chat", arguments: [selectedSessionId] };
@@ -178,11 +209,21 @@ export function activate(ctx: vscode.ExtensionContext) {
       bar.hide();
     } finally {
       refreshing = false;
+      if (refreshAgain) {
+        const shouldReload = reloadAgain;
+        refreshAgain = false;
+        reloadAgain = false;
+        void refresh(shouldReload);
+      }
     }
   }
 
   async function selectSession(id: string): Promise<void> {
-    if (!dir || !findSessionFile(listSessionFiles(dir), id)) return;
+    if (!dir) return;
+    const files = sessionFiles ?? listSessionFiles(dir);
+    const file = findSessionFile(files, id);
+    if (!file) return;
+    sessionFiles = files;
     selectedSessionId = id;
     metadataCache = undefined;
     await ctx.workspaceState.update(selectedSessionKey, id);
@@ -191,7 +232,8 @@ export function activate(ctx: vscode.ExtensionContext) {
 
   async function resolveCommandSession(requestedId?: string): Promise<Json | undefined> {
     if (!dir) return undefined;
-    const files = listSessionFiles(dir);
+    sessionFiles = listSessionFiles(dir);
+    const files = sessionFiles;
     if (!files.length) return undefined;
     let file = findSessionFile(files, requestedId);
     if (!file && files.length === 1) file = files[0];
@@ -205,19 +247,30 @@ export function activate(ctx: vscode.ExtensionContext) {
       file = findSessionFile(files, picked.id);
     }
     if (!file) return undefined;
-    const diagnosis = diagnose(dir, file.path);
-    if (!diagnosis.ok) {
-      await vscode.window.showWarningMessage(`チャット保存ファイルを読めないため引き継げない。${diagnosis.message}`);
+    let session: Json;
+    try {
+      session = loadSession(file.path);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "保存形式を読み取れない";
+      await vscode.window.showWarningMessage(`チャット保存ファイルを読めないため引き継げない。${message}`);
+      return undefined;
+    }
+    const baseOverheadTokens = vscode.workspace.getConfiguration("tsugi").get<number>("baseOverheadTokens", 0);
+    const usage = computeUsage(session, baseOverheadTokens);
+    if (!usage) {
+      await vscode.window.showWarningMessage("チャットのトークン情報を読めないため引き継げない。GitHub Copilot ChatのログレベルをDebugまたはTraceに設定する。");
       return undefined;
     }
     selectedSessionId = sessionFileId(file.path);
+    metadataCache = cacheSession(file, session, usage);
+    metadataCache.usagePercent = Math.round(usage.ratio * 100);
     await ctx.workspaceState.update(selectedSessionKey, selectedSessionId);
-    metadataCache = undefined;
+    await ctx.workspaceState.update(metadataCacheKey, metadataCache);
     await refresh();
-    return loadSession(file.path);
+    return session;
   }
 
-  const provider = new TsugiSidebarProvider(ctx, selectSession, refresh);
+  const provider = new TsugiSidebarProvider(ctx, selectSession, () => refresh(true));
   ctx.subscriptions.push(vscode.window.registerWebviewViewProvider("tsugi.sidebar", provider), bar);
   ctx.subscriptions.push(
     vscode.commands.registerCommand("tsugi.handoff", async (requestedId?: string) => {
@@ -289,11 +342,41 @@ export function activate(ctx: vscode.ExtensionContext) {
       }
     }),
   );
+  let refreshTimer: NodeJS.Timeout | undefined;
+  let reloadRequested = false;
+  function scheduleRefresh(reloadFiles: boolean): void {
+    reloadRequested ||= reloadFiles;
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = undefined;
+      const shouldReload = reloadRequested;
+      reloadRequested = false;
+      void refresh(shouldReload);
+    }, 500);
+  }
   if (dir) {
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(dir, "*.jsonl"));
-    ctx.subscriptions.push(watcher, watcher.onDidCreate(() => void refresh()), watcher.onDidChange(() => void refresh()), watcher.onDidDelete(() => void refresh()));
+    ctx.subscriptions.push(
+      watcher,
+      watcher.onDidCreate(() => scheduleRefresh(true)),
+      watcher.onDidChange((uri) => {
+        if (!selectedSessionId || sessionFileId(uri.fsPath) !== selectedSessionId) return;
+        const cachedFile = sessionFiles?.find((file) => file.path === uri.fsPath);
+        try {
+          if (cachedFile) cachedFile.mtimeMs = statSync(uri.fsPath).mtimeMs;
+        } catch {
+          scheduleRefresh(true);
+          return;
+        }
+        scheduleRefresh(false);
+      }),
+      watcher.onDidDelete(() => scheduleRefresh(true)),
+    );
   }
-  ctx.subscriptions.push({ dispose: stopZigScanner });
+  ctx.subscriptions.push(
+    { dispose: () => { if (refreshTimer) clearTimeout(refreshTimer); } },
+    { dispose: stopZigScanner },
+  );
   void refresh();
 }
 
