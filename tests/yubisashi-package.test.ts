@@ -16,9 +16,10 @@ describe("Yubisashi package contract", () => {
     ]));
   });
 
-  test("Power PackがYubisashiを含み新しいVS Code要件を使う", () => {
-    expect(pack.version).toBe("0.4.0");
+  test("Power PackがYubisashiとWazaを含み新しいVS Code要件を使う", () => {
+    expect(pack.version).toBe("0.5.0");
     expect(pack.extensionPack).toContain("ShunsukeF.yubisashi");
+    expect(pack.extensionPack).toContain("ShunsukeF.waza");
     expect(pack.engines.vscode).toBe("^1.105.0");
   });
 });

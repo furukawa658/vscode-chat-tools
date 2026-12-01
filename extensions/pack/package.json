@@ -1,8 +1,8 @@
 {
   "name": "vscode-chat-tools-pack",
-  "displayName": "Copilot Chat Power Pack: Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi & Chizu",
-  "description": "All-in-one Copilot Chat toolkit: context handoff, reusable rules, overnight automation, verified delegation, structural review, deterministic tests, and codebase impact tracing.",
-  "version": "0.4.0",
+  "displayName": "Copilot Chat Power Pack",
+  "description": "Keep Copilot work moving: preserve context, resume stalled tasks, automate workflows, validate code, test boundaries, and turn repeatable work into reusable agent skills.",
+  "version": "0.5.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "engines": {
@@ -13,18 +13,17 @@
     "Chat"
   ],
   "keywords": [
-    "copilot-chat",
-    "copilot-agent",
-    "extension-pack",
-    "power-tools",
-    "toolkit",
-    "context-window",
-    "token-counter",
-    "copilot-instructions",
-    "custom-instructions",
-    "copilot-credits",
-    "auto-continue",
-    "handoff"
+    "github copilot",
+    "copilot chat",
+    "ai agent",
+    "ai coding",
+    "productivity",
+    "workflow automation",
+    "context management",
+    "code review",
+    "testing",
+    "agent skills",
+    "developer tools"
   ],
   "repository": {
     "type": "git",
@@ -37,7 +36,8 @@
     "ShunsukeF.makaseru-mcp",
     "ShunsukeF.shintoghi",
     "ShunsukeF.yubisashi",
-    "ShunsukeF.chizu-mcp"
+    "ShunsukeF.chizu-mcp",
+    "ShunsukeF.waza"
   ],
   "icon": "icon.png"
 }

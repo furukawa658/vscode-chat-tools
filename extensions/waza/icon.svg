@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <clipPath id="frame"><rect x="6" y="6" width="244" height="244" rx="48" /></clipPath>
+    <linearGradient id="sky" x1="128" y1="6" x2="128" y2="250" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#11162F" />
+      <stop offset="0.38" stop-color="#4B315B" />
+      <stop offset="0.66" stop-color="#C55D73" />
+      <stop offset="0.84" stop-color="#F2A36D" />
+      <stop offset="1" stop-color="#2B1B39" />
+    </linearGradient>
+    <linearGradient id="mark" x1="48" y1="88" x2="210" y2="178" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#33E6D2" />
+      <stop offset="0.52" stop-color="#E9FFF7" />
+      <stop offset="1" stop-color="#FFB45C" />
+    </linearGradient>
+    <filter id="glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect x="6" y="6" width="244" height="244" fill="url(#sky)" />
+    <circle cx="194" cy="108" r="29" fill="#FFD69A" opacity="0.13" />
+    <circle cx="194" cy="108" r="13" fill="#FFE7B0" opacity="0.95" />
+    <g fill="#FFF1DC" opacity="0.68">
+      <circle cx="54" cy="48" r="2" /><circle cx="88" cy="72" r="1.4" /><circle cx="144" cy="38" r="1.2" />
+      <circle cx="220" cy="92" r="1.5" /><circle cx="36" cy="103" r="1.2" />
+    </g>
+    <path d="M6 172 V142 H28 V118 H48 V144 H66 V102 H91 V138 H112 V124 H136 V150 H156 V110 H178 V144 H198 V128 H220 V154 H242 V118 H250 V250 H6 Z" fill="#261B38" />
+    <g fill="#F6C58E" opacity="0.72">
+      <rect x="72" y="116" width="6" height="10" /><rect x="83" y="116" width="6" height="10" />
+      <rect x="162" y="124" width="6" height="10" /><rect x="173" y="124" width="6" height="10" />
+      <rect x="226" y="140" width="6" height="10" />
+    </g>
+    <path d="M6 204 Q56 188 112 204 T250 198 V250 H6 Z" fill="#101528" />
+    <g stroke="#9D6686" stroke-width="2" fill="none" opacity="0.9">
+      <path d="M34 214 V130 L52 116 L70 130 V214" /><path d="M23 148 H81 M28 157 H76" />
+      <path d="M218 214 V136 L202 122 L188 136 V214" /><path d="M180 152 H228 M186 161 H222" />
+    </g>
+    <g filter="url(#glow)" stroke="url(#mark)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48 94 L82 164 L111 112 L139 164 L198 88" stroke-width="18" />
+      <circle cx="82" cy="164" r="5" fill="url(#mark)" stroke-width="0" />
+      <circle cx="139" cy="164" r="5" fill="url(#mark)" stroke-width="0" />
+    </g>
+    <path d="M48 94 L82 164 L111 112 L139 164 L198 88" stroke="#F7FFF9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.88" />
+    <path d="M171 151 H211" stroke="#33E6D2" stroke-width="5" stroke-linecap="round" />
+    <path d="M186 166 H220" stroke="#FFB45C" stroke-width="5" stroke-linecap="round" />
+  </g>
+  <rect x="6" y="6" width="244" height="244" rx="48" stroke="#A85D7A" stroke-width="3" />
+  <rect x="13" y="13" width="230" height="230" rx="41" stroke="#E4FFF2" stroke-opacity="0.18" />
+</svg>

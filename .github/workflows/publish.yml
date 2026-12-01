@@ -18,6 +18,7 @@ on:
           - shitatame
           - chizu
           - fastmd
+          - waza
           - pack
 jobs:
   build-shintoghi:
@@ -105,7 +106,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd waza pack"
           else
             targets="$TARGET_EXTENSION"
           fi
@@ -113,6 +114,8 @@ jobs:
             if [ "$e" != "pack" ]; then
               test -s "extensions/$e/dist/extension.js"
             fi
-            cp LICENSE extensions/$e/LICENSE
+            if [ "$e" != "waza" ]; then
+              cp LICENSE extensions/$e/LICENSE
+            fi
             (cd extensions/$e && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license)
           done

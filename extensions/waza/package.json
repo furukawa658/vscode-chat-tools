@@ -1,0 +1,102 @@
+{
+  "name": "waza",
+  "displayName": "Waza - One-Click Skill Compiler",
+  "description": "Turn selected workflows and Git changes into reusable Agent Skills with preview, safety checks, deterministic scripts, and validation before saving.",
+  "version": "0.1.6",
+  "publisher": "ShunsukeF",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/waza",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "icon": "icon.png",
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "agent skills",
+    "copilot chat",
+    "skill",
+    "automation",
+    "workflow",
+    "bun",
+    "rust",
+    "zig"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "waza.compileSkill",
+        "title": "Waza: Compile Workflow to Skill"
+      },
+      {
+        "command": "waza.tryLastSkill",
+        "title": "Waza: Try Last Skill"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "waza.compileSkill",
+        "key": "ctrl+alt+w",
+        "mac": "cmd+alt+w"
+      },
+      {
+        "command": "waza.tryLastSkill",
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter"
+      }
+    ],
+    "configuration": {
+      "title": "Waza",
+      "properties": {
+        "waza.preferredRuntime": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "bun",
+            "node",
+            "python",
+            "powershell",
+            "rust",
+            "zig"
+          ],
+          "default": "auto",
+          "scope": "machine-overridable",
+          "description": "Preferred runtime for generated skill scripts. Auto selects from installed runtimes based on the workflow."
+        },
+        "waza.maxInputCharacters": {
+          "type": "number",
+          "default": 60000,
+          "minimum": 10000,
+          "maximum": 200000,
+          "description": "Maximum selected workflow text sent to the language model after redaction."
+        },
+        "waza.showRiskWarnings": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show generated-script risk warnings before saving."
+        }
+      }
+    }
+  }
+}

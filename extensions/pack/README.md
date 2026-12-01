@@ -1,6 +1,6 @@
-# Copilot Chat Power Pack (Tsugi · Eien · Ne · Makaseru · Shintoghi · Yubisashi · Chizu)
+# Copilot Chat Power Pack
 
-Seven focused extensions for daily **GitHub Copilot Chat**, **Copilot Agent**, structural review, boundary testing, and codebase impact analysis.
+Keep Copilot work moving: preserve context, resume stalled tasks, automate workflows, validate code, test boundaries, and turn repeatable work into reusable agent skills.
 
 ## Included extensions
 
@@ -13,6 +13,7 @@ Seven focused extensions for daily **GitHub Copilot Chat**, **Copilot Agent**, s
 | **Shintoghi** | Structural review | Flags source files that drift away from neighboring project patterns. | Reports an outlier, not a correctness proof. |
 | **Yubisashi** | Boundary testing | Extracts exact TypeScript and Zod boundaries and focused Vitest scaffolds. | Skips unsupported values instead of guessing. |
 | **Chizu MCP** | Codebase navigation | Returns maps, symbol ranges, dependencies, types, callers, and guarded change previews. | Edits are disabled by default and roll back on new errors. |
+| **Waza** | Workflow reuse | Compiles selected evidence and Git changes into a validated Agent Skill. | Shows a preview and validates scripts before saving. |
 
 ## Built for control
 
@@ -28,7 +29,6 @@ Seven focused extensions for daily **GitHub Copilot Chat**, **Copilot Agent**, s
 | Long-term recall across chats | [Kioku](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | Saves and searches lessons from earlier tasks. |
 | Structured test and build diagnostics | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.inazuma-pwsh) | Returns concise failures from supported development tools. |
 | Exact TypeScript and Zod boundaries | [Yubisashi](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/yubisashi) | Reviews deterministic boundary matrices and copies focused Vitest scaffolds. |
-| A reusable workflow from a completed task | [Waza](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) | Compiles a selected workflow into an Agent Skill. |
 
 [Japanese README](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.ja.md)
 
