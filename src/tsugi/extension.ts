@@ -2,8 +2,8 @@ import * as vscode from "vscode";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { findSessionFile, Json, listSessionFiles, loadSession, SessionFile, sessionFileId, userText, responseText } from "../core/session";
-import { computeUsage } from "../core/usage";
+import { findSessionFile, Json, listSessionFiles, loadSession, SessionFile, sessionFileId, summarizeSessionFiles, userText, responseText } from "../core/session";
+import { computeUsage, Usage } from "../core/usage";
 import { diagnose } from "../core/diagnose";
 import { computeUsageWithZig, stopZigScanner, ZigSessionMetadata } from "../core/zig";
 import { diffSummary } from "../core/git";
@@ -12,24 +12,8 @@ import { buildSplitHandoff, parseSplitTasks, SplitTask } from "../core/split";
 import { askModel, chatSessionsDir, workspaceFolders, resolveChatLaunchSelection, sendToNewChat } from "../core/workspace";
 import { renderSidebarHtml, SessionOption } from "./sidebar";
 
-function createSessionOptions(files: SessionFile[], baseOverheadTokens: number): SessionOption[] {
-  return files.flatMap((file) => {
-    try {
-      const session = loadSession(file.path);
-      const requests: Json[] = Array.isArray(session?.requests) ? session.requests : [];
-      const firstRequest = requests.map((request) => userText(request).trim()).find(Boolean) ?? "Untitled chat";
-      const usage = computeUsage(session, baseOverheadTokens);
-      return [{
-        id: sessionFileId(file.path),
-        title: firstRequest.replace(/\s+/g, " ").slice(0, 100),
-        requestCount: requests.length,
-        mtimeMs: file.mtimeMs,
-        usagePercent: usage ? Math.round(usage.ratio * 100) : undefined,
-      }];
-    } catch {
-      return [];
-    }
-  });
+function createSessionOptions(files: SessionFile[]): SessionOption[] {
+  return summarizeSessionFiles(files);
 }
 
 class TsugiSidebarProvider implements vscode.WebviewViewProvider {
@@ -93,7 +77,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   const selectedSessionKey = "tsugi.selectedSessionId";
   let selectedSessionId = ctx.workspaceState.get<string>(selectedSessionKey);
-  let metadataCache: (ZigSessionMetadata & { path: string }) | undefined;
+  let metadataCache: (ZigSessionMetadata & { path: string; mtimeMs: number; title: string; usage: Usage }) | undefined;
   let zigDisabled = false;
   let refreshing = false;
 
@@ -110,7 +94,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         ? [selectedFile, ...files.slice(0, 50)]
         : files.slice(0, 50);
       const baseOverheadTokens = vscode.workspace.getConfiguration("tsugi").get<number>("baseOverheadTokens", 0);
-      const options = createSessionOptions(optionFiles, baseOverheadTokens);
+      const options = createSessionOptions(optionFiles);
       const availableSelectedId = options.some((option) => option.id === selectedSessionId) ? selectedSessionId : options[0]?.id;
       const file = findSessionFile(files, availableSelectedId);
       if (!availableSelectedId || !file) {
@@ -123,10 +107,9 @@ export function activate(ctx: vscode.ExtensionContext) {
         await ctx.workspaceState.update(selectedSessionKey, selectedSessionId);
         metadataCache = undefined;
       }
-      provider.updateSessionOptions(options, selectedSessionId);
 
-      let baseline;
-      if (!metadataCache || metadataCache.path !== file.path || zigDisabled) {
+      let baseline: Usage | undefined;
+      if (!metadataCache || metadataCache.path !== file.path) {
         const diagnosis = diagnose(dir, file.path);
         if (!diagnosis.ok) {
           const ja = vscode.workspace.getConfiguration("tsugi").get<string>("language", "en") === "ja";
@@ -137,15 +120,26 @@ export function activate(ctx: vscode.ExtensionContext) {
           bar.command = { command: "tsugi.handoff", title: "Hand off selected chat", arguments: [selectedSessionId] };
           return bar.show();
         }
-        baseline = computeUsage(loadSession(file.path), baseOverheadTokens);
+        const session = loadSession(file.path);
+        baseline = computeUsage(session, baseOverheadTokens);
         if (!baseline) return bar.hide();
+        const requests: Json[] = Array.isArray(session?.requests) ? session.requests : [];
+        const title = requests.map((request) => userText(request).trim()).find(Boolean)?.replace(/\s+/g, " ").slice(0, 100) ?? `Chat ${sessionFileId(file.path).slice(0, 8)}`;
         metadataCache = {
           path: file.path,
+          mtimeMs: file.mtimeMs,
+          title,
+          usage: baseline,
           contextSize: baseline.contextSize,
           modelId: baseline.modelId,
           mode: baseline.mode,
         };
       }
+      const displayedOptions = options.map((option) => option.id === selectedSessionId && metadataCache
+        ? { ...option, title: metadataCache.title }
+        : option);
+      provider.updateSessionOptions(displayedOptions, selectedSessionId);
+
       let accelerated;
       if (!zigDisabled) {
         accelerated = await computeUsageWithZig(file.path, ctx.extensionUri.fsPath, metadataCache, baseOverheadTokens);
@@ -154,12 +148,27 @@ export function activate(ctx: vscode.ExtensionContext) {
           accelerated = undefined;
         }
       }
-      const usage = accelerated ?? baseline ?? computeUsage(loadSession(file.path), baseOverheadTokens);
+      if (!accelerated && metadataCache.mtimeMs !== file.mtimeMs) {
+        baseline = computeUsage(loadSession(file.path), baseOverheadTokens);
+        if (!baseline) return bar.hide();
+        metadataCache = { ...metadataCache, mtimeMs: file.mtimeMs, usage: baseline };
+      } else if (accelerated) {
+        metadataCache = {
+          ...metadataCache,
+          mtimeMs: file.mtimeMs,
+          usage: {
+            ...accelerated,
+            promptBreakdown: metadataCache.usage.promptBreakdown,
+            toolNames: metadataCache.usage.toolNames,
+          },
+        };
+      }
+      const usage = metadataCache.usage;
       if (!usage) return bar.hide();
       const pct = Math.round(usage.ratio * 100);
       const categories = usage.promptBreakdown.map((part) => `${part.label} ${part.percentage}%`).join(" · ");
       const tools = usage.toolNames.length ? `\nTools in this turn: ${usage.toolNames.join(", ")}` : "";
-      const title = options.find((option) => option.id === selectedSessionId)?.title ?? selectedSessionId;
+      const title = displayedOptions.find((option) => option.id === selectedSessionId)?.title ?? selectedSessionId;
       bar.text = `$(comment-discussion) ${pct}%`;
       bar.tooltip = `${usage.occupiedTokens.toLocaleString()} / ${usage.contextSize.toLocaleString()} tokens (${usage.promptTokens.toLocaleString()} prompt + ${usage.completionTokens.toLocaleString()} completion). Click to hand off.\nSelected chat: ${title}\nModel: ${usage.modelId || "current"} · Mode: ${usage.mode || "current"}${categories ? `\n${categories}` : ""}${tools}\nChange the source in the Tsugi sidebar.`;
       bar.command = { command: "tsugi.handoff", title: "Hand off selected chat", arguments: [selectedSessionId] };
@@ -187,7 +196,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     let file = findSessionFile(files, requestedId);
     if (!file && files.length === 1) file = files[0];
     if (!file) {
-      const options = createSessionOptions(files.slice(0, 50), 0).map((option) => ({ label: option.title, description: `${option.usagePercent ?? "?"}% · ${option.requestCount} exchanges`, id: option.id }));
+      const options = createSessionOptions(files.slice(0, 50)).map((option) => ({ label: option.title, description: `Updated ${new Date(option.mtimeMs).toLocaleString()}`, id: option.id }));
       const picked = await vscode.window.showQuickPick(options, {
         title: "Select the chat to hand off",
         placeHolder: "Choose the source chat explicitly",
@@ -284,8 +293,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(dir, "*.jsonl"));
     ctx.subscriptions.push(watcher, watcher.onDidCreate(() => void refresh()), watcher.onDidChange(() => void refresh()), watcher.onDidDelete(() => void refresh()));
   }
-  const timer = setInterval(() => void refresh(), 5000);
-  ctx.subscriptions.push({ dispose: () => clearInterval(timer) }, { dispose: stopZigScanner });
+  ctx.subscriptions.push({ dispose: stopZigScanner });
   void refresh();
 }
 

@@ -48,6 +48,19 @@ export interface SessionFile {
   mtimeMs: number;
 }
 
+export interface SessionSummary {
+  id: string;
+  title: string;
+  mtimeMs: number;
+}
+
+export function summarizeSessionFiles(files: SessionFile[]): SessionSummary[] {
+  return files.map((file) => {
+    const id = sessionFileId(file.path);
+    return { id, title: `Chat ${id.slice(0, 8)}`, mtimeMs: file.mtimeMs };
+  });
+}
+
 export function listSessionFiles(chatSessionsDir: string): SessionFile[] {
   if (!existsSync(chatSessionsDir)) return [];
   return readdirSync(chatSessionsDir)
