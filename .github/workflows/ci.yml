@@ -41,8 +41,14 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
-      - run: rustup target add wasm32-unknown-unknown
       - run: bun install --frozen-lockfile
       - run: bun x tsc --noEmit
-      - run: bun run build
+      - run: |
+          New-Item -ItemType Directory -Force extensions/chizu/dist/wasm | Out-Null
+          bun x esbuild src/chizu/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=extensions/chizu/dist/extension.js --minify
+          bun x esbuild src/chizu/server.ts --bundle --platform=node --format=cjs --outfile=extensions/chizu/dist/mcp-server.js --minify
+          Copy-Item node_modules/web-tree-sitter/tree-sitter.wasm extensions/chizu/dist/wasm/tree-sitter.wasm
+          foreach ($wasm in @("tree-sitter-typescript.wasm", "tree-sitter-tsx.wasm", "tree-sitter-javascript.wasm", "tree-sitter-python.wasm", "tree-sitter-c_sharp.wasm")) {
+            Copy-Item "node_modules/tree-sitter-wasms/out/$wasm" "extensions/chizu/dist/wasm/$wasm"
+          }
       - run: bun test tests/chizu.test.ts tests/chizu-mcp.test.ts
