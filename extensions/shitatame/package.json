@@ -28,7 +28,7 @@
     "sql",
     "mcp"
   ],
-  "version": "0.2.3",
+  "version": "0.2.4",
   "activationEvents": ["onStartupFinished"],
   "capabilities": {
     "untrustedWorkspaces": {
