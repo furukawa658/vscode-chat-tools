@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "bun run build.ts",
+    "build:mem-presser": "bun run scripts/build-mem-presser.ts",
     "build:zig": "bun run scripts/build-zig.ts",
     "test": "bun test tests",
     "test:vscode": "node tests/vscode-smoke/run.cjs",

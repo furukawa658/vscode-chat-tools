@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="MemPresser icon">
+  <rect width="256" height="256" rx="32" fill="#171a1f"/>
+  <path d="M32 26h192l-18 42H50z" fill="#a64f32"/>
+  <path d="M50 188h156l18 42H32z" fill="#8a3f2b"/>
+  <rect x="43" y="82" width="170" height="92" rx="10" fill="#292d33" stroke="#f2efe8" stroke-width="8"/>
+  <rect x="67" y="101" width="122" height="54" rx="4" fill="#10262a" stroke="#51d6c8" stroke-width="6"/>
+  <path d="M89 112v32M111 112v32M133 112v32M155 112v32" stroke="#b7f34a" stroke-width="10"/>
+  <path d="M110 57h36L128 76zM110 199h36l-18-19z" fill="#f2efe8"/>
+  <circle cx="51" cy="45" r="5" fill="#f2efe8"/><circle cx="205" cy="45" r="5" fill="#f2efe8"/>
+  <circle cx="51" cy="211" r="5" fill="#f2efe8"/><circle cx="205" cy="211" r="5" fill="#f2efe8"/>
+</svg>

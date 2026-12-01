@@ -1,0 +1,39 @@
+{
+  "name": "mem-presser",
+  "displayName": "MemPresser - VS Code Working Set Optimizer",
+  "description": "Monitor and compress VS Code working set memory on Windows with a lightweight native helper.",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "version": "0.1.0",
+  "main": "./dist/extension.js",
+  "repository": { "type": "git", "url": "https://github.com/furukawa658/vscode-chat-tools" },
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Other"],
+  "keywords": ["memory", "ram", "working-set", "windows", "performance", "optimizer", "status-bar"],
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "memPresser.compress", "title": "MemPresser: Compress VS Code Working Set" },
+      { "command": "memPresser.refresh", "title": "MemPresser: Refresh Memory Status" },
+      { "command": "memPresser.showStatus", "title": "MemPresser: Show Status Log" }
+    ],
+    "configuration": {
+      "title": "MemPresser",
+      "properties": {
+        "memPresser.enabled": { "type": "boolean", "default": true, "description": "Enable MemPresser status monitoring." },
+        "memPresser.scope": {
+          "type": "string", "enum": ["currentWindow", "all"], "default": "currentWindow",
+          "enumDescriptions": ["Measure and compress only the current VS Code window process tree.", "Measure and compress all running Code.exe and Code - Insiders.exe process trees."],
+          "description": "Target scope for working set operations."
+        },
+        "memPresser.pollingIntervalSeconds": { "type": "number", "default": 15, "minimum": 5, "description": "Memory status polling interval in seconds." },
+        "memPresser.autoCompressThresholdMb": { "type": "number", "default": 0, "minimum": 0, "description": "Automatically compress when the measured working set reaches this MB value. Set 0 to disable." },
+        "memPresser.trimOnWindowBlur": { "type": "boolean", "default": false, "description": "Compress after the VS Code window remains unfocused for the configured delay." },
+        "memPresser.blurDelaySeconds": { "type": "number", "default": 3, "minimum": 1, "description": "Seconds the window must remain unfocused before automatic compression." },
+        "memPresser.cooldownSeconds": { "type": "number", "default": 300, "minimum": 10, "description": "Minimum seconds between threshold or window-blur compressions." },
+        "memPresser.showNotifications": { "type": "boolean", "default": true, "description": "Show a message after automatic compression and on automatic compression errors." }
+      }
+    }
+  },
+  "icon": "icon.png"
+}

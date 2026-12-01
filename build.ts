@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { buildZig } from "./scripts/build-zig";
 import { buildFastmd } from "./scripts/build-fastmd";
 import "./scripts/build-shintoghi";
+import "./scripts/build-mem-presser";
 
 buildZig();
 await buildFastmd();
