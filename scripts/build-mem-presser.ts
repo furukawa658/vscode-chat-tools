@@ -1,6 +1,5 @@
-import { Resvg } from "@resvg/resvg-js";
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 const root = join("extensions", "mem-presser");
@@ -13,5 +12,4 @@ if (process.platform === "win32") {
   mkdirSync(join(root, "bin"), { recursive: true }); copyFileSync(source, destination);
 }
 await build({ entryPoints: [join("src", "mem-presser", "extension.ts")], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: join(root, "dist", "extension.js"), minify: true });
-writeFileSync(join(root, "icon.png"), new Resvg(readFileSync(join(root, "icon.svg"), "utf8"), { fitTo: { mode: "width", value: 256 } }).render().asPng());
 console.log("built Mempressor extension");

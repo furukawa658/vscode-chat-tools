@@ -1,6 +1,5 @@
-import { Resvg } from "@resvg/resvg-js";
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { buildZig } from "./scripts/build-zig";
 import { buildFastmd } from "./scripts/build-fastmd";
@@ -35,12 +34,7 @@ for (const [source, destination] of [
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-typescript.wasm"), "tree-sitter-typescript.wasm"],
   [join("node_modules", "tree-sitter-wasms", "out", "tree-sitter-tsx.wasm"), "tree-sitter-tsx.wasm"],
 ]) copyFileSync(source, join(shitatameParsers, destination));
-for (const extension of ["fastmd"]) {
-  const svg = readFileSync(join("extensions", extension, "icon.svg"), "utf8");
-  const png = new Resvg(svg, { fitTo: { mode: "width", value: 256 } }).render().asPng();
-  writeFileSync(join("extensions", extension, "icon.png"), png);
-}
-console.log("built shitatame server, parsers, and refreshed generated extension icons");
+console.log("built shitatame server and parsers");
 
 const makaseruDist = join("extensions", "makaseru", "dist");
 mkdirSync(makaseruDist, { recursive: true });
