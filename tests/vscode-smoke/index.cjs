@@ -73,6 +73,7 @@ async function run() {
     eien: { id: "ShunsukeF.eien", commands: ["eien.start", "eien.stop", "eien.report"] },
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
+    fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
   };
   const definition = definitions[target];
   assert.ok(definition, `unknown target: ${target}`);
@@ -84,6 +85,21 @@ async function run() {
   for (const command of definition.commands) assert.ok(commands.includes(command), `${command} was not registered`);
 
   await delay(500);
+  if (target === "fastmd") {
+    const extensionRoot = extension.extensionUri.fsPath;
+    for (const file of ["extension.js", "webview.js", "webview.css", join("wasm", "fastmd_core.wasm")]) {
+      assert.ok(existsSync(join(extensionRoot, "dist", file)), `Fastmd is missing ${file}`);
+    }
+    const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri;
+    assert.ok(workspacePath, "Fastmd smoke workspace was not opened");
+    const markdownUri = vscode.Uri.joinPath(workspacePath, "fastmd-smoke.md");
+    await vscode.workspace.fs.writeFile(markdownUri, Buffer.from("# Fastmd\n\nSmoke test.\n", "utf8"));
+    await vscode.commands.executeCommand("fastmd.open", markdownUri);
+    await delay(1000);
+    const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
+    assert.ok(tabs.some((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "fastmd.editor"), "Fastmd custom editor did not open");
+    return;
+  }
   if (target === "chizu") {
     const extensionRoot = extension.extensionUri.fsPath;
     for (const file of ["tree-sitter.wasm", "tree-sitter-typescript.wasm", "tree-sitter-tsx.wasm", "tree-sitter-javascript.wasm", "tree-sitter-python.wasm", "tree-sitter-c_sharp.wasm"]) {

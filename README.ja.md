@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Copilot Chatと日常の開発作業が途切れる場面を、8つの拡張機能でつなぐ。
+Copilot Chatと日常の文書作業が途切れる場面を、9つの拡張機能でつなぐ。
 
-コンテキストが限界に近づく前、夜間作業が途中で止まったとき、同じ修正指示を繰り返したとき、軽量エージェントへ作業を任せるとき、AI生成コードの構造や境界値、基本設計書との差分、コードベースの影響範囲を確かめるときに使える。Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizuは責務を分ける。個別にも入れられるが、[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)なら一度にそろえられる。
+Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・ChizuはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には8つのCopilot Chat拡張をまとめて導入できる。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
@@ -14,10 +14,11 @@ Copilot Chatと日常の開発作業が途切れる場面を、8つの拡張機�
 | [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
 | [Chizu MCP](extensions/chizu/README.md) | VS Codeの地図・型・呼び出し元・依存関係を使い、影響を確認してから安全に変更する |
-| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 8つの拡張機能をまとめて導入する |
+| [Fastmd](extensions/fastmd/README.ja.md) | ブロック、表、コード、Mermaidを直接編集しながら通常のMarkdownファイルを保持する |
+| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 8つのCopilot Chat拡張をまとめて導入する |
 
 ## 開発
 
-- `bun run build` でバンドル、`bun test C:/.../tests` でテストする
+- `bun run build` でバンドル、`bun test C:/.../tests` でテストする。FastmdはRustの `wasm32-unknown-unknown` ターゲットを必要とする
 - 公開はGitHub Actionsの `publish` を手動実行する(`VSCE_PAT` が必要)。公開済みの版は再公開できないため、`package.json` の版を上げる
 - Tsugi・Eien・Neは非公開のチャット保存形式を読む。形式が変わったら `src/core/session.ts` を直し、該当する3拡張とPackを再公開する

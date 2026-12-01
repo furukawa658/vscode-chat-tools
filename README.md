@@ -2,7 +2,7 @@
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.
 
-Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Shitatame, and Chizu are eight focused VS Code extensions that support daily development and Copilot Chat workflows. Install them separately or get the full set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Shitatame, and Chizu are eight focused VS Code extensions for Copilot Chat workflows. Fastmd adds a fast visual Markdown editor. Install extensions separately or get the eight Copilot Chat tools from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -16,11 +16,12 @@ Japanese: [README.ja.md](README.ja.md)
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
 | [Chizu MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, and guarded impact-aware changes |
+| [Fastmd](extensions/fastmd/README.md) | Edit Markdown visually with blocks, tables, code, and Mermaid while preserving a normal Markdown file |
 | [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Install the complete Copilot Chat workflow in one click |
 
 ## Development
 
-- Build with `bun run build`; test with `bun test <absolute path to tests>`.
+- Build with `bun run build`; test with `bun test <absolute path to tests>`. Fastmd requires the `wasm32-unknown-unknown` Rust target.
 - Publish by running the `publish` GitHub Actions workflow manually (needs the `VSCE_PAT` secret). A published version cannot be republished, so bump the version in each `package.json`.
 - Tsugi, Eien, and Ne read an unpublished chat save format. If it changes, fix `src/core/session.ts` and republish those extensions and the Pack.
 - `scripts/make-images.ts` regenerates the overview images (requires Chrome).

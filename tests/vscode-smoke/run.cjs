@@ -32,6 +32,7 @@ async function main() {
         "--disable-workspace-trust",
         "--skip-welcome",
         "--skip-release-notes",
+        "--disable-extensions",
         `--user-data-dir=${userDataDir}`,
         `--extensions-dir=${extensionsDir}`,
       ],

@@ -1,0 +1,91 @@
+{
+  "name": "fastmd",
+  "displayName": "Fastmd - Fast Visual Markdown Editor",
+  "description": "Edit Markdown visually with blocks, tables, code, and Mermaid while keeping the file as Markdown.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/fastmd",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "editor",
+    "wysiwyg",
+    "mermaid",
+    "rust",
+    "table"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onCustomEditor:fastmd.editor",
+    "onCommand:fastmd.open"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "fastmd.editor",
+        "displayName": "Fastmd",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      {
+        "command": "fastmd.open",
+        "title": "Fastmd: Open Markdown Visually",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "fastmd.openSource",
+        "title": "Fastmd: Open Markdown Source"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "fastmd.open",
+          "when": "resourceExtname == .md",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "fastmd.open",
+          "when": "resourceExtname == .md && activeCustomEditorId != fastmd.editor",
+          "group": "navigation"
+        },
+        {
+          "command": "fastmd.openSource",
+          "when": "activeCustomEditorId == fastmd.editor",
+          "group": "navigation"
+        }
+      ]
+    }
+  }
+}

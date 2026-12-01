@@ -1,0 +1,464 @@
+type Alignment = "none" | "left" | "center" | "right";
+type MermaidApi = (typeof import("mermaid"))["default"];
+
+interface Block {
+  type: string;
+  text?: string;
+  level?: number;
+  language?: string;
+  items?: string[];
+  alignments?: Alignment[];
+  rows?: string[][];
+}
+
+interface VsCodeApi {
+  postMessage(message: unknown): void;
+  getState<T>(): T | undefined;
+  setState(value: unknown): void;
+}
+
+declare function acquireVsCodeApi(): VsCodeApi;
+
+const vscode = acquireVsCodeApi();
+const appElement = document.querySelector<HTMLDivElement>("#app");
+if (!appElement) throw new Error("Fastmd root element was not found.");
+const app: HTMLDivElement = appElement;
+
+let blocks: Block[] = [];
+let revision = 0;
+let coreReady = false;
+let updateTimer: number | undefined;
+let dragIndex: number | undefined;
+let diagramCounter = 0;
+let mermaidPromise: Promise<MermaidApi> | undefined;
+
+function loadMermaid(): Promise<MermaidApi> {
+  return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => {
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "base",
+      suppressErrorRendering: true,
+    });
+    return mermaid;
+  });
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function renderInline(markdown: string): string {
+  return escapeHtml(markdown)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/__(.+?)__/g, "<strong>$1</strong>")
+    .replace(/~~(.+?)~~/g, "<del>$1</del>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/_([^_\n]+)_/g, "<em>$1</em>")
+    .replace(/\n/g, "<br>");
+}
+
+function inlineToMarkdown(element: Node): string {
+  if (element.nodeType === Node.TEXT_NODE) return element.textContent ?? "";
+  if (!(element instanceof HTMLElement)) return "";
+  const tag = element.tagName.toLowerCase();
+  if (tag === "br") return "\n";
+  const inner = Array.from(element.childNodes).map(inlineToMarkdown).join("");
+  if (tag === "strong" || tag === "b") return `**${inner}**`;
+  if (tag === "em" || tag === "i") return `*${inner}*`;
+  if (tag === "del" || tag === "s") return `~~${inner}~~`;
+  if (tag === "code") return `\`${inner}\``;
+  if (tag === "div" || tag === "p") return `${inner}\n`;
+  return inner;
+}
+
+function textForBlock(block: Block): string {
+  if (Array.isArray(block.items)) return block.items.join("\n");
+  if (Array.isArray(block.rows)) return block.rows.flat().join(" ");
+  return block.text ?? "";
+}
+
+function convertBlock(block: Block, type: string): Block {
+  if (block.type === type) return block;
+  const text = textForBlock(block);
+  switch (type) {
+    case "frontMatter": return { type, text };
+    case "heading": return { type, level: 2, text };
+    case "paragraph": return { type, text };
+    case "bulletList": return { type, items: text.split("\n").filter(Boolean) };
+    case "numberedList": return { type, items: text.split("\n").filter(Boolean) };
+    case "quote": return { type, text };
+    case "code": return { type, language: "", text };
+    case "table": return { type, alignments: ["none", "none"], rows: [["Column 1", "Column 2"], [text || "Value", ""]] };
+    case "rule": return { type };
+    default: return block;
+  }
+}
+
+function emptyBlock(type: string): Block {
+  return convertBlock({ type: "paragraph", text: "" }, type);
+}
+
+function blockControls(index: number, block: Block): string {
+  const options = [
+    ["frontMatter", "Front matter"],
+    ["paragraph", "Paragraph"],
+    ["heading", "Heading"],
+    ["bulletList", "Bulleted list"],
+    ["numberedList", "Numbered list"],
+    ["quote", "Quote"],
+    ["code", "Code"],
+    ["table", "Table"],
+    ["rule", "Divider"],
+  ] as const;
+  return `<div class="block-controls">
+    <button class="icon-button drag-handle" data-action="drag" draggable="true" title="Drag to move" aria-label="Drag block" tabindex="-1">⠿</button>
+    <select class="block-type" data-index="${index}" aria-label="Block type">${options.map(([value, label]) => `<option value="${value}" ${block.type === value ? "selected" : ""}>${label}</option>`).join("")}</select>
+    <span class="control-spacer"></span>
+    <button class="icon-button" data-action="up" title="Move up" aria-label="Move block up" ${index === 0 ? "disabled" : ""}>↑</button>
+    <button class="icon-button" data-action="down" title="Move down" aria-label="Move block down" ${index === blocks.length - 1 ? "disabled" : ""}>↓</button>
+    <button class="icon-button danger" data-action="delete" title="Delete block" aria-label="Delete block">×</button>
+  </div>`;
+}
+
+function editableHtml(block: Block, index: number): string {
+  const tag = block.type === "heading" ? `h${Math.min(6, Math.max(1, block.level ?? 2))}` : "div";
+  return `<${tag} class="editable" contenteditable="plaintext-only" data-block-input="inline" spellcheck="true">${renderInline(block.text ?? "")}</${tag}>`;
+}
+
+function listHtml(block: Block, index: number): string {
+  const markerTag = block.type === "numberedList" ? "ol" : "ul";
+  return `<${markerTag} class="editable-list" data-list-index="${index}">${(block.items ?? []).map((item, itemIndex) => `<li contenteditable="plaintext-only" data-item-index="${itemIndex}" spellcheck="true">${renderInline(item)}</li>`).join("")}</${markerTag}>`;
+}
+
+function codeHtml(block: Block, index: number): string {
+  const language = block.language ?? "";
+  return `<div class="code-shell">
+    <div class="code-header">
+      <input class="language-input" data-code-language="${index}" value="${escapeHtml(language)}" aria-label="Code language" placeholder="language">
+      <span class="code-kind">${language.toLowerCase() === "mermaid" ? "Diagram source" : "Code"}</span>
+    </div>
+    <textarea class="code-input" data-code-input="${index}" aria-label="Code block" spellcheck="false">${escapeHtml(block.text ?? "")}</textarea>
+    ${language.toLowerCase() === "mermaid" ? `<div class="mermaid-preview" data-mermaid-index="${index}"><span class="preview-label">Mermaid preview</span></div>` : ""}
+  </div>`;
+}
+
+function tableHtml(block: Block): string {
+  const rows = block.rows ?? [["Column"]];
+  const columnCount = Math.max(1, ...rows.map((row) => row.length));
+  const alignments = Array.from({ length: columnCount }, (_, index) => block.alignments?.[index] ?? "none");
+  const rowHtml = (row: string[], rowIndex: number) => `<tr>${Array.from({ length: columnCount }, (_, columnIndex) => {
+    const tag = rowIndex === 0 ? "th" : "td";
+    const alignmentClass = `align-${alignments[columnIndex]}`;
+    return `<${tag} class="${alignmentClass}" contenteditable="plaintext-only" data-row="${rowIndex}" data-column="${columnIndex}" spellcheck="true">${escapeHtml(row[columnIndex] ?? "")}</${tag}>`;
+  }).join("")}</tr>`;
+  return `<div class="table-shell">
+    <div class="table-actions">
+      <button class="small-button" data-action="add-row">+ Row</button>
+      <button class="small-button" data-action="add-column">+ Column</button>
+      <button class="small-button" data-action="remove-row" ${rows.length <= 2 ? "disabled" : ""}>− Row</button>
+      <button class="small-button" data-action="remove-column" ${columnCount <= 1 ? "disabled" : ""}>− Column</button>
+    </div>
+    <div class="table-scroll"><table>${rows.map(rowHtml).join("")}</table></div>
+    <div class="alignment-row">${alignments.map((alignment, columnIndex) => `<label>Col ${columnIndex + 1}<select data-alignment="${columnIndex}" aria-label="Column ${columnIndex + 1} alignment">${["none", "left", "center", "right"].map((value) => `<option value="${value}" ${alignment === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>`).join("")}</div>
+  </div>`;
+}
+
+function blockBody(block: Block, index: number): string {
+  switch (block.type) {
+    case "frontMatter": return `<div class="front-matter"><span class="block-label">YAML front matter</span>${editableHtml(block, index)}</div>`;
+    case "heading":
+    case "paragraph":
+    case "quote": return block.type === "quote" ? `<blockquote>${editableHtml(block, index)}</blockquote>` : editableHtml(block, index);
+    case "bulletList":
+    case "numberedList": return listHtml(block, index);
+    case "code": return codeHtml(block, index);
+    case "table": return tableHtml(block);
+    case "rule": return `<hr class="document-rule">`;
+    default: return editableHtml(block, index);
+  }
+}
+
+function blockHtml(block: Block, index: number): string {
+  return `<section class="document-block" data-index="${index}">
+    ${blockControls(index, block)}
+    <div class="block-body">${blockBody(block, index)}</div>
+    <button class="add-inline" data-action="add-after" title="Add block after" aria-label="Add block after">+</button>
+  </section>`;
+}
+
+async function renderMermaidPreviews(): Promise<void> {
+  const previews = app.querySelectorAll<HTMLElement>("[data-mermaid-index]");
+  for (const preview of previews) {
+    const index = Number(preview.dataset.mermaidIndex);
+    const source = blocks[index]?.text?.trim() ?? "";
+    if (!source) {
+      preview.textContent = "Enter Mermaid source to preview the diagram.";
+      continue;
+    }
+    try {
+      const mermaid = await loadMermaid();
+      const id = `fastmd-mermaid-${diagramCounter++}`;
+      const result = await mermaid.render(id, source);
+      preview.innerHTML = `<span class="preview-label">Mermaid preview</span>${result.svg}`;
+    } catch (error) {
+      preview.replaceChildren();
+      const message = document.createElement("p");
+      message.className = "preview-error";
+      message.textContent = error instanceof Error ? error.message : "Invalid Mermaid diagram.";
+      preview.append(message);
+    }
+  }
+}
+
+function render(): void {
+  app.innerHTML = `<header class="editor-toolbar">
+    <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state" id="save-state">Synced</span></div>
+    <div class="format-tools" role="toolbar" aria-label="Inline formatting">
+      <button class="icon-button" data-format="bold" title="Bold (Ctrl+B)" aria-label="Bold">B</button>
+      <button class="icon-button italic" data-format="italic" title="Italic (Ctrl+I)" aria-label="Italic">I</button>
+      <button class="icon-button code-format" data-format="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
+      <span class="toolbar-divider"></span>
+      <button class="icon-button" data-host-action="undo" title="Undo" aria-label="Undo">↶</button>
+      <button class="icon-button" data-host-action="redo" title="Redo" aria-label="Redo">↷</button>
+      <button class="primary-button" data-host-action="add">+ Add block</button>
+    </div>
+  </header>
+  <main class="document-canvas" aria-label="Markdown document">
+    ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
+  </main>`;
+  void renderMermaidPreviews();
+}
+
+function queueUpdate(): void {
+  const state = app.querySelector<HTMLElement>("#save-state");
+  if (state) {
+    state.textContent = "Updating";
+    state.classList.add("pending");
+  }
+  if (updateTimer !== undefined) window.clearTimeout(updateTimer);
+  updateTimer = window.setTimeout(() => {
+    vscode.postMessage({ type: "update", revision, blocks });
+  }, 160);
+  vscode.setState({ blocks, revision });
+}
+
+function blockFromElement(element: HTMLElement): { index: number; block: Block } | undefined {
+  const owner = element.closest<HTMLElement>(".document-block");
+  if (!owner) return undefined;
+  const index = Number(owner.dataset.index);
+  const block = blocks[index];
+  return block ? { index, block } : undefined;
+}
+
+function applyInlineFormat(format: "bold" | "italic" | "code"): void {
+  const selection = window.getSelection();
+  const target = app.querySelector<HTMLElement>(".editable:focus, .editable-list li:focus");
+  if (!target || !selection || selection.rangeCount === 0) return;
+  const range = selection.getRangeAt(0);
+  const text = range.toString();
+  const marker = format === "bold" ? "**" : format === "italic" ? "*" : "`";
+  const replacement = document.createTextNode(`${marker}${text || "text"}${marker}`);
+  range.deleteContents();
+  range.insertNode(replacement);
+  range.setStartAfter(replacement);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+}
+
+function addBlock(afterIndex = blocks.length - 1, type = "paragraph"): void {
+  blocks.splice(afterIndex + 1, 0, emptyBlock(type));
+  render();
+  queueUpdate();
+  app.querySelectorAll<HTMLElement>(".document-block")[afterIndex + 1]?.querySelector<HTMLElement>("[contenteditable], textarea, input")?.focus();
+}
+
+app.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const owner = blockFromElement(target);
+  if (!owner) return;
+  const { block } = owner;
+  if (target.matches("[data-block-input='inline']")) block.text = inlineToMarkdown(target).replace(/\n$/, "");
+  if (target.matches("[data-item-index]")) {
+    const items = block.items ??= [];
+    items[Number(target.dataset.itemIndex)] = inlineToMarkdown(target);
+  }
+  if (target instanceof HTMLTextAreaElement && target.matches("[data-code-input]")) block.text = target.value;
+  if (target instanceof HTMLInputElement && target.matches("[data-code-language]")) block.language = target.value;
+  if (target.matches("[data-row][data-column]")) {
+    const row = Number(target.dataset.row);
+    const column = Number(target.dataset.column);
+    block.rows ??= [[""]];
+    block.rows[row] ??= [];
+    block.rows[row][column] = target.textContent ?? "";
+  }
+  queueUpdate();
+  if (target.matches("[data-code-input]") && block.language?.toLowerCase() === "mermaid") {
+    window.setTimeout(() => void renderMermaidPreviews(), 180);
+  }
+});
+
+app.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const owner = blockFromElement(target);
+  if (!owner) return;
+  if (target instanceof HTMLSelectElement && target.classList.contains("block-type")) blocks[owner.index] = convertBlock(owner.block, target.value);
+  if (target instanceof HTMLSelectElement && target.dataset.alignment !== undefined) {
+    owner.block.alignments ??= [];
+    owner.block.alignments[Number(target.dataset.alignment)] = target.value as Alignment;
+  }
+  if (target instanceof HTMLInputElement && target.matches("[data-code-language]")) owner.block.language = target.value;
+  render();
+  queueUpdate();
+});
+
+app.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+    event.preventDefault();
+    applyInlineFormat("bold");
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "i") {
+    event.preventDefault();
+    applyInlineFormat("italic");
+  }
+  const target = event.target;
+  if (event.key === "Enter" && target instanceof HTMLElement && target.matches("[data-item-index]")) {
+    event.preventDefault();
+    const owner = blockFromElement(target);
+    if (!owner) return;
+    const itemIndex = Number(target.dataset.itemIndex);
+    owner.block.items?.splice(itemIndex + 1, 0, "");
+    render();
+    queueUpdate();
+    app.querySelectorAll<HTMLElement>(".document-block")[owner.index]?.querySelectorAll<HTMLElement>("[data-item-index]")[itemIndex + 1]?.focus();
+  }
+  if (event.key === "Tab" && target instanceof HTMLTextAreaElement && target.matches("[data-code-input]")) {
+    event.preventDefault();
+    const start = target.selectionStart;
+    target.setRangeText("  ", start, target.selectionEnd, "end");
+    target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+  }
+});
+
+app.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (target.dataset.format) {
+    applyInlineFormat(target.dataset.format as "bold" | "italic" | "code");
+    return;
+  }
+  if (target.dataset.hostAction) {
+    const action = target.dataset.hostAction;
+    if (action === "add") addBlock();
+    else vscode.postMessage({ type: action });
+    return;
+  }
+  const owner = blockFromElement(target);
+  if (!owner) return;
+  const action = target.dataset.action;
+  if (action === "add-after") addBlock(owner.index);
+  if (action === "delete") {
+    blocks.splice(owner.index, 1);
+    render();
+    queueUpdate();
+  }
+  if (action === "up" && owner.index > 0) {
+    [blocks[owner.index - 1], blocks[owner.index]] = [blocks[owner.index], blocks[owner.index - 1]];
+    render();
+    queueUpdate();
+  }
+  if (action === "down" && owner.index < blocks.length - 1) {
+    [blocks[owner.index + 1], blocks[owner.index]] = [blocks[owner.index], blocks[owner.index + 1]];
+    render();
+    queueUpdate();
+  }
+  if (action === "add-row" && owner.block.type === "table") {
+    const columns = owner.block.rows?.[0]?.length ?? 1;
+    owner.block.rows?.push(Array.from({ length: columns }, () => ""));
+    render();
+    queueUpdate();
+  }
+  if (action === "remove-row" && owner.block.type === "table" && (owner.block.rows?.length ?? 0) > 2) {
+    owner.block.rows?.pop();
+    render();
+    queueUpdate();
+  }
+  if (action === "add-column" && owner.block.type === "table") {
+    owner.block.rows?.forEach((row) => row.push(""));
+    owner.block.alignments?.push("none");
+    render();
+    queueUpdate();
+  }
+  if (action === "remove-column" && owner.block.type === "table" && (owner.block.rows?.[0]?.length ?? 0) > 1) {
+    owner.block.rows?.forEach((row) => row.pop());
+    owner.block.alignments?.pop();
+    render();
+    queueUpdate();
+  }
+});
+
+app.addEventListener("dragstart", (event) => {
+  const owner = event.target instanceof HTMLElement ? blockFromElement(event.target) : undefined;
+  dragIndex = owner?.index;
+  if (dragIndex !== undefined) owner?.block && event.dataTransfer?.setData("text/plain", String(dragIndex));
+});
+
+app.addEventListener("dragover", (event) => {
+  event.preventDefault();
+});
+
+app.addEventListener("drop", (event) => {
+  event.preventDefault();
+  const target = event.target instanceof HTMLElement ? blockFromElement(event.target) : undefined;
+  if (!target || dragIndex === undefined || target.index === dragIndex) return;
+  const [moved] = blocks.splice(dragIndex, 1);
+  blocks.splice(target.index, 0, moved);
+  dragIndex = undefined;
+  render();
+  queueUpdate();
+});
+
+window.addEventListener("message", (event) => {
+  const message = event.data as { type?: string; blocks?: Block[]; revision?: number; detail?: string };
+  if (message.type === "coreReady") {
+    coreReady = true;
+    vscode.postMessage({ type: "ready" });
+    return;
+  }
+  if (message.type === "coreError" || message.type === "updateError") {
+    app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not update the document.</strong><p>${escapeHtml(message.detail ?? "Unknown error")}</p></div>`;
+    return;
+  }
+  if (message.type === "initialize" || message.type === "documentChanged") {
+    blocks = Array.isArray(message.blocks) ? message.blocks : [];
+    revision = message.revision ?? 0;
+    render();
+    return;
+  }
+  if (message.type === "revisionRejected") {
+    revision = message.revision ?? revision;
+    vscode.postMessage({ type: "ready" });
+    return;
+  }
+  if (message.type === "applied") {
+    revision = message.revision ?? revision;
+    const state = app.querySelector<HTMLElement>("#save-state");
+    if (state) {
+      state.textContent = "Synced";
+      state.classList.remove("pending");
+    }
+  }
+});
+
+app.innerHTML = `<div class="boot-state"><span class="brand-mark">F</span><span>Starting Fastmd...</span></div>`;
+vscode.postMessage({ type: "ready" });

@@ -11,9 +11,11 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
+      - run: rustup target add wasm32-unknown-unknown
       - run: bun install --frozen-lockfile
       - run: bun x tsc --noEmit
       - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
+      - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
       - run: bun run build
       - run: bun test
       - run: ./extensions/tsugi/bin/session-scan-linux-x64 tests/fixtures/usage.jsonl
@@ -23,7 +25,7 @@ jobs:
           path: extensions/tsugi/bin/session-scan-*
           if-no-files-found: error
       - run: |
-          for extension in tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu pack; do
+          for extension in tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd pack; do
             if [ "$extension" != "pack" ]; then
               test -s "extensions/$extension/dist/extension.js"
             fi
