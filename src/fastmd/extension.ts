@@ -2,17 +2,37 @@ import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import { FastmdBlock, FastmdCore } from "./wasm";
 
+interface FastmdRenderMetrics {
+  parseMilliseconds: number;
+  renderMilliseconds: number;
+}
+
+interface CachedBlocks {
+  version: number;
+  blocks: FastmdBlock[];
+}
+
+interface FastmdInitialState {
+  revision: number;
+  blocks: FastmdBlock[];
+}
+
 interface FastmdState {
   revision: number;
   applying: boolean;
+  rendered: boolean;
+  parseMilliseconds: number;
+  renderMilliseconds: number;
+  renderedWaiters: Set<(metrics: FastmdRenderMetrics) => void>;
   panel: vscode.WebviewPanel;
 }
 
 class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
   readonly viewType = "fastmd.editor";
   private core: FastmdCore | undefined;
-  private corePromise: Promise<FastmdCore>;
+  private readonly corePromise: Promise<FastmdCore>;
   private readonly states = new Map<string, FastmdState>();
+  private readonly blockCache = new Map<string, CachedBlocks>();
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.corePromise = FastmdCore.load(context.extensionUri.fsPath);
@@ -25,34 +45,41 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, "dist")],
     };
     const key = document.uri.toString();
-    const state: FastmdState = { revision: document.version, applying: false, panel: webviewPanel };
+    const state: FastmdState = {
+      revision: document.version,
+      applying: false,
+      rendered: false,
+      parseMilliseconds: 0,
+      renderMilliseconds: 0,
+      renderedWaiters: new Set(),
+      panel: webviewPanel,
+    };
     this.states.set(key, state);
     webviewPanel.onDidDispose(() => {
       if (this.states.get(key) === state) this.states.delete(key);
     });
 
-    webview.html = this.renderHtml(webview);
     const disposables: vscode.Disposable[] = [];
     disposables.push(webview.onDidReceiveMessage(async (message: unknown) => this.handleMessage(document, state, message)));
     const documentChange = vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.document !== document || state.applying) return;
-      this.sendDocument(document, state, "documentChanged");
+      void this.sendDocument(document, state, "documentChanged");
     });
     disposables.push(documentChange);
     webviewPanel.onDidDispose(() => vscode.Disposable.from(...disposables).dispose());
 
     try {
-      this.core = await this.corePromise;
-      await webview.postMessage({ type: "coreReady" });
+      const initialState = await this.createInitialState(document, state);
+      webview.html = this.renderHtml(webview, initialState);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      await webview.postMessage({ type: "coreError", detail });
+      webview.html = this.renderHtml(webview, undefined, detail);
     }
   }
 
   private async handleMessage(document: vscode.TextDocument, state: FastmdState, raw: unknown): Promise<void> {
     if (!raw || typeof raw !== "object") return;
-    const message = raw as { type?: string; blocks?: FastmdBlock[]; revision?: number };
+    const message = raw as { type?: string; blocks?: FastmdBlock[]; revision?: number; renderMilliseconds?: number };
     if (message.type === "ready") {
       try {
         this.core ??= await this.corePromise;
@@ -61,6 +88,17 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
         const detail = error instanceof Error ? error.message : String(error);
         await state.panel.webview.postMessage({ type: "coreError", detail });
       }
+      return;
+    }
+    if (message.type === "rendered") {
+      state.rendered = true;
+      state.renderMilliseconds = message.renderMilliseconds ?? 0;
+      const metrics = {
+        parseMilliseconds: state.parseMilliseconds,
+        renderMilliseconds: state.renderMilliseconds,
+      };
+      for (const resolve of state.renderedWaiters) resolve(metrics);
+      state.renderedWaiters.clear();
       return;
     }
     if (message.type === "undo" || message.type === "redo") {
@@ -87,6 +125,9 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
         }
       }
       state.revision = document.version;
+      const key = document.uri.toString();
+      this.blockCache.delete(key);
+      this.blockCache.set(key, { version: document.version, blocks: message.blocks });
       await state.panel.webview.postMessage({ type: "applied", revision: document.version });
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
@@ -96,20 +137,54 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  private async createInitialState(document: vscode.TextDocument, state: FastmdState): Promise<FastmdInitialState> {
+    this.core ??= await this.corePromise;
+    const blocks = this.getBlocks(document, state);
+    return { revision: document.version, blocks };
+  }
+
+  private getBlocks(document: vscode.TextDocument, state: FastmdState): FastmdBlock[] {
+    if (!this.core) return [];
+    const key = document.uri.toString();
+    const cached = this.blockCache.get(key);
+    if (cached?.version === document.version) return cached.blocks;
+    const started = performance.now();
+    const blocks = this.core.markdownToBlocks(document.getText());
+    state.parseMilliseconds = performance.now() - started;
+    this.blockCache.delete(key);
+    this.blockCache.set(key, { version: document.version, blocks });
+    if (this.blockCache.size > 20) this.blockCache.delete(this.blockCache.keys().next().value as string);
+    return blocks;
+  }
+
   private async sendDocument(document: vscode.TextDocument, state: FastmdState, type: string): Promise<void> {
     if (!this.core) return;
     state.revision = document.version;
     await state.panel.webview.postMessage({
       type,
       revision: document.version,
-      blocks: this.core.markdownToBlocks(document.getText()),
+      blocks: this.getBlocks(document, state),
     });
   }
 
-  private renderHtml(webview: vscode.Webview): string {
+  waitUntilRendered(resource: vscode.Uri): Promise<FastmdRenderMetrics> {
+    const state = this.states.get(resource.toString());
+    if (!state) return Promise.reject(new Error("Fastmd editor state was not created."));
+    if (state.rendered) {
+      return Promise.resolve({
+        parseMilliseconds: state.parseMilliseconds,
+        renderMilliseconds: state.renderMilliseconds,
+      });
+    }
+    return new Promise((resolve) => state.renderedWaiters.add(resolve));
+  }
+
+  private renderHtml(webview: vscode.Webview, initialState?: FastmdInitialState, error?: string): string {
     const nonce = randomBytes(16).toString("hex");
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview.js"));
     const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview.css"));
+    const encodedInitialState = initialState ? JSON.stringify(initialState).replaceAll("<", "\\u003c") : "null";
+    const encodedError = JSON.stringify(error ?? "").replaceAll("<", "\\u003c");
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -121,6 +196,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
 </head>
 <body>
   <div id="app" aria-live="polite">Loading Fastmd...</div>
+  <script nonce="${nonce}">globalThis.__FASTMD_INITIAL_STATE__ = ${encodedInitialState}; globalThis.__FASTMD_INITIAL_ERROR__ = ${encodedError};</script>
   <script type="module" nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
@@ -143,6 +219,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!target) return;
       await vscode.commands.executeCommand("vscode.openWith", target, "default");
     }),
+    vscode.commands.registerCommand("fastmd.waitUntilRendered", (resource: vscode.Uri) => provider.waitUntilRendered(resource)),
   );
 }
 

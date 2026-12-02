@@ -17,6 +17,16 @@ interface VsCodeApi {
   setState(value: unknown): void;
 }
 
+interface FastmdInitialState {
+  revision: number;
+  blocks: Block[];
+}
+
+type FastmdBootstrap = typeof globalThis & {
+  __FASTMD_INITIAL_STATE__: FastmdInitialState | null;
+  __FASTMD_INITIAL_ERROR__: string;
+};
+
 declare function acquireVsCodeApi(): VsCodeApi;
 
 const vscode = acquireVsCodeApi();
@@ -26,7 +36,6 @@ const app: HTMLDivElement = appElement;
 
 let blocks: Block[] = [];
 let revision = 0;
-let coreReady = false;
 let updateTimer: number | undefined;
 let dragIndex: number | undefined;
 let diagramCounter = 0;
@@ -187,10 +196,20 @@ function blockBody(block: Block, index: number): string {
 
 function blockHtml(block: Block, index: number): string {
   return `<section class="document-block" data-index="${index}">
-    ${blockControls(index, block)}
+    <div class="block-controls" data-controls-placeholder></div>
     <div class="block-body">${blockBody(block, index)}</div>
     <button class="add-inline" data-action="add-after" title="Add block after" aria-label="Add block after">+</button>
   </section>`;
+}
+
+function hydrateBlockControls(target: Element): void {
+  const owner = target.closest<HTMLElement>(".document-block");
+  const placeholder = owner?.querySelector<HTMLElement>("[data-controls-placeholder]");
+  if (!owner || !placeholder) return;
+  const index = Number(owner.dataset.index);
+  const block = blocks[index];
+  if (!block) return;
+  placeholder.outerHTML = blockControls(index, block);
 }
 
 async function renderMermaidPreviews(): Promise<void> {
@@ -280,6 +299,14 @@ function addBlock(afterIndex = blocks.length - 1, type = "paragraph"): void {
   queueUpdate();
   app.querySelectorAll<HTMLElement>(".document-block")[afterIndex + 1]?.querySelector<HTMLElement>("[contenteditable], textarea, input")?.focus();
 }
+
+app.addEventListener("pointerover", (event) => {
+  if (event.target instanceof Element) hydrateBlockControls(event.target);
+});
+
+app.addEventListener("focusin", (event) => {
+  if (event.target instanceof Element) hydrateBlockControls(event.target);
+});
 
 app.addEventListener("input", (event) => {
   const target = event.target;
@@ -430,11 +457,6 @@ app.addEventListener("drop", (event) => {
 
 window.addEventListener("message", (event) => {
   const message = event.data as { type?: string; blocks?: Block[]; revision?: number; detail?: string };
-  if (message.type === "coreReady") {
-    coreReady = true;
-    vscode.postMessage({ type: "ready" });
-    return;
-  }
   if (message.type === "coreError" || message.type === "updateError") {
     app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not update the document.</strong><p>${escapeHtml(message.detail ?? "Unknown error")}</p></div>`;
     return;
@@ -442,7 +464,9 @@ window.addEventListener("message", (event) => {
   if (message.type === "initialize" || message.type === "documentChanged") {
     blocks = Array.isArray(message.blocks) ? message.blocks : [];
     revision = message.revision ?? 0;
+    const started = performance.now();
     render();
+    vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });
     return;
   }
   if (message.type === "revisionRejected") {
@@ -460,5 +484,18 @@ window.addEventListener("message", (event) => {
   }
 });
 
-app.innerHTML = `<div class="boot-state"><span class="brand-mark">F</span><span>Starting Fastmd...</span></div>`;
-vscode.postMessage({ type: "ready" });
+const bootstrap = globalThis as FastmdBootstrap;
+const initialState = bootstrap.__FASTMD_INITIAL_STATE__;
+const initialError = bootstrap.__FASTMD_INITIAL_ERROR__;
+if (initialError) {
+  app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not open the document.</strong><p>${escapeHtml(initialError)}</p></div>`;
+} else if (initialState) {
+  blocks = Array.isArray(initialState.blocks) ? initialState.blocks : [];
+  revision = initialState.revision ?? 0;
+  const started = performance.now();
+  render();
+  vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });
+} else {
+  app.innerHTML = `<div class="boot-state"><span class="brand-mark">F</span><span>Starting Fastmd...</span></div>`;
+  vscode.postMessage({ type: "ready" });
+}
