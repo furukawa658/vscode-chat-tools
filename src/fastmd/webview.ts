@@ -456,7 +456,22 @@ app.addEventListener("drop", (event) => {
 });
 
 window.addEventListener("message", (event) => {
-  const message = event.data as { type?: string; blocks?: Block[]; revision?: number; detail?: string };
+  const message = event.data as {
+    type?: string;
+    blocks?: Block[];
+    revision?: number;
+    detail?: string;
+    blockIndex?: number;
+    text?: string;
+  };
+  if (message.type === "benchmarkEdit") {
+    const blockElement = app.querySelectorAll<HTMLElement>(".document-block")[message.blockIndex ?? -1];
+    const target = blockElement?.querySelector<HTMLElement>("[data-block-input='inline']");
+    if (!target) return;
+    target.textContent = message.text ?? "";
+    target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+    return;
+  }
   if (message.type === "coreError" || message.type === "updateError") {
     app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not update the document.</strong><p>${escapeHtml(message.detail ?? "Unknown error")}</p></div>`;
     return;

@@ -23,7 +23,14 @@ async function run() {
   assert(workspacePath, "Benchmark workspace was not opened");
 
   const blockCount = 200;
-  const markdown = Array.from({ length: blockCount }, (_, index) => `Paragraph ${index}. Fastmd keeps this document as plain Markdown.`).join("\n\n");
+  const editBlockIndex = 100;
+  const replacement = "Updated paragraph. The result remains plain Markdown.";
+  const originalBlocks = Array.from({ length: blockCount }, (_, index) =>
+    `Paragraph ${index}. Fastmd keeps this document as plain Markdown.`);
+  const markdown = `${originalBlocks.join("\n\n")}\n`;
+  const updatedBlocks = [...originalBlocks];
+  updatedBlocks[editBlockIndex] = replacement;
+  const updatedMarkdown = `${updatedBlocks.join("\n\n")}\n`;
   const documentUri = vscode.Uri.joinPath(workspacePath, "fastmd-benchmark.md");
   writeFileSync(documentUri.fsPath, markdown, "utf8");
 
@@ -72,6 +79,28 @@ async function run() {
   }
 
   const firstOpen = await measureOpen();
+  const editStarted = performance.now();
+  if (mode === "default") {
+    const editor = vscode.window.activeTextEditor;
+    assert(editor, "The built-in editor was not active for the edit benchmark");
+    const line = editBlockIndex * 2;
+    const lineRange = editor.document.lineAt(line).range;
+    editor.selection = new vscode.Selection(lineRange.start, lineRange.end);
+    await vscode.commands.executeCommand("type", { text: replacement });
+  } else {
+    await vscode.commands.executeCommand("fastmd.benchmarkEdit", documentUri, editBlockIndex, replacement);
+  }
+  await vscode.commands.executeCommand("workbench.action.files.save");
+  const editDeadline = editStarted + 15000;
+  while (performance.now() < editDeadline) {
+    const saved = (await vscode.workspace.fs.readFile(documentUri)).toString();
+    if (saved === updatedMarkdown) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const persistedMarkdown = (await vscode.workspace.fs.readFile(documentUri)).toString();
+  assert(persistedMarkdown === updatedMarkdown, `${mode} edit did not produce the expected Markdown`);
+  const editMilliseconds = performance.now() - editStarted;
+
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   const reopen = await measureOpen();
   const result = {
@@ -79,7 +108,9 @@ async function run() {
     association,
     blocks: blockCount,
     bytes: Buffer.byteLength(markdown),
+    editBlockIndex,
     readyMilliseconds: firstOpen.readyMilliseconds,
+    editMilliseconds,
     parseMilliseconds: firstOpen.parseMilliseconds,
     renderMilliseconds: firstOpen.renderMilliseconds,
     reopenMilliseconds: reopen.readyMilliseconds,
@@ -131,21 +162,25 @@ async function main() {
   }
 
   const ready = (mode) => samples[mode].map((sample) => sample.readyMilliseconds);
+  const edits = (mode) => samples[mode].map((sample) => sample.editMilliseconds);
   const reopened = (mode) => samples[mode].map((sample) => sample.reopenMilliseconds);
   const parseTimes = samples.fastmd.map((sample) => sample.parseMilliseconds);
   const renderTimes = samples.fastmd.map((sample) => sample.renderMilliseconds);
   const reopenParseTimes = samples.fastmd.map((sample) => sample.reopenParseMilliseconds);
   const reopenRenderTimes = samples.fastmd.map((sample) => sample.reopenRenderMilliseconds);
   const result = {
-    scenario: "Fresh VS Code profile; Markdown opened once through vscode.open with each editor configured as the default",
+    scenario: "Fresh VS Code profile; replace paragraph 101 through each editor's native input path and save the same Markdown result",
     rounds,
     sample: {
       blocks: samples.default[0].blocks,
       bytes: samples.default[0].bytes,
+      editBlockIndex: samples.default[0].editBlockIndex,
     },
-    measured: "Median time from vscode.open until the built-in Text Editor was active or Fastmd completed its first editable block DOM",
+    measured: "Separate medians for ready-to-edit and replace-to-disk-persisted completion; editor-specific input paths intentionally differ",
     defaultMilliseconds: median(ready("default")),
     fastmdMilliseconds: median(ready("fastmd")),
+    defaultEditMilliseconds: median(edits("default")),
+    fastmdEditMilliseconds: median(edits("fastmd")),
     defaultReopenMilliseconds: median(reopened("default")),
     fastmdReopenMilliseconds: median(reopened("fastmd")),
     fastmdMedianParseMilliseconds: median(parseTimes),
@@ -155,6 +190,8 @@ async function main() {
     raw: {
       defaultMilliseconds: ready("default").map((value) => Number(value.toFixed(2))),
       fastmdMilliseconds: ready("fastmd").map((value) => Number(value.toFixed(2))),
+      defaultEditMilliseconds: edits("default").map((value) => Number(value.toFixed(2))),
+      fastmdEditMilliseconds: edits("fastmd").map((value) => Number(value.toFixed(2))),
       defaultReopenMilliseconds: reopened("default").map((value) => Number(value.toFixed(2))),
       fastmdReopenMilliseconds: reopened("fastmd").map((value) => Number(value.toFixed(2))),
       fastmdParseMilliseconds: parseTimes.map((value) => Number(value.toFixed(2))),

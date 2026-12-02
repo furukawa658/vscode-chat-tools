@@ -39,8 +39,8 @@ def frame(title: str, subtitle: str, default_ms: float, fastmd_ms: float) -> Ima
     chart_width = 750
     maximum = max(default_ms, fastmd_ms) * 1.08
     for row, (label, value, color) in enumerate([
-        ("VS Code default", default_ms, DEFAULT),
-        ("Fastmd default", fastmd_ms, FASTMD),
+        ("VS Code text editor", default_ms, DEFAULT),
+        ("Fastmd visual editor", fastmd_ms, FASTMD),
     ]):
         y = 274 + row * 138
         draw.text((70, y + 18), label, font=label_font, fill=INK)
@@ -51,23 +51,23 @@ def frame(title: str, subtitle: str, default_ms: float, fastmd_ms: float) -> Ima
 
     draw.line((70, 510, 1130, 510), fill=GRID, width=2)
     draw.text((70, 534), "VS Code 1.148.0 | Windows 11 | Intel Core Ultra 5 235U", font=note_font, fill=MUTED)
-    draw.text((70, 570), "200 paragraphs, 12,288 bytes | median of 3 fresh profiles", font=note_font, fill=MUTED)
+    draw.text((70, 570), "200 paragraphs, 12,289 bytes | median of 3 fresh profiles", font=note_font, fill=MUTED)
     return image
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate the Fastmd README benchmark GIF.")
-    parser.add_argument("--default-first", type=float, required=True)
-    parser.add_argument("--fastmd-first", type=float, required=True)
-    parser.add_argument("--default-reopen", type=float, required=True)
-    parser.add_argument("--fastmd-reopen", type=float, required=True)
+    parser.add_argument("--default-ready", type=float, required=True)
+    parser.add_argument("--fastmd-ready", type=float, required=True)
+    parser.add_argument("--default-edit", type=float, required=True)
+    parser.add_argument("--fastmd-edit", type=float, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     frames = [
-        frame("First open as the default editor", "Fresh VS Code profile, normal vscode.open", args.default_first, args.fastmd_first),
-        frame("Close and reopen the same file", "Same profile, with Fastmd parsed-block cache reuse", args.default_reopen, args.fastmd_reopen),
+        frame("Replace one paragraph and save", "Native input path per editor, identical saved Markdown", args.default_edit, args.fastmd_edit),
+        frame("Ready for the first edit", "Fresh VS Code profile, normal vscode.open", args.default_ready, args.fastmd_ready),
     ]
     frames[0].save(
         args.output,
