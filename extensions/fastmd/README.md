@@ -6,7 +6,7 @@
 
 Measured on 2026-12-02 with VS Code 1.148.0 on Windows 11 and an Intel Core Ultra 5 235U. Each sample starts a fresh VS Code profile and opens the same 12,289-byte Markdown document with 200 paragraph blocks. After the editor is ready, the benchmark replaces paragraph 101 and waits until the identical resulting Markdown bytes are saved to disk. Three interleaved samples were measured for each editor.
 
-![Fastmd paragraph edit and first-ready benchmark](media/fastmd-benchmark.gif)
+![Fastmd paragraph edit and first-ready benchmark](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/d4ff17c/extensions/fastmd/media/fastmd-benchmark.gif)
 
 The input paths intentionally match each editor's model. VS Code's built-in Text Editor selects and types over a source line. Fastmd updates a visual block's `contenteditable`, dispatches the same input event used by normal editing, then serializes the document through its parser. The benchmark verifies the final file bytes, so the measured time covers the editor's input handling, document synchronization, and save completion, not merely a UI animation.
 
