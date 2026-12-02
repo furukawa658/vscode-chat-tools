@@ -24,6 +24,7 @@ interface FastmdState {
   parseMilliseconds: number;
   renderMilliseconds: number;
   renderedWaiters: Set<(metrics: FastmdRenderMetrics) => void>;
+  benchmarkWaiters: Set<() => void>;
   panel: vscode.WebviewPanel;
 }
 
@@ -52,6 +53,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       parseMilliseconds: 0,
       renderMilliseconds: 0,
       renderedWaiters: new Set(),
+      benchmarkWaiters: new Set(),
       panel: webviewPanel,
     };
     this.states.set(key, state);
@@ -129,6 +131,8 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       this.blockCache.delete(key);
       this.blockCache.set(key, { version: document.version, blocks: message.blocks });
       await state.panel.webview.postMessage({ type: "applied", revision: document.version });
+      for (const resolve of state.benchmarkWaiters) resolve();
+      state.benchmarkWaiters.clear();
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       await state.panel.webview.postMessage({ type: "updateError", detail });
@@ -179,6 +183,29 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     return new Promise((resolve) => state.renderedWaiters.add(resolve));
   }
 
+  async benchmarkEdit(resource: vscode.Uri, blockIndex: number, text: string): Promise<void> {
+    const state = this.states.get(resource.toString());
+    if (!state) throw new Error("Fastmd editor state was not created.");
+    let resolveApplied: () => void = () => undefined;
+    const applied = new Promise<void>((resolve) => {
+      resolveApplied = resolve;
+      state.benchmarkWaiters.add(resolve);
+    });
+    let timeout: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(new Error("Fastmd benchmark edit timed out.")), 15000);
+    });
+    try {
+      if (!await state.panel.webview.postMessage({ type: "benchmarkEdit", blockIndex, text })) {
+        throw new Error("Fastmd benchmark edit was not delivered to the Webview.");
+      }
+      await Promise.race([applied, timedOut]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+      state.benchmarkWaiters.delete(resolveApplied);
+    }
+  }
+
   private renderHtml(webview: vscode.Webview, initialState?: FastmdInitialState, error?: string): string {
     const nonce = randomBytes(16).toString("hex");
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview.js"));
@@ -220,6 +247,8 @@ export function activate(context: vscode.ExtensionContext): void {
       await vscode.commands.executeCommand("vscode.openWith", target, "default");
     }),
     vscode.commands.registerCommand("fastmd.waitUntilRendered", (resource: vscode.Uri) => provider.waitUntilRendered(resource)),
+    vscode.commands.registerCommand("fastmd.benchmarkEdit", (resource: vscode.Uri, blockIndex: number, text: string) =>
+      provider.benchmarkEdit(resource, blockIndex, text)),
   );
 }
 
