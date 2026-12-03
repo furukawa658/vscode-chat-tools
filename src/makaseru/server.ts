@@ -31,6 +31,7 @@ const parentSessionIdSchema = z.string().min(1).describe("A stable, unique paren
 const handoffTokenSchema = z.string().regex(/^[0-9a-f]{32}$/, "Use the exact handoffToken returned by makaseru_dispatch_subtask for this task.");
 const parentSecretSchema = z.string().regex(/^[0-9a-f]{32}$/, "Use the exact parentSecret returned by makaseru_dispatch_subtask for this task; do not redact, replace, or generate this value.");
 const questionIdSchema = z.string().regex(/^q_[1-9][0-9]*$/, "Use the exact OPEN question id returned by makaseru_ask_parent, for example q_1.");
+const qualificationRoleSchema = z.enum(["general", "refactoring", "backend", "business-logic"]);
 
 server.registerResource(
   "makaseru-task-contract",
@@ -73,12 +74,33 @@ server.registerTool("makaseru_dispatch_subtask", {
   },
 }, async (input) => text(await store.dispatch(input)));
 
+server.registerTool("makaseru_create_qualification_suite", {
+  title: "Create a three-question qualification suite",
+  description: "Parent screening tool. Before delegating complex work to an unverified lightweight agent, create an explicit three-question virtual suite. The child receives missing or contradictory virtual contracts and must ask with concrete options. Qualification never grants production permission automatically.",
+  inputSchema: {
+    parentSessionId: parentSessionIdSchema,
+    agentLabel: z.string().min(1).max(100),
+    targetRole: qualificationRoleSchema,
+  },
+}, async (input) => text(await store.createQualificationSuite(input.parentSessionId, input.agentLabel, input.targetRole)));
+
+server.registerTool("makaseru_get_agent_profile", {
+  title: "Read local qualification history",
+  description: "Parent tool. Read this workspace's qualification history for an agent label and optional role. Use the exact parentSessionId and parentSecret. A recommendation does not bypass production allowedScope, plan approval, or verification gates.",
+  inputSchema: {
+    parentSessionId: parentSessionIdSchema,
+    parentSecret: parentSecretSchema,
+    agentLabel: z.string().min(1).max(100),
+    targetRole: qualificationRoleSchema.optional(),
+  },
+}, async (input) => text(await store.getAgentQualificationProfile(input.parentSessionId, input.parentSecret, input.agentLabel, input.targetRole)));
+
 server.registerTool("makaseru_accept_subtask", {
   title: "Accept and load a subtask",
   description: "Child tool. REQUIRED FIRST CALL: Before reading or editing task files, use the exact taskId and handoffToken to load allowedScope, criteria, facts, and verification gates. Do not guess missing values.",
   inputSchema: {
-    taskId: z.string().min(1),
-    handoffToken: z.string().length(32),
+    taskId: taskIdSchema,
+    handoffToken: handoffTokenSchema,
   },
 }, async (input) => text(await store.accept(input.taskId, input.handoffToken)));
 
@@ -110,11 +132,11 @@ server.registerTool("makaseru_ask_parent", {
   title: "Pause and ask the parent",
   description: "Child stop-and-ask gate. Call immediately instead of guessing when the specification is missing, ambiguous, contradictory, blocked, or outside allowedScope. Supply at least two concrete options and stop until the parent answers.",
   inputSchema: {
-    taskId: z.string().min(1),
-    handoffToken: z.string().length(32),
+    taskId: taskIdSchema,
+    handoffToken: handoffTokenSchema,
     category: z.enum(["AMBIGUOUS_SPEC", "SCOPE_EXPANSION", "MISSING_CONTEXT", "BLOCKER"]),
     question: z.string().min(1),
-    options: z.array(z.string()).min(2),
+    options: z.array(z.string().trim().min(1)).min(2),
     blockingTarget: z.string().optional(),
   },
 }, async (input) => text(await store.askParent(input.taskId, input.handoffToken, input.category, input.question, input.options, input.blockingTarget)));
@@ -136,8 +158,8 @@ server.registerTool("makaseru_complete_subtask", {
   title: "Submit objective completion evidence",
   description: "Child tool. Report all changed files, grounded facts, assumptions, and evidence for every criterion. The server independently checks paths, lines, Git state, and verification gates.",
   inputSchema: {
-    taskId: z.string().min(1),
-    handoffToken: z.string().length(32),
+    taskId: taskIdSchema,
+    handoffToken: handoffTokenSchema,
     summary: z.string().min(1),
     modifiedFiles: z.array(z.string()).default([]),
     facts: z.array(z.object({ statement: z.string().min(1), reference: z.string().min(3) })).min(1),

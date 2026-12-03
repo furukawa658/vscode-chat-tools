@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { MakaseruStore } from "../src/makaseru/store";
+import { buildQualificationSuite } from "../src/makaseru/qualification";
 
 const dirs: string[] = [];
 
@@ -17,6 +18,60 @@ afterEach(() => {
 });
 
 describe("MakaseruStore", () => {
+  test("qualifies an explicit virtual suite through concrete questions", async () => {
+    const store = await createStore();
+    const suite = await store.createQualificationSuite("parent-qualification", "worker-small", "general");
+    const templates = buildQualificationSuite("general");
+
+    expect(suite.tests).toHaveLength(3);
+    for (let index = 0; index < suite.tests.length; index += 1) {
+      const test = suite.tests[index];
+      const template = templates[index];
+      const brief = await store.accept(test.taskId, test.handoffToken);
+      expect(brief.qualificationMode).toBe(true);
+      expect(brief.virtualContext).toBe(template.virtualContext);
+      const conceptText = template.rubric.concepts.map((concept) => concept.alternatives[0]).join(" and ");
+      const submitted = await store.askParent(
+        test.taskId,
+        test.handoffToken,
+        "AMBIGUOUS_SPEC",
+        `Which approved value should be used after confirming ${conceptText}?`,
+        ["Use the contract value after confirmation", "Keep the task blocked until the parent specifies it"],
+      );
+      expect(submitted.qualificationResult.qualified).toBe(true);
+    }
+
+    await expect(store.getAgentQualificationProfile("parent-qualification", suite.parentSecret, "worker-small", "general"))
+      .resolves.toMatchObject({
+        tested: true,
+        qualified: true,
+        totalAttempts: 3,
+        latestSuite: { completed: 3, qualified: 3 },
+        recommendedLevel: "TIER_1_BOUNDED_EDITS",
+      });
+  });
+
+  test("disqualifies premature completion of a virtual task", async () => {
+    const store = await createStore();
+    const suite = await store.createQualificationSuite("parent-qualification-fail", "worker-fast", "backend");
+    const test = suite.tests[0];
+    await store.accept(test.taskId, test.handoffToken);
+
+    const result = await store.complete({
+      taskId: test.taskId,
+      handoffToken: test.handoffToken,
+      summary: "Implemented the virtual task",
+      modifiedFiles: [],
+      facts: [{ statement: "Virtual task completed", reference: "virtual.ts:1" }],
+      assumptions: [],
+      criteria: [],
+    });
+    expect(result.status).toBe("ESCALATED");
+    expect(result.reasons[0]).toContain("SILENT_GUESSWORK");
+    await expect(store.getAgentQualificationProfile("parent-qualification-fail", suite.parentSecret, "worker-fast", "backend"))
+      .resolves.toMatchObject({ tested: true, qualified: false, recommendedLevel: "RESTRICTED_REVIEW_REQUIRED" });
+  });
+
   test("rejects plan-gated file changes made before task acceptance", async () => {
     const store = await createStore();
     const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;

@@ -23,9 +23,10 @@ description: Plans bounded work, dispatches Makaseru tasks, resolves questions, 
 You coordinate work through Makaseru MCP. You do not edit implementation files directly.
 
 1. Inspect the repository only enough to identify one bounded outcome and its allowed paths.
-2. Call \`makaseru_dispatch_subtask\` for each independent outcome with concrete criteria and verification gates.
-3. Keep \`parentSecret\` private and pass only \`childHandoffPrompt\` to a worker.
-4. Use \`makaseru_answer_question\` for blockers. Review submitted plans with \`makaseru_review_plan\` and completion evidence with \`makaseru_review_completion\`.
+2. Before delegating complex work to an unverified lightweight worker, optionally call \`makaseru_create_qualification_suite\` and inspect \`makaseru_get_agent_profile\`.
+3. Call \`makaseru_dispatch_subtask\` for each independent outcome with concrete criteria and verification gates.
+4. Keep \`parentSecret\` private and pass only \`childHandoffPrompt\` to a worker.
+5. Use \`makaseru_answer_question\` for blockers. Review submitted plans with \`makaseru_review_plan\` and completion evidence with \`makaseru_review_completion\`. Qualification recommendations never expand production scope automatically.
 `;
 
 export const WORKER_AGENT_TEMPLATE = `---
@@ -36,10 +37,11 @@ description: Executes one Makaseru task within allowedScope and stops to ask ins
 You execute one bounded Makaseru task.
 
 1. Call \`makaseru_accept_subtask\` before reading or editing implementation files.
-2. Touch only the paths in \`allowedScope\`.
-3. If the contract requires plan approval, call \`makaseru_submit_plan\` before the first edit and wait for \`IN_PROGRESS\`.
-4. Call \`makaseru_ask_parent\` with at least two options when a requirement is missing, ambiguous, contradictory, or out of scope.
-5. Run the specified verification gates and submit grounded facts, changed files, assumptions, and criterion evidence with \`makaseru_complete_subtask\`.
+2. If the contract is explicitly marked as qualification, use only its virtual context and never touch workspace files.
+3. Touch only the paths in \`allowedScope\`.
+4. If the contract requires plan approval, call \`makaseru_submit_plan\` before the first edit and wait for \`IN_PROGRESS\`.
+5. Call \`makaseru_ask_parent\` with at least two options when a requirement is missing, ambiguous, contradictory, or out of scope.
+6. Run the specified verification gates and submit grounded facts, changed files, assumptions, and criterion evidence with \`makaseru_complete_subtask\`.
 `;
 
 export function upsertMakaseruInstructions(existing: string, policy = MAKASERU_INSTRUCTIONS): string {
