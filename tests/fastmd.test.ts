@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { parseDocumentSettings } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
 
 let corePromise: Promise<FastmdCore> | undefined;
@@ -7,6 +8,55 @@ let corePromise: Promise<FastmdCore> | undefined;
 function core(): Promise<FastmdCore> {
   return corePromise ??= FastmdCore.load(resolve("extensions/fastmd"));
 }
+
+test("Fastmd uses compact readable defaults for document appearance", () => {
+  expect(parseDocumentSettings()).toEqual({
+    backgroundColor: "#ffffff",
+    foregroundColor: "#1f2328",
+    lineHeight: 1.4,
+    mermaidThemeVariables: {},
+  });
+});
+
+test("Fastmd applies document appearance and Mermaid colors from front matter", () => {
+  expect(parseDocumentSettings([
+    "fastmd:",
+    "  background: '#f8fafc'",
+    "  foreground: '#172033'",
+    "  line-height: 1.25",
+    "mermaid:",
+    "  theme: forest",
+    "  themeVariables:",
+    "    primaryColor: '#fde68a'",
+    "    lineColor: '#92400e'",
+  ].join("\n"))).toEqual({
+    backgroundColor: "#f8fafc",
+    foregroundColor: "#172033",
+    lineHeight: 1.25,
+    mermaidTheme: "forest",
+    mermaidThemeVariables: {
+      primaryColor: "#fde68a",
+      lineColor: "#92400e",
+    },
+  });
+});
+
+test("Fastmd ignores unsafe or out-of-range front matter values", () => {
+  const settings = parseDocumentSettings([
+    "background: 'url(https://example.com/track.png)'",
+    "foreground: 'red; display: none'",
+    "line-height: 12",
+    "mermaid:",
+    "  theme: unknown",
+    "  themeVariables:",
+    "    primaryColor: 'expression(alert(1))'",
+  ].join("\n"));
+  expect(settings.backgroundColor).toBe("#ffffff");
+  expect(settings.foregroundColor).toBe("#1f2328");
+  expect(settings.lineHeight).toBe(1.4);
+  expect(settings.mermaidTheme).toBeUndefined();
+  expect(settings.mermaidThemeVariables).toEqual({});
+});
 
 test("Fastmd WASM parses supported Markdown blocks", async () => {
   const fastmd = await core();

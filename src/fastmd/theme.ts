@@ -1,0 +1,100 @@
+export type MermaidTheme = "base" | "dark" | "default" | "forest" | "neutral" | "neo" | "neo-dark" | "null" | "redux" | "redux-color" | "redux-dark" | "redux-dark-color";
+
+export interface DocumentSettings {
+  backgroundColor: string;
+  foregroundColor: string;
+  lineHeight: number;
+  mermaidTheme?: MermaidTheme;
+  mermaidThemeVariables: Record<string, string>;
+}
+
+const DEFAULT_SETTINGS: DocumentSettings = {
+  backgroundColor: "#ffffff",
+  foregroundColor: "#1f2328",
+  lineHeight: 1.4,
+  mermaidThemeVariables: {},
+};
+
+const CSS_COLOR_PATTERN = /^(?:#[0-9a-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([0-9.,%+\-\/\sdeg]+\))$/i;
+const MERMAID_THEMES = new Set<MermaidTheme>(["base", "dark", "default", "forest", "neutral", "neo", "neo-dark", "null", "redux", "redux-color", "redux-dark", "redux-dark-color"]);
+
+function cleanValue(value: string): string {
+  return value
+    .replace(/\s+#.*$/, "")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+}
+
+function parseLineHeight(value: string): number | undefined {
+  const parsed = Number(cleanValue(value));
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 2.5 ? parsed : undefined;
+}
+
+function parseColor(value: string): string | undefined {
+  const parsed = cleanValue(value);
+  return CSS_COLOR_PATTERN.test(parsed) ? parsed : undefined;
+}
+
+export function parseDocumentSettings(frontMatter?: string): DocumentSettings {
+  const result: DocumentSettings = {
+    ...DEFAULT_SETTINGS,
+    mermaidThemeVariables: {},
+  };
+  if (!frontMatter) return result;
+
+  let section = "";
+  let baseIndent = 0;
+  let themeVariables = false;
+  for (const line of frontMatter.split(/\r?\n/)) {
+    const match = line.match(/^(\s*)([A-Za-z][A-Za-z0-9-]*):\s*(.*?)\s*$/);
+    if (!match) continue;
+    const [, indentation, rawKey, rawValue] = match;
+    const indent = indentation.length;
+    const key = rawKey.toLowerCase();
+    const value = cleanValue(rawValue);
+
+    if (indent === 0 && !value) {
+      section = key;
+      baseIndent = 0;
+      themeVariables = false;
+      continue;
+    }
+    if (section && indent <= baseIndent && value) {
+      section = "";
+      themeVariables = false;
+    }
+
+    if (section === "fastmd" || key.startsWith("fastmd-")) {
+      const settingKey = key.startsWith("fastmd-") ? key.slice(7) : key;
+      if (settingKey === "background" || settingKey === "background-color" || settingKey === "backgroundcolor") {
+        result.backgroundColor = parseColor(value) ?? result.backgroundColor;
+      } else if (settingKey === "foreground" || settingKey === "foreground-color" || settingKey === "color") {
+        result.foregroundColor = parseColor(value) ?? result.foregroundColor;
+      } else if (settingKey === "line-height" || settingKey === "lineheight") {
+        result.lineHeight = parseLineHeight(value) ?? result.lineHeight;
+      }
+    }
+
+    if (section === "mermaid") {
+      const mermaidTheme = value.toLowerCase() as MermaidTheme;
+      if (key === "theme" && MERMAID_THEMES.has(mermaidTheme)) {
+        result.mermaidTheme = mermaidTheme;
+      } else if (key === "themevariables" && !value) {
+        themeVariables = true;
+      } else if (themeVariables && value) {
+        const color = parseColor(value);
+        if (color) result.mermaidThemeVariables[rawKey] = color;
+      }
+    }
+
+    if (indent === 0 && ["background", "background-color", "backgroundcolor"].includes(key)) {
+      result.backgroundColor = parseColor(value) ?? result.backgroundColor;
+    } else if (indent === 0 && ["foreground", "foreground-color", "color"].includes(key)) {
+      result.foregroundColor = parseColor(value) ?? result.foregroundColor;
+    } else if (indent === 0 && ["line-height", "lineheight"].includes(key)) {
+      result.lineHeight = parseLineHeight(value) ?? result.lineHeight;
+    }
+  }
+
+  return result;
+}

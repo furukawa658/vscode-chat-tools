@@ -1,8 +1,11 @@
 :root {
-  color-scheme: light dark;
+  --fastmd-background: #ffffff;
+  --fastmd-foreground: #1f2328;
+  --fastmd-line-height: 1.4;
+  color-scheme: light;
   font-family: var(--vscode-font-family, "Noto Sans JP", sans-serif);
-  color: var(--vscode-editor-foreground);
-  background: var(--vscode-editor-background);
+  color: var(--fastmd-foreground);
+  background: var(--fastmd-background);
   font-size: 15px;
 }
 
@@ -13,7 +16,8 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--vscode-editor-background);
+  color: var(--fastmd-foreground);
+  background: var(--fastmd-background);
 }
 
 button,
@@ -40,7 +44,7 @@ select {
   gap: 16px;
   padding: 7px 14px;
   border-bottom: 1px solid var(--vscode-panel-border);
-  background: color-mix(in srgb, var(--vscode-editor-background) 94%, transparent);
+  background: color-mix(in srgb, var(--fastmd-background) 96%, transparent);
   backdrop-filter: blur(10px);
 }
 
@@ -153,7 +157,7 @@ select {
 .document-block {
   position: relative;
   margin: 0;
-  padding: 4px 8px 14px 42px;
+  padding: 2px 8px 8px 42px;
   border: 1px solid transparent;
   border-radius: 5px;
   transition: border-color 120ms ease, background 120ms ease;
@@ -214,7 +218,7 @@ select {
 .table-shell td,
 .table-shell th {
   outline: none;
-  line-height: 1.65;
+  line-height: var(--fastmd-line-height);
 }
 
 .editable:focus,
@@ -230,7 +234,7 @@ h4,
 h5,
 h6 {
   margin: 0;
-  line-height: 1.3;
+  line-height: 1.2;
   letter-spacing: 0;
 }
 
@@ -321,11 +325,11 @@ blockquote {
   border: 0;
   outline: 0;
   padding: 14px;
-  color: var(--vscode-editor-foreground);
+  color: var(--fastmd-foreground);
   background: transparent;
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 13px;
-  line-height: 1.55;
+  line-height: var(--fastmd-line-height);
   tab-size: 2;
 }
 
@@ -336,7 +340,9 @@ blockquote {
   border-top: 1px solid var(--vscode-panel-border);
   overflow: auto;
   text-align: center;
-  background: var(--vscode-editor-background);
+  color: #1f2328;
+  background: var(--fastmd-background);
+  color-scheme: light;
 }
 
 .mermaid-preview .preview-label {

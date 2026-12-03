@@ -1,3 +1,5 @@
+import { parseDocumentSettings } from "./theme";
+
 type Alignment = "none" | "left" | "center" | "right";
 type MermaidApi = (typeof import("mermaid"))["default"];
 
@@ -42,15 +44,20 @@ let diagramCounter = 0;
 let mermaidPromise: Promise<MermaidApi> | undefined;
 
 function loadMermaid(): Promise<MermaidApi> {
-  return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      theme: "base",
-      suppressErrorRendering: true,
-    });
-    return mermaid;
-  });
+  return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => mermaid);
+}
+
+function frontMatterText(): string | undefined {
+  return blocks.find((block) => block.type === "frontMatter")?.text;
+}
+
+function applyDocumentSettings(): ReturnType<typeof parseDocumentSettings> {
+  const settings = parseDocumentSettings(frontMatterText());
+  const root = document.documentElement;
+  root.style.setProperty("--fastmd-background", settings.backgroundColor);
+  root.style.setProperty("--fastmd-foreground", settings.foregroundColor);
+  root.style.setProperty("--fastmd-line-height", String(settings.lineHeight));
+  return settings;
 }
 
 function escapeHtml(value: string): string {
@@ -214,29 +221,49 @@ function hydrateBlockControls(target: Element): void {
 
 async function renderMermaidPreviews(): Promise<void> {
   const previews = app.querySelectorAll<HTMLElement>("[data-mermaid-index]");
-  for (const preview of previews) {
-    const index = Number(preview.dataset.mermaidIndex);
-    const source = blocks[index]?.text?.trim() ?? "";
-    if (!source) {
-      preview.textContent = "Enter Mermaid source to preview the diagram.";
-      continue;
+  if (!previews.length) return;
+  const settings = parseDocumentSettings(frontMatterText());
+  try {
+    const mermaid = await loadMermaid();
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      suppressErrorRendering: true,
+      theme: settings.mermaidTheme ?? "default",
+      themeVariables: settings.mermaidThemeVariables,
+    });
+    for (const preview of previews) {
+      const index = Number(preview.dataset.mermaidIndex);
+      const source = blocks[index]?.text?.trim() ?? "";
+      if (!source) {
+        preview.textContent = "Enter Mermaid source to preview the diagram.";
+        continue;
+      }
+      try {
+        const id = `fastmd-mermaid-${diagramCounter++}`;
+        const result = await mermaid.render(id, source);
+        preview.innerHTML = `<span class="preview-label">Mermaid preview</span>${result.svg}`;
+      } catch (error) {
+        preview.replaceChildren();
+        const message = document.createElement("p");
+        message.className = "preview-error";
+        message.textContent = error instanceof Error ? error.message : "Invalid Mermaid diagram.";
+        preview.append(message);
+      }
     }
-    try {
-      const mermaid = await loadMermaid();
-      const id = `fastmd-mermaid-${diagramCounter++}`;
-      const result = await mermaid.render(id, source);
-      preview.innerHTML = `<span class="preview-label">Mermaid preview</span>${result.svg}`;
-    } catch (error) {
+  } catch (error) {
+    for (const preview of previews) {
       preview.replaceChildren();
       const message = document.createElement("p");
       message.className = "preview-error";
-      message.textContent = error instanceof Error ? error.message : "Invalid Mermaid diagram.";
+      message.textContent = error instanceof Error ? error.message : "Mermaid could not be loaded.";
       preview.append(message);
     }
   }
 }
 
 function render(): void {
+  applyDocumentSettings();
   app.innerHTML = `<header class="editor-toolbar">
     <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state" id="save-state">Synced</span></div>
     <div class="format-tools" role="toolbar" aria-label="Inline formatting">
@@ -327,6 +354,10 @@ app.addEventListener("input", (event) => {
     block.rows ??= [[""]];
     block.rows[row] ??= [];
     block.rows[row][column] = target.textContent ?? "";
+  }
+  if (block.type === "frontMatter") {
+    applyDocumentSettings();
+    window.setTimeout(() => void renderMermaidPreviews(), 180);
   }
   queueUpdate();
   if (target.matches("[data-code-input]") && block.language?.toLowerCase() === "mermaid") {
