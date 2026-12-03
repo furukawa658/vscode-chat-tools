@@ -11,7 +11,7 @@ function argumentValue(name: string, fallback: string): string {
 const workspaceRoot = argumentValue("--workspace", process.cwd());
 const databasePath = argumentValue("--db", process.env.MAKASERU_DB_PATH ?? `${workspaceRoot}/.makaseru/state.sqlite`);
 const store = new MakaseruStore(databasePath, workspaceRoot);
-const server = new McpServer({ name: "makaseru-mcp", version: "0.2.6" });
+const server = new McpServer({ name: "makaseru-mcp", version: "0.2.7" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const resourceText = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(value) }] });
 const variable = (value: string | string[]) => decodeURIComponent(Array.isArray(value) ? value[0] : value);
@@ -53,7 +53,7 @@ server.registerResource(
 
 server.registerTool("makaseru_dispatch_subtask", {
   title: "Register a bounded subtask",
-  description: "Parent tool. Register one small task and preserve the exact returned taskId and parentSecret in parent context. Later tasks with the same parentSessionId reuse that parentSecret. Passing the exact parentSecret back only to Makaseru parent tools is required; never expose it to the child or invent placeholder values. Use this same workspace's Makaseru server for all later calls.",
+  description: "MANDATORY FOR DELEGATION: Use before directly implementing repetitive multi-file changes, test generation, isolated modules, or bounded refactors when scope creep or silent guessing is a material risk. Register one small task, preserve the exact returned taskId and parentSecret, and pass only childHandoffPrompt to the worker. Never expose parentSecret or invent placeholder values. Reuse this workspace server and parentSessionId for all later calls.",
   inputSchema: {
     parentSessionId: parentSessionIdSchema,
     kind: z.enum(["INSPECT", "EDIT", "VERIFY", "DRAFT"]),
@@ -74,7 +74,7 @@ server.registerTool("makaseru_dispatch_subtask", {
 
 server.registerTool("makaseru_accept_subtask", {
   title: "Accept and load a subtask",
-  description: "Child tool. This must be the first Makaseru call after receiving taskId and handoffToken.",
+  description: "Child tool. REQUIRED FIRST CALL: Before reading or editing task files, use the exact taskId and handoffToken to load allowedScope, criteria, facts, and verification gates. Do not guess missing values.",
   inputSchema: {
     taskId: z.string().min(1),
     handoffToken: z.string().length(32),
@@ -83,7 +83,7 @@ server.registerTool("makaseru_accept_subtask", {
 
 server.registerTool("makaseru_ask_parent", {
   title: "Pause and ask the parent",
-  description: "Child tool. Use when blocked or uncertain. Supply at least two concrete options and stop until the parent answers.",
+  description: "Child stop-and-ask gate. Call immediately instead of guessing when the specification is missing, ambiguous, contradictory, blocked, or outside allowedScope. Supply at least two concrete options and stop until the parent answers.",
   inputSchema: {
     taskId: z.string().min(1),
     handoffToken: z.string().length(32),

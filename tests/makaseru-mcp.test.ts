@@ -70,7 +70,7 @@ describe("Makaseru MCP stdio server", () => {
       expect(answerTool?.description).toContain("Use the exact taskId and parentSecret");
       expect(answerTool?.description).toContain("this workspace server");
 
-      const dispatched = parseText<{ taskId: string; handoffToken: string; parentSecret: string }>(await client.callTool({
+      const dispatched = parseText<{ taskId: string; handoffToken: string; parentSecret: string; nextStepHint: string }>(await client.callTool({
         name: "makaseru_dispatch_subtask",
         arguments: {
           parentSessionId: "parent-mcp-test",
@@ -89,6 +89,8 @@ describe("Makaseru MCP stdio server", () => {
           forbiddenAssumptions: ["Do not infer completion from file existence"],
         },
       }));
+
+      expect(dispatched.nextStepHint).toContain("childHandoffPrompt");
 
       const brief = parseText<Record<string, unknown>>(await client.callTool({
         name: "makaseru_accept_subtask",
@@ -174,7 +176,7 @@ describe("Makaseru MCP stdio server", () => {
       });
       expect(invalidAnswer.isError).toBe(true);
       expect(JSON.stringify(invalidAnswer)).toContain("Use the exact taskId returned by makaseru_dispatch_subtask");
-      const answer = parseText<{ taskId: string; status: string }>(await client.callTool({
+      const answer = parseText<{ taskId: string; status: string; nextStepHint: string }>(await client.callTool({
         name: "makaseru_answer_question",
         arguments: {
           taskId: waiting.taskId,
@@ -183,7 +185,8 @@ describe("Makaseru MCP stdio server", () => {
           answer: "REVIEWED",
         },
       }));
-      expect(answer).toEqual({ taskId: waiting.taskId, status: "IN_PROGRESS" });
+      expect(answer).toMatchObject({ taskId: waiting.taskId, status: "IN_PROGRESS" });
+      expect(answer.nextStepHint).toContain("answered constraint");
       const board = parseResource<{
         waitingParent: Array<{ taskId: string; questions: Array<{ question: string }> }>;
         completed: Array<{ taskId: string; status: string }>;
