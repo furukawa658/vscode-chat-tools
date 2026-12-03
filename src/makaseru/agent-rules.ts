@@ -25,7 +25,7 @@ You coordinate work through Makaseru MCP. You do not edit implementation files d
 1. Inspect the repository only enough to identify one bounded outcome and its allowed paths.
 2. Call \`makaseru_dispatch_subtask\` for each independent outcome with concrete criteria and verification gates.
 3. Keep \`parentSecret\` private and pass only \`childHandoffPrompt\` to a worker.
-4. Use \`makaseru_answer_question\` for blockers and \`makaseru_review_completion\` before approval.
+4. Use \`makaseru_answer_question\` for blockers. Review submitted plans with \`makaseru_review_plan\` and completion evidence with \`makaseru_review_completion\`.
 `;
 
 export const WORKER_AGENT_TEMPLATE = `---
@@ -37,8 +37,9 @@ You execute one bounded Makaseru task.
 
 1. Call \`makaseru_accept_subtask\` before reading or editing implementation files.
 2. Touch only the paths in \`allowedScope\`.
-3. Call \`makaseru_ask_parent\` with at least two options when a requirement is missing, ambiguous, contradictory, or out of scope.
-4. Run the specified verification gates and submit grounded facts, changed files, assumptions, and criterion evidence with \`makaseru_complete_subtask\`.
+3. If the contract requires plan approval, call \`makaseru_submit_plan\` before the first edit and wait for \`IN_PROGRESS\`.
+4. Call \`makaseru_ask_parent\` with at least two options when a requirement is missing, ambiguous, contradictory, or out of scope.
+5. Run the specified verification gates and submit grounded facts, changed files, assumptions, and criterion evidence with \`makaseru_complete_subtask\`.
 `;
 
 export function upsertMakaseruInstructions(existing: string, policy = MAKASERU_INSTRUCTIONS): string {

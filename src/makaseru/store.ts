@@ -8,7 +8,7 @@ import lockfile from "proper-lockfile";
 import { SCHEMA_VERSION, statusPath, type WorkspaceStatus } from "./status";
 
 const execFileAsync = promisify(execFile);
-const statuses = ["CREATED", "IN_PROGRESS", "WAITING_PARENT", "NEEDS_PARENT_REVIEW", "COMPLETED", "ESCALATED"] as const;
+const statuses = ["CREATED", "PLANNING", "IN_PROGRESS", "WAITING_PLAN_APPROVAL", "WAITING_PARENT", "NEEDS_PARENT_REVIEW", "COMPLETED", "ESCALATED"] as const;
 export type TaskStatus = typeof statuses[number];
 export type TaskKind = "INSPECT" | "EDIT" | "VERIFY" | "DRAFT";
 
@@ -39,6 +39,7 @@ export interface DispatchInput {
   maxAttempts: number;
   maxQuestions: number;
   verificationGates?: VerificationGate[];
+  requirePlanApproval?: boolean;
   groundTruth?: string[];
   knownSymbols?: string[];
   forbiddenAssumptions?: string[];
@@ -47,6 +48,15 @@ export interface DispatchInput {
 export interface Fact {
   statement: string;
   reference: string;
+}
+
+export interface TaskPlan {
+  summary: string;
+  plannedFiles: string[];
+  approach: string;
+  uncertainties: string[];
+  submittedAt: string;
+  feedback?: string;
 }
 
 export interface CriterionResult {
@@ -94,7 +104,9 @@ interface TaskRecord extends DispatchInput {
   status: TaskStatus;
   attemptCount: number;
   questions: Question[];
+  waitingResumeStatus?: "PLANNING" | "IN_PROGRESS";
   baseline: Record<string, string>;
+  plan?: TaskPlan;
   finalReport?: FinalReport;
   escalationReason?: string;
   createdAt: string;
@@ -114,6 +126,7 @@ export interface DispatchResult {
 export interface TaskBrief {
   taskId: string;
   kind: TaskKind;
+  status: TaskStatus;
   singleGoal: string;
   inheritedFacts: string[];
   doNot: string[];
@@ -149,7 +162,9 @@ export interface TaskStateResource {
 
 export interface ActiveBoardResource {
   created: Array<{ taskId: string; goal: string; status: TaskStatus }>;
+  planning: Array<{ taskId: string; goal: string; status: TaskStatus }>;
   inProgress: Array<{ taskId: string; goal: string; status: TaskStatus }>;
+  waitingPlanApproval: Array<{ taskId: string; goal: string; status: TaskStatus; updatedAt: string; plan?: TaskPlan }>;
   waitingParent: Array<{ taskId: string; goal: string; status: TaskStatus; updatedAt: string; questions: Question[] }>;
   needsParentReview: Array<{ taskId: string; goal: string; status: TaskStatus; updatedAt: string; summary: string; assumptions: string[] }>;
   completed: Array<{ taskId: string; goal: string; status: TaskStatus }>;
@@ -232,6 +247,7 @@ export class MakaseruStore {
 
     const taskId = `task_${randomBytes(8).toString("hex")}`;
     const handoffToken = randomBytes(16).toString("hex");
+    const baseline = input.requirePlanApproval ? await this.captureWorkspaceSnapshot(input.allowedScope) : {};
     const now = new Date().toISOString();
     const task: TaskRecord = {
       ...input,
@@ -246,7 +262,7 @@ export class MakaseruStore {
       status: "CREATED",
       attemptCount: 0,
       questions: [],
-      baseline: {},
+      baseline,
       createdAt: now,
       updatedAt: now,
     };
@@ -284,12 +300,67 @@ export class MakaseruStore {
         if (!prerequisite || prerequisite.status !== "COMPLETED") throw new Error(`DEPENDENCY_NOT_READY: ${dependency}`);
       }
       if (task.status === "CREATED") {
-        task.status = "IN_PROGRESS";
-        task.baseline = await this.captureWorkspaceSnapshot(task.allowedScope);
+        if (task.requirePlanApproval) {
+          const snapshot = await this.captureWorkspaceSnapshot(task.allowedScope);
+          const prematureChanges = this.changedPaths(task.baseline, snapshot);
+          if (prematureChanges.length > 0) throw new Error(`PLAN_EDIT_BEFORE_ACCEPT: ${prematureChanges.join(", ")}`);
+        } else {
+          task.baseline = await this.captureWorkspaceSnapshot(task.allowedScope);
+        }
+        task.status = task.requirePlanApproval ? "PLANNING" : "IN_PROGRESS";
         task.updatedAt = new Date().toISOString();
         this.writeTask(db, task);
       }
       return this.buildTaskBrief(db, task);
+    });
+  }
+
+  async submitPlan(taskId: string, handoffToken: string, summary: string, plannedFiles: string[], approach: string, uncertainties: string[]) {
+    const taskBefore = await this.withDb((db) => this.requireChildTask(db, taskId, handoffToken));
+    if (taskBefore.status !== "PLANNING") throw new Error(`TASK_STATUS_ERROR: ${taskBefore.status}`);
+    for (const path of plannedFiles) {
+      if (!matchesScope(normalizePath(path), taskBefore.allowedScope)) throw new Error(`PLAN_SCOPE_VIOLATION: ${path}`);
+    }
+    const snapshot = await this.captureWorkspaceSnapshot(taskBefore.allowedScope);
+    const changedPaths = this.changedPaths(taskBefore.baseline, snapshot);
+    if (changedPaths.length > 0) throw new Error(`PLAN_SUBMITTED_AFTER_CHANGE: ${changedPaths.join(", ")}`);
+
+    return this.withDb((db) => {
+      const task = this.requireChildTask(db, taskId, handoffToken);
+      if (task.status !== "PLANNING" || task.updatedAt !== taskBefore.updatedAt) throw new Error("TASK_CHANGED_DURING_PLAN_SUBMISSION");
+      task.plan = {
+        summary,
+        plannedFiles: plannedFiles.map(normalizePath),
+        approach,
+        uncertainties,
+        submittedAt: new Date().toISOString(),
+      };
+      task.status = "WAITING_PLAN_APPROVAL";
+      task.updatedAt = task.plan.submittedAt;
+      this.writeTask(db, task);
+      return {
+        taskId,
+        status: task.status,
+        nextStepHint: "Stop editing and wait for the parent to call makaseru_review_plan.",
+      };
+    });
+  }
+
+  async reviewPlan(taskId: string, parentSecret: string, approve: boolean, reason?: string) {
+    return this.withDb((db) => {
+      const task = this.requireParentTask(db, taskId, parentSecret);
+      if (task.status !== "WAITING_PLAN_APPROVAL" || !task.plan) throw new Error(`TASK_STATUS_ERROR: ${task.status}`);
+      task.status = approve ? "IN_PROGRESS" : "PLANNING";
+      if (!approve) task.plan.feedback = reason?.trim() || "Revise the plan before editing";
+      task.updatedAt = new Date().toISOString();
+      this.writeTask(db, task);
+      return {
+        taskId,
+        status: task.status,
+        nextStepHint: approve
+          ? "The child may edit only the approved plannedFiles and allowedScope."
+          : "The child must revise the plan before any file edit.",
+      };
     });
   }
 
@@ -322,7 +393,13 @@ export class MakaseruStore {
       const summary = (task: TaskRecord) => ({ taskId: task.taskId, goal: task.goal, status: task.status });
       return {
         created: tasks.filter((task) => task.status === "CREATED").map(summary),
+        planning: tasks.filter((task) => task.status === "PLANNING").map(summary),
         inProgress: tasks.filter((task) => task.status === "IN_PROGRESS").map(summary),
+        waitingPlanApproval: tasks.filter((task) => task.status === "WAITING_PLAN_APPROVAL").map((task) => ({
+          ...summary(task),
+          updatedAt: task.updatedAt,
+          plan: task.plan,
+        })),
         waitingParent: tasks.filter((task) => task.status === "WAITING_PARENT").map((task) => ({
           ...summary(task),
           updatedAt: task.updatedAt,
@@ -349,8 +426,11 @@ export class MakaseruStore {
     if (options.length < 2) throw new Error("INVALID_QUESTION: at least two options are required");
     return this.withDb((db) => {
       const task = this.requireChildTask(db, taskId, handoffToken);
-      if (!["IN_PROGRESS", "CREATED"].includes(task.status)) throw new Error(`TASK_STATUS_ERROR: ${task.status}`);
+      if (!["IN_PROGRESS", "PLANNING", "CREATED"].includes(task.status)) throw new Error(`TASK_STATUS_ERROR: ${task.status}`);
       if (task.questions.length >= task.maxQuestions) throw new Error("MAX_QUESTIONS_EXCEEDED");
+      task.waitingResumeStatus = task.status === "PLANNING" || task.requirePlanApproval && !task.plan
+        ? "PLANNING"
+        : "IN_PROGRESS";
       const item: Question = { id: `q_${task.questions.length + 1}`, category, question, options, blockingTarget, status: "OPEN", createdAt: new Date().toISOString() };
       task.questions.push(item);
       task.status = "WAITING_PARENT";
@@ -370,8 +450,11 @@ export class MakaseruStore {
       question.answeredAt = new Date().toISOString();
       if (addConstraint?.trim()) task.constraints.push(addConstraint.trim());
       if (addAllowedScope?.trim()) task.allowedScope.push(addAllowedScope.trim());
-      task.status = task.questions.some((item) => item.status === "OPEN") ? "WAITING_PARENT" : "IN_PROGRESS";
+      task.status = task.questions.some((item) => item.status === "OPEN")
+        ? "WAITING_PARENT"
+        : task.waitingResumeStatus ?? "IN_PROGRESS";
       task.updatedAt = question.answeredAt;
+      delete task.waitingResumeStatus;
       this.writeTask(db, task);
       return {
         taskId,
@@ -473,6 +556,7 @@ export class MakaseruStore {
     return {
       taskId: task.taskId,
       kind: task.kind,
+      status: task.status,
       singleGoal: task.goal,
       inheritedFacts: task.dependsOn.flatMap((id) => {
         const prerequisite = this.readTask(db, id);
@@ -489,9 +573,13 @@ export class MakaseruStore {
       contextRefs: task.contextRefs,
       remainingAttempts: Math.max(0, task.maxAttempts - task.attemptCount),
       questions: task.questions,
-      nextStepHint: task.status === "WAITING_PARENT"
-        ? "Wait for the parent answer before continuing."
-        : "Execute the single goal within allowedScope and submit objective evidence.",
+      nextStepHint: task.status === "PLANNING"
+        ? "Submit a concrete plan with makaseru_submit_plan before editing files."
+        : task.status === "WAITING_PLAN_APPROVAL"
+          ? "Stop editing and wait for the parent to review the plan."
+          : task.status === "WAITING_PARENT"
+            ? "Wait for the parent answer before continuing."
+            : "Execute the single goal within allowedScope and submit objective evidence.",
     };
   }
 
@@ -522,14 +610,21 @@ export class MakaseruStore {
     }
     if (task.kind === "INSPECT" && actualChanges.length > 0) reasons.push(`GIT_READONLY_VIOLATION: ${actualChanges.join(", ")}`);
     const reported = new Set(modifiedFiles.map(normalizePath));
+    const plannedFiles = new Set(task.plan?.plannedFiles.map(normalizePath) ?? []);
     for (const changed of actualChanges) if (!reported.has(changed)) reasons.push(`UNREPORTED_CHANGE: ${changed}`);
     for (const changed of actualChanges) if (!matchesScope(changed, task.allowedScope)) reasons.push(`SCOPE_VIOLATION: ${changed}`);
+    if (task.requirePlanApproval && task.plan) {
+      for (const changed of actualChanges) {
+        if (!plannedFiles.has(normalizePath(changed))) reasons.push(`PLAN_SCOPE_VIOLATION: ${changed}`);
+      }
+    }
     if ((task.kind === "EDIT" || task.kind === "DRAFT") && actualChanges.length === 0) reasons.push("GATE_NO_ACTUAL_CHANGE");
     return reasons;
   }
 
   private validateSubmission(task: TaskRecord, input: CompleteInput): string[] {
     const reasons: string[] = [];
+    if (task.requirePlanApproval && !task.plan) reasons.push("PLAN_MISSING");
     if (input.facts.length === 0) reasons.push("MISSING_FACTS");
     if (task.kind === "INSPECT" && input.modifiedFiles.length > 0) reasons.push("READONLY_VIOLATION");
     for (const file of input.modifiedFiles) if (!matchesScope(file, task.allowedScope)) reasons.push(`SCOPE_VIOLATION: ${file}`);
@@ -701,7 +796,9 @@ export class MakaseruStore {
       workspaceHash: this.workspaceHash,
       workspaceRoot: this.workspaceRoot,
       created: count("CREATED"),
+      planning: count("PLANNING"),
       inProgress: count("IN_PROGRESS"),
+      waitingPlanApproval: count("WAITING_PLAN_APPROVAL"),
       waitingParent: count("WAITING_PARENT"),
       needsParentReview: count("NEEDS_PARENT_REVIEW"),
       completed: count("COMPLETED"),
