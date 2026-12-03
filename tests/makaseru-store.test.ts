@@ -17,6 +17,122 @@ afterEach(() => {
 });
 
 describe("MakaseruStore", () => {
+  test("rejects plan-gated file changes made before task acceptance", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "target.txt"), "initial\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-pre-accept",
+      kind: "EDIT",
+      goal: "Protect the dispatch baseline",
+      constraints: [],
+      allowedScope: ["target.txt"],
+      criteria: [{ id: "C1", description: "The target is unchanged before plan" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 1,
+      maxQuestions: 1,
+      requirePlanApproval: true,
+    });
+
+    writeFileSync(join(workspace, "target.txt"), "changed before acceptance\n", "utf8");
+    await expect(store.accept(dispatched.taskId, dispatched.handoffToken))
+      .rejects.toThrow("PLAN_EDIT_BEFORE_ACCEPT");
+  });
+
+  test("requires plan approval before implementation completion", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "target.txt"), "initial\n", "utf8");
+    writeFileSync(join(workspace, "extra.txt"), "untouched\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-plan",
+      kind: "EDIT",
+      goal: "Update target through an approved plan",
+      constraints: [],
+      allowedScope: ["target.txt", "extra.txt"],
+      criteria: [{ id: "C1", description: "Target is updated" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 2,
+      maxQuestions: 1,
+      requirePlanApproval: true,
+    });
+
+    const brief = await store.accept(dispatched.taskId, dispatched.handoffToken);
+    expect(brief.status).toBe("PLANNING");
+    await expect(store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Updated without plan",
+      modifiedFiles: ["target.txt"],
+      facts: [{ statement: "Target exists", reference: "target.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt exists" }],
+    })).rejects.toThrow("TASK_STATUS_ERROR: PLANNING");
+    await expect(store.submitPlan(
+      dispatched.taskId,
+      dispatched.handoffToken,
+      "Invalid scope",
+      ["outside.txt"],
+      "Change the target file",
+      [],
+    )).rejects.toThrow("PLAN_SCOPE_VIOLATION");
+    writeFileSync(join(workspace, "target.txt"), "changed too early\n", "utf8");
+    await expect(store.submitPlan(
+      dispatched.taskId,
+      dispatched.handoffToken,
+      "Premature edit",
+      ["target.txt"],
+      "Change the target file",
+      [],
+    )).rejects.toThrow("PLAN_SUBMITTED_AFTER_CHANGE");
+    writeFileSync(join(workspace, "target.txt"), "initial\n", "utf8");
+
+    await store.submitPlan(
+      dispatched.taskId,
+      dispatched.handoffToken,
+      "Update the target marker",
+      ["target.txt"],
+      "Replace the marker and verify the first line.",
+      [],
+    );
+    await expect(store.reviewPlan(dispatched.taskId, dispatched.parentSecret, false, "Clarify the replacement marker"))
+      .resolves.toMatchObject({ status: "PLANNING" });
+    await store.submitPlan(
+      dispatched.taskId,
+      dispatched.handoffToken,
+      "Use APPROVED as the target marker",
+      ["target.txt"],
+      "Replace the marker with APPROVED and verify the first line.",
+      [],
+    );
+    await expect(store.reviewPlan(dispatched.taskId, dispatched.parentSecret, true))
+      .resolves.toMatchObject({ status: "IN_PROGRESS" });
+    writeFileSync(join(workspace, "target.txt"), "APPROVED\n", "utf8");
+    writeFileSync(join(workspace, "extra.txt"), "unplanned\n", "utf8");
+    const rejectedCompletion = await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Attempted an unplanned file change",
+      modifiedFiles: ["target.txt", "extra.txt"],
+      facts: [{ statement: "Target changed", reference: "target.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt:1 contains APPROVED" }],
+    });
+    expect(rejectedCompletion.reasons).toContain("PLAN_SCOPE_VIOLATION: extra.txt");
+    writeFileSync(join(workspace, "extra.txt"), "untouched\n", "utf8");
+    await expect(store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Updated target after plan approval",
+      modifiedFiles: ["target.txt"],
+      facts: [{ statement: "Target contains APPROVED", reference: "target.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt:1 contains APPROVED" }],
+    })).resolves.toMatchObject({ status: "COMPLETED" });
+  });
+
   test("completes a bounded task with valid evidence", async () => {
     const store = await createStore();
     const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;

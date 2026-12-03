@@ -66,6 +66,7 @@ server.registerTool("makaseru_dispatch_subtask", {
     maxAttempts: z.number().int().min(1).max(5).default(2),
     maxQuestions: z.number().int().min(0).max(5).default(2),
     verificationGates: z.array(verificationGateSchema).default([]),
+    requirePlanApproval: z.boolean().default(false),
     groundTruth: z.array(z.string().min(1)).default([]),
     knownSymbols: z.array(z.string().min(1)).default([]),
     forbiddenAssumptions: z.array(z.string().min(1)).default([]),
@@ -80,6 +81,30 @@ server.registerTool("makaseru_accept_subtask", {
     handoffToken: z.string().length(32),
   },
 }, async (input) => text(await store.accept(input.taskId, input.handoffToken)));
+
+server.registerTool("makaseru_submit_plan", {
+  title: "Submit an implementation plan",
+  description: "Child plan gate. For tasks with requirePlanApproval, call this after accepting the contract and before editing any file. Submit concrete plannedFiles, approach, and uncertainties. Files outside allowedScope or workspace changes made before submission are rejected.",
+  inputSchema: {
+    taskId: taskIdSchema,
+    handoffToken: handoffTokenSchema,
+    summary: z.string().min(1),
+    plannedFiles: z.array(z.string().min(1)).min(1).max(5),
+    approach: z.string().min(8),
+    uncertainties: z.array(z.string()).default([]),
+  },
+}, async (input) => text(await store.submitPlan(input.taskId, input.handoffToken, input.summary, input.plannedFiles, input.approach, input.uncertainties)));
+
+server.registerTool("makaseru_review_plan", {
+  title: "Approve or reject a submitted plan",
+  description: "Parent plan gate. Inspect the submitted plannedFiles, approach, and uncertainties, then approve or return concrete revision feedback before the child edits implementation files.",
+  inputSchema: {
+    taskId: taskIdSchema,
+    parentSecret: parentSecretSchema,
+    approve: z.boolean(),
+    reason: z.string().optional(),
+  },
+}, async (input) => text(await store.reviewPlan(input.taskId, input.parentSecret, input.approve, input.reason)));
 
 server.registerTool("makaseru_ask_parent", {
   title: "Pause and ask the parent",

@@ -65,6 +65,8 @@ describe("Makaseru MCP stdio server", () => {
         "makaseru_dispatch_subtask",
         "makaseru_list_tasks",
         "makaseru_review_completion",
+        "makaseru_review_plan",
+        "makaseru_submit_plan",
       ]);
       const answerTool = tools.tools.find((tool) => tool.name === "makaseru_answer_question");
       expect(answerTool?.description).toContain("Use the exact taskId and parentSecret");
@@ -137,6 +139,46 @@ describe("Makaseru MCP stdio server", () => {
       }));
       expect(report.status).toBe("COMPLETED");
       expect(report.report.summary).toBe("Added COMPLETE to src/target.ts");
+
+      const planned = parseText<{ taskId: string; handoffToken: string; parentSecret: string }>(await client.callTool({
+        name: "makaseru_dispatch_subtask",
+        arguments: {
+          parentSessionId: "parent-plan-mcp",
+          kind: "EDIT",
+          goal: "Plan before changing the marker",
+          constraints: [],
+          allowedScope: ["src/target.ts"],
+          criteria: [{ id: "P1", description: "The plan is reviewed before editing" }],
+          contextRefs: ["src/target.ts"],
+          dependsOn: [],
+          maxAttempts: 1,
+          maxQuestions: 1,
+          requirePlanApproval: true,
+        },
+      }));
+      const planBrief = parseText<{ status: string; nextStepHint: string }>(await client.callTool({
+        name: "makaseru_accept_subtask",
+        arguments: { taskId: planned.taskId, handoffToken: planned.handoffToken },
+      }));
+      expect(planBrief.status).toBe("PLANNING");
+      expect(planBrief.nextStepHint).toContain("makaseru_submit_plan");
+      const submittedPlan = parseText<{ status: string }>(await client.callTool({
+        name: "makaseru_submit_plan",
+        arguments: {
+          taskId: planned.taskId,
+          handoffToken: planned.handoffToken,
+          summary: "Update the completion marker",
+          plannedFiles: ["src/target.ts"],
+          approach: "Replace the marker only after approval and verify the exact line.",
+          uncertainties: [],
+        },
+      }));
+      expect(submittedPlan.status).toBe("WAITING_PLAN_APPROVAL");
+      const approvedPlan = parseText<{ status: string }>(await client.callTool({
+        name: "makaseru_review_plan",
+        arguments: { taskId: planned.taskId, parentSecret: planned.parentSecret, approve: true },
+      }));
+      expect(approvedPlan.status).toBe("IN_PROGRESS");
 
       const waiting = parseText<{ taskId: string; handoffToken: string; parentSecret: string }>(await client.callTool({
         name: "makaseru_dispatch_subtask",

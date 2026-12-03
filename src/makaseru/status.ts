@@ -9,7 +9,9 @@ export interface WorkspaceStatus {
   workspaceHash: string;
   workspaceRoot: string;
   created: number;
+  planning: number;
   inProgress: number;
+  waitingPlanApproval: number;
   waitingParent: number;
   needsParentReview: number;
   completed: number;
@@ -35,29 +37,33 @@ export function statusPath(databasePath: string): string {
 
 export function readWorkspaceStatus(databasePath: string, workspaceRoot: string): WorkspaceStatus {
   const path = statusPath(databasePath);
-  try {
-    const status = JSON.parse(readFileSync(path, "utf8")) as WorkspaceStatus;
-    if (status.workspaceHash === workspaceHash(workspaceRoot)) return status;
-  } catch {}
-  return {
+  const defaults: WorkspaceStatus = {
     schemaVersion: SCHEMA_VERSION,
     workspaceHash: workspaceHash(workspaceRoot),
     workspaceRoot: resolve(workspaceRoot),
     created: 0,
+    planning: 0,
     inProgress: 0,
+    waitingPlanApproval: 0,
     waitingParent: 0,
     needsParentReview: 0,
     completed: 0,
     escalated: 0,
     updatedAt: "",
   };
+  try {
+    const status = JSON.parse(readFileSync(path, "utf8")) as Partial<WorkspaceStatus>;
+    if (status.workspaceHash === defaults.workspaceHash) return { ...defaults, ...status };
+  } catch {}
+  return defaults;
 }
 
 export function statusText(statuses: WorkspaceStatus[]): string {
   const counts = statuses.reduce((total, status) => ({
+    waitingPlanApproval: total.waitingPlanApproval + (status.waitingPlanApproval ?? 0),
     waitingParent: total.waitingParent + status.waitingParent,
     needsParentReview: total.needsParentReview + status.needsParentReview,
     escalated: total.escalated + status.escalated,
-  }), { waitingParent: 0, needsParentReview: 0, escalated: 0 });
-  return `$(git-compare) Makaseru Q:${counts.waitingParent} R:${counts.needsParentReview} E:${counts.escalated}`;
+  }), { waitingPlanApproval: 0, waitingParent: 0, needsParentReview: 0, escalated: 0 });
+  return `$(git-compare) Makaseru P:${counts.waitingPlanApproval} Q:${counts.waitingParent} R:${counts.needsParentReview} E:${counts.escalated}`;
 }

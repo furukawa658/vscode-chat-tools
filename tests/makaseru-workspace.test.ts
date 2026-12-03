@@ -64,6 +64,28 @@ describe("Makaseru workspace state", () => {
     expect(serialized).not.toContain(dispatched.handoffToken);
   });
 
+  test("reads status files created before plan approval was introduced", () => {
+    const workspace = createWorkspace();
+    const databasePath = join(workspace, "state.sqlite");
+    writeFileSync(`${databasePath}.status.json`, JSON.stringify({
+      schemaVersion: 1,
+      workspaceHash: workspaceHash(workspace),
+      workspaceRoot: workspace,
+      created: 0,
+      inProgress: 0,
+      waitingParent: 1,
+      needsParentReview: 0,
+      completed: 0,
+      escalated: 0,
+      updatedAt: "2026-12-03T00:00:00.000Z",
+    }), "utf8");
+
+    const status = readWorkspaceStatus(databasePath, workspace);
+    expect(status.planning).toBe(0);
+    expect(status.waitingPlanApproval).toBe(0);
+    expect(statusText([status])).toContain("P:0 Q:1 R:0 E:0");
+  });
+
   test("migrates schema version zero and leaves future databases unchanged", async () => {
     const workspace = createWorkspace();
     const databasePath = join(workspace, "state.sqlite");

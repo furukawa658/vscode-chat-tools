@@ -44,7 +44,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     const statuses = databases.map(({ workspaceRoot, databasePath }) => readWorkspaceStatus(databasePath, workspaceRoot));
     bar.text = statusText(statuses);
     bar.tooltip = statuses.map((status) => {
-      const attention = `Q:${status.waitingParent} R:${status.needsParentReview} E:${status.escalated}`;
+      const attention = `P:${status.waitingPlanApproval} Q:${status.waitingParent} R:${status.needsParentReview} E:${status.escalated}`;
       return `${workspaceLabel(status.workspaceRoot)} (${status.workspaceHash.slice(0, 6)}): ${attention}`;
     }).join("\n");
   };
@@ -59,7 +59,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     vscode.commands.registerCommand("makaseru.showStatus", async () => {
       const statuses = databases.map(({ workspaceRoot, databasePath }) => readWorkspaceStatus(databasePath, workspaceRoot));
       await vscode.window.showInformationMessage(statuses.map((status) =>
-        `${workspaceLabel(status.workspaceRoot)}: questions ${status.waitingParent}, reviews ${status.needsParentReview}, escalated ${status.escalated}`,
+        `${workspaceLabel(status.workspaceRoot)}: plans ${status.waitingPlanApproval}, questions ${status.waitingParent}, reviews ${status.needsParentReview}, escalated ${status.escalated}`,
       ).join("\n"));
     }),
     vscode.commands.registerCommand("makaseru.initAgentRules", initializeAgentRules),

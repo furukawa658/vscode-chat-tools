@@ -41,9 +41,10 @@ Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of compl
    ```
 
 3. Run **Makaseru MCP: Initialize Copilot Agent Rules** from the Command Palette. The command adds a marked policy section to existing Copilot instructions and creates missing parent and worker agent definitions. Existing agent files are never overwritten without confirmation.
-4. Ask your parent Copilot Chat agent to dispatch one bounded task with `makaseru_dispatch_subtask`.
+4. Ask your parent Copilot Chat agent to dispatch one bounded task with `makaseru_dispatch_subtask`. Set `requirePlanApproval: true` for complex or sensitive edits.
 5. Pass only the returned `childHandoffPrompt` to the child agent. Keep `parentSecret` private in parent context.
-6. Let the child execute or ask for a decision, then submit the result with `makaseru_complete_subtask`. Review any task that remains in `NEEDS_PARENT_REVIEW`.
+6. For plan-gated work, the child submits `makaseru_submit_plan` before editing. The parent calls `makaseru_review_plan` to approve or request a revision.
+7. Let the child execute or ask for a decision, then submit the result with `makaseru_complete_subtask`. Review any task that remains in `NEEDS_PARENT_REVIEW`.
 
 Makaseru responses include a `nextStepHint` so the parent and child can continue the lifecycle without selecting an unrelated file-editing tool. For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. Use the Makaseru server for the same workspace. Makaseru reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId`, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
 
@@ -55,6 +56,8 @@ If Makaseru reports `PARENT_IDENTITY_MISMATCH`, recover by repeating the call wi
 | --- | --- | --- |
 | `makaseru_dispatch_subtask` | Parent | Register one bounded task with criteria, allowed scope, and optional gates. |
 | `makaseru_accept_subtask` | Child | Accept the handoff and retrieve the contract and first execution step. |
+| `makaseru_submit_plan` | Child | Submit target files, approach, and uncertainties before plan-gated edits. |
+| `makaseru_review_plan` | Parent | Approve a plan or return concrete revision feedback. |
 | `makaseru_ask_parent` | Child | Pause and ask a concrete question when blocked or faced with a choice. |
 | `makaseru_answer_question` | Parent | Answer an open question and resume the delegated task. |
 | `makaseru_complete_subtask` | Child | Submit changed files, evidence, assumptions, and criterion results. |
