@@ -19,8 +19,18 @@ for (const [dir, entry] of [
   ["chizu", "src/chizu/extension.ts"],
   ["waza", "src/waza/extension.ts"],
   ["fastmd", "src/fastmd/extension.ts"],
+  ["block-move", "src/block-move/extension.ts"],
 ]) {
-  await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["vscode"], outfile: `extensions/${dir}/dist/extension.js`, minify: true });
+  await build({
+    entryPoints: [entry],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    external: ["vscode"],
+    outfile: `extensions/${dir}/dist/extension.js`,
+    minify: true,
+    ...(dir === "block-move" ? { mainFields: ["module", "main"] } : {}),
+  });
   console.log(`built ${dir}`);
 }
 
