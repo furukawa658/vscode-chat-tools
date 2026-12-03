@@ -1,0 +1,94 @@
+{
+  "name": "block-move",
+  "displayName": "Block Move - YAML/JSONC Structural Mover",
+  "description": "Move YAML sequence items and JSON/JSONC array blocks in the text editor while preserving comments, blank lines, and document style.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/block-move",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "yaml",
+    "json",
+    "jsonc",
+    "move",
+    "reorder",
+    "comments",
+    "formatting",
+    "structural editing"
+  ],
+  "activationEvents": [
+    "onLanguage:yaml",
+    "onLanguage:json",
+    "onLanguage:jsonc"
+  ],
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "files": [
+    "dist/**",
+    "icon.png",
+    "banner.png",
+    "README.md"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "block-move.moveUp",
+        "title": "Block Move: Move Structural Block Up"
+      },
+      {
+        "command": "block-move.moveDown",
+        "title": "Block Move: Move Structural Block Down"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "block-move.moveUp",
+        "key": "alt+up",
+        "mac": "alt+up",
+        "when": "editorTextFocus && (resourceLangId == yaml || resourceLangId == json || resourceLangId == jsonc)"
+      },
+      {
+        "command": "block-move.moveDown",
+        "key": "alt+down",
+        "mac": "alt+down",
+        "when": "editorTextFocus && (resourceLangId == yaml || resourceLangId == json || resourceLangId == jsonc)"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "block-move.moveUp",
+          "when": "resourceLangId == yaml || resourceLangId == json || resourceLangId == jsonc",
+          "group": "1_modification@10"
+        },
+        {
+          "command": "block-move.moveDown",
+          "when": "resourceLangId == yaml || resourceLangId == json || resourceLangId == jsonc",
+          "group": "1_modification@11"
+        }
+      ]
+    }
+  }
+}

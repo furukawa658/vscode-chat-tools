@@ -74,6 +74,7 @@ async function run() {
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
+    "block-move": { id: "ShunsukeF.block-move", commands: ["block-move.moveUp", "block-move.moveDown"] },
     "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["mempressor.compress", "mempressor.refresh", "mempressor.showStatus"] },
   };
   const definition = definitions[target];
@@ -99,6 +100,20 @@ async function run() {
     await delay(1000);
     const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
     assert.ok(tabs.some((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "fastmd.editor"), "Fastmd custom editor did not open");
+    return;
+  }
+  if (target === "block-move") {
+    const document = await vscode.workspace.openTextDocument({
+      language: "yaml",
+      content: "items:\n  - name: alpha\n  # beta docs\n  - name: beta\n",
+    });
+    const editor = await vscode.window.showTextDocument(document);
+    const offset = document.getText().indexOf("beta docs");
+    editor.selection = new vscode.Selection(document.positionAt(offset), document.positionAt(offset));
+    await vscode.commands.executeCommand("block-move.moveUp");
+    await delay(100);
+    assert.equal(document.getText(), "items:\n  # beta docs\n  - name: beta\n  - name: alpha\n");
+    assert.equal(document.positionAt(document.offsetAt(editor.selection.active)).isEqual(editor.selection.active), true);
     return;
   }
   if (target === "mem-presser") {
