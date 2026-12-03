@@ -1,27 +1,38 @@
-# Shintoghi: catch structurally inconsistent AI code
+# Shintoghi - Structural Hallucination Guard
 
-Shintoghi is a local VS Code, CLI, and MCP guard for code that passes type checking but does not follow the structural pattern of neighboring screens, handlers, services, or tests.
+Catch structurally inconsistent AI-generated code locally across VS Code, CLI, and MCP when code passes type checking but diverges from neighboring screens, handlers, services, or tests in the same folder.
 
 [Japanese README](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
+## Installation
+
+Launch VS Code Quick Open (`Ctrl+P` / `Cmd+P`), paste the command below, and press Enter:
+
+```text
+ext install ShunsukeF.shintoghi
+```
+
+No configuration is required for the default save-time scanning mode.
+
 ## Three-stage verification
 
-1. Existing VS Code diagnostics gate the file. If a language-server error exists, Shintoghi does not call the model or native analyzer.
-2. A pure-Rust core creates deterministic 256-dimensional BLAKE3 feature hashes, computes low-rank SVD residuals, applies leave-one-out conformal scoring, and returns the closest reference file.
-3. A Copilot language model is called only for confirmed outliers and only when `shintoghi.enableSubagentExplanation` is enabled.
+Shintoghi uses a staged pipeline to avoid unnecessary model calls and keep local checks fast:
 
-The native core runs entirely on the local machine. File contents are sent to a language model only for the optional third stage.
+1. **Language Server gate:** Existing VS Code diagnostics are checked first. If a language-server error is present, Shintoghi skips both the native analyzer and any model call.
+2. **Local structural analysis:** A pure-Rust core compares the target file with sibling files in the same folder using deterministic 256-dimensional BLAKE3 feature hashes, low-rank SVD residuals, and leave-one-out conformal p-values. It also identifies the closest reference file.
+3. **Optional Copilot explanation:** A Copilot language model is called only for confirmed outliers and only when `shintoghi.enableSubagentExplanation` is enabled.
 
-A Shintoghi warning means **structural outlier**, not proof of incorrect behavior. Review the suggested reference and the requirements before changing code.
+The native core runs entirely on the local machine. File contents are sent to a language model only for the optional third stage, which is disabled by default.
+
+> A Shintoghi warning indicates a structural outlier relative to sibling files, not proof of incorrect runtime behavior. Review the suggested reference file and your requirements before changing code. When too few sibling peers are available, Shintoghi abstains. The conformal p-value depends on the number and representativeness of calibration peers; it is not the probability that the code is correct.
 
 ## VS Code usage
 
-- Saved files are checked automatically.
-- Outliers appear in the Problems panel with a reference-file link.
-- The status bar shows the current residual and cumulative detected/corrected counts.
-- Repeated inspection of identical content is suppressed by a BLAKE3 loop guard.
-- The workspace command audits a bounded number of files.
-- A normal result after an outlier shows the residual reduction.
+- **Save-time scanning:** Automatically inspect saved files that match configured extensions.
+- **Problems panel integration:** Show detected outliers with a link to the closest reference file.
+- **Status bar readout:** Display the current residual and cumulative detected and corrected counts.
+- **Loop guard:** Suppress repeated checks of identical content through BLAKE3 content hashing.
+- **Workspace audits:** Scan a bounded number of files and show residual reduction after an outlier is aligned.
 
 | Command | Details |
 | --- | --- |
@@ -32,7 +43,7 @@ A Shintoghi warning means **structural outlier**, not proof of incorrect behavio
 
 ## CLI and MCP
 
-The VSIX includes native binaries for Windows x64, macOS x64/arm64, and Linux x64/arm64.
+The VSIX bundles native binaries for Windows x64, macOS x64/arm64, and Linux x64/arm64.
 
 ```text
 shintoghi check-file path/to/update.ts
@@ -41,12 +52,12 @@ shintoghi scan path/to/folder
 shintoghi mcp
 ```
 
-`check-file` exits with code `2` for the first detected outlier and returns code `0` when the same unchanged content is inspected again. It always emits fixed JSON.
+`check-file` exits with code `2` for the first detected outlier and returns code `0` when the same unchanged content is inspected again under the loop guard. It always emits a fixed JSON payload.
 
 The MCP server exposes:
 
-- `verify_file`: analyze one file and return the structural verdict and action
-- `verify_and_rank_candidates`: rank candidate implementations by SVD residual reward and UCB1 strategy history
+- `verify_file`: Analyze one file and return the structural verdict and recommended action.
+- `verify_and_rank_candidates`: Rank candidate implementations by SVD residual reward and UCB1 strategy history.
 
 ## Verdict JSON
 
@@ -80,6 +91,8 @@ The MCP server exposes:
 | `shintoghi.maxFileBytes` | `200000` | Maximum bytes read for one sibling file |
 | `shintoghi.maxFolderScanFiles` | `200` | Maximum files checked by a workspace scan |
 
-When too few peers are available, Shintoghi abstains. The conformal p-value depends on the number and representativeness of calibration peers; it is not the probability that the code is correct.
+## Source and license
 
-Source and bug reports: [GitHub](https://github.com/furukawa658/vscode-chat-tools). License: MIT.
+Source and bug reports: [GitHub](https://github.com/furukawa658/vscode-chat-tools)
+
+License: MIT
