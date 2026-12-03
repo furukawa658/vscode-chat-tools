@@ -6,6 +6,13 @@
 
 Makaseru gives GitHub Copilot Chat a Model Context Protocol (MCP) server for bounded, verifiable subagent work. Delegate a small coding task to a lightweight model, require it to pause when requirements are unclear, and check scope, evidence, and workspace state before accepting completion.
 
+## What's New in 0.3.0
+
+- Initialize Copilot instructions and parent/worker agent definitions without overwriting existing files silently.
+- Require a reviewed implementation plan before sensitive or complex edits.
+- Run explicit, virtual three-question qualification suites and inspect local role-specific recommendations.
+- Continue through every lifecycle step with `nextStepHint` while preserving the existing parent/child tool contract.
+
 ## Why Makaseru?
 
 Lightweight agents are fast and cost-effective, but unconstrained delegation can produce predictable failures:
