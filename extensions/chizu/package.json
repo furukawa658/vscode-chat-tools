@@ -1,7 +1,7 @@
 {
   "name": "chizu-mcp",
   "displayName": "Chizu MCP - Codebase Map & Impact Tracing",
-  "description": "Give Copilot Chat a compact codebase map, symbol ranges, bounded source reads, and VS Code language-server caller trees before it edits your project.",
+  "description": "Keep Copilot Chat from loading whole files. Map code with Tree-sitter, trace callers with VS Code, and preview guarded edits.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -14,22 +14,21 @@
   },
   "categories": [
     "AI",
-    "Chat",
-    "Other"
+    "Chat"
   ],
   "keywords": [
     "mcp",
     "copilot-chat",
     "codebase-map",
-    "repository-map",
-    "code-intelligence",
-    "dependency-graph",
+    "tree-sitter",
+    "ast",
     "call-graph",
     "impact-analysis",
+    "refactoring",
     "language-server",
-    "ai-coding"
+    "context"
   ],
-  "version": "0.1.4",
+  "version": "0.1.5",
   "activationEvents": [
     "onStartupFinished"
   ],
