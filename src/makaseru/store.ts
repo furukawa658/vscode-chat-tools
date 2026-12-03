@@ -108,6 +108,7 @@ export interface DispatchResult {
   workspaceHash: string;
   status: "CREATED";
   childHandoffPrompt: string;
+  nextStepHint: string;
 }
 
 export interface TaskBrief {
@@ -125,6 +126,7 @@ export interface TaskBrief {
   contextRefs: string[];
   remainingAttempts: number;
   questions: Question[];
+  nextStepHint: string;
 }
 
 export interface CompletionResult {
@@ -132,6 +134,7 @@ export interface CompletionResult {
   status: TaskStatus;
   attemptsUsed: number;
   reasons: string[];
+  nextStepHint: string;
 }
 
 export interface TaskStateResource {
@@ -268,6 +271,7 @@ export class MakaseruStore {
       workspaceHash: this.workspaceHash,
       status: "CREATED",
       childHandoffPrompt: `Execute Makaseru task ${taskId} with handoff token ${handoffToken}. First call makaseru_accept_subtask. Never guess; use makaseru_ask_parent if blocked. Submit only verified evidence with makaseru_complete_subtask.`,
+      nextStepHint: "Pass only childHandoffPrompt to the selected worker. Keep parentSecret in parent context.",
     };
   }
 
@@ -352,7 +356,7 @@ export class MakaseruStore {
       task.status = "WAITING_PARENT";
       task.updatedAt = item.createdAt;
       this.writeTask(db, task);
-      return item;
+      return { ...item, nextStepHint: "Stop editing and wait for the parent to call makaseru_answer_question." };
     });
   }
 
@@ -369,7 +373,11 @@ export class MakaseruStore {
       task.status = task.questions.some((item) => item.status === "OPEN") ? "WAITING_PARENT" : "IN_PROGRESS";
       task.updatedAt = question.answeredAt;
       this.writeTask(db, task);
-      return { taskId, status: task.status };
+      return {
+        taskId,
+        status: task.status,
+        nextStepHint: "The child may continue with the answered constraint and remaining scope.",
+      };
     });
   }
 
@@ -395,7 +403,17 @@ export class MakaseruStore {
         task.finalReport = { summary: input.summary, modifiedFiles: input.modifiedFiles, facts: input.facts, assumptions: [], criteria: input.criteria, actualChanges: verification.actualChanges };
       }
       this.writeTask(db, task);
-      return { taskId: task.taskId, status: task.status, attemptsUsed: task.attemptCount, reasons: verification.reasons };
+      return {
+        taskId: task.taskId,
+        status: task.status,
+        attemptsUsed: task.attemptCount,
+        reasons: verification.reasons,
+        nextStepHint: task.status === "NEEDS_PARENT_REVIEW"
+          ? "Parent should inspect assumptions and call makaseru_review_completion."
+          : task.status === "COMPLETED"
+            ? "Collect the verified report with makaseru_collect_report."
+            : "Repair only the reported failures and resubmit within the remaining attempts.",
+      };
     });
   }
 
@@ -471,6 +489,9 @@ export class MakaseruStore {
       contextRefs: task.contextRefs,
       remainingAttempts: Math.max(0, task.maxAttempts - task.attemptCount),
       questions: task.questions,
+      nextStepHint: task.status === "WAITING_PARENT"
+        ? "Wait for the parent answer before continuing."
+        : "Execute the single goal within allowedScope and submit objective evidence.",
     };
   }
 

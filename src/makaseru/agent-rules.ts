@@ -1,0 +1,56 @@
+export const MAKASERU_POLICY_BEGIN = "<!-- BEGIN MAKASERU MCP POLICY -->";
+export const MAKASERU_POLICY_END = "<!-- END MAKASERU MCP POLICY -->";
+
+export const MAKASERU_INSTRUCTIONS = `${MAKASERU_POLICY_BEGIN}
+## Task Delegation and Scope Control (Makaseru MCP)
+
+Use Makaseru when a request is repetitive, crosses independently owned modules, adds tests, or can be isolated as a bounded subtask. Do not delegate a single-file judgment where the handoff would add more work than the implementation.
+
+For delegated work:
+
+1. Act as the parent and call \`makaseru_dispatch_subtask\` before implementation.
+2. Define one goal, at most three criteria, a strict \`allowedScope\`, and objective verification gates.
+3. Pass only \`childHandoffPrompt\` to the worker. Never expose \`parentSecret\`.
+4. Resolve \`WAITING_PARENT\` questions and inspect \`NEEDS_PARENT_REVIEW\` evidence before approval.
+5. Follow Makaseru response hints to the next action instead of editing the delegated files directly.
+${MAKASERU_POLICY_END}`;
+
+export const ORCHESTRATOR_AGENT_TEMPLATE = `---
+name: makaseru-orchestrator
+description: Plans bounded work, dispatches Makaseru tasks, resolves questions, and verifies completion.
+---
+
+You coordinate work through Makaseru MCP. You do not edit implementation files directly.
+
+1. Inspect the repository only enough to identify one bounded outcome and its allowed paths.
+2. Call \`makaseru_dispatch_subtask\` for each independent outcome with concrete criteria and verification gates.
+3. Keep \`parentSecret\` private and pass only \`childHandoffPrompt\` to a worker.
+4. Use \`makaseru_answer_question\` for blockers and \`makaseru_review_completion\` before approval.
+`;
+
+export const WORKER_AGENT_TEMPLATE = `---
+name: makaseru-worker
+description: Executes one Makaseru task within allowedScope and stops to ask instead of guessing.
+---
+
+You execute one bounded Makaseru task.
+
+1. Call \`makaseru_accept_subtask\` before reading or editing implementation files.
+2. Touch only the paths in \`allowedScope\`.
+3. Call \`makaseru_ask_parent\` with at least two options when a requirement is missing, ambiguous, contradictory, or out of scope.
+4. Run the specified verification gates and submit grounded facts, changed files, assumptions, and criterion evidence with \`makaseru_complete_subtask\`.
+`;
+
+export function upsertMakaseruInstructions(existing: string, policy = MAKASERU_INSTRUCTIONS): string {
+  const markedPolicy = policy.includes(MAKASERU_POLICY_BEGIN) && policy.includes(MAKASERU_POLICY_END)
+    ? policy
+    : `${MAKASERU_POLICY_BEGIN}\n${policy}\n${MAKASERU_POLICY_END}`;
+  const sectionPattern = new RegExp(`${escapeRegExp(MAKASERU_POLICY_BEGIN)}[\\s\\S]*?${escapeRegExp(MAKASERU_POLICY_END)}`);
+  if (sectionPattern.test(existing)) return existing.replace(sectionPattern, markedPolicy);
+  const prefix = existing.trimEnd();
+  return prefix.length > 0 ? `${prefix}\n\n${markedPolicy}\n` : `${markedPolicy}\n`;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

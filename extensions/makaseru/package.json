@@ -1,7 +1,7 @@
 {
   "name": "makaseru-mcp",
   "displayName": "Makaseru MCP - Task Handoff & Verification",
-  "description": "Give lightweight agents small tasks, pause for parent decisions, and verify completion using scope, evidence, file state, and objective checks.",
+  "description": "Route Copilot delegation through bounded task contracts, parent decisions, and objective completion gates with safe workspace setup.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -16,11 +16,14 @@
   "keywords": [
     "mcp",
     "copilot-chat",
+    "copilot-agent",
     "subagent",
     "task-handoff",
+    "task-planning",
     "lightweight-model",
     "verification",
     "hallucination",
+    "scope-control",
     "git-scope"
   ],
   "version": "0.2.7",
@@ -46,6 +49,10 @@
       {
         "command": "makaseru.showStatus",
         "title": "Makaseru MCP: Show Status"
+      },
+      {
+        "command": "makaseru.initAgentRules",
+        "title": "Makaseru MCP: Initialize Copilot Agent Rules"
       }
     ]
   },
