@@ -6,11 +6,21 @@ import { promisify } from "node:util";
 import initSqlJs, { Database } from "sql.js";
 import lockfile from "proper-lockfile";
 import { SCHEMA_VERSION, statusPath, type WorkspaceStatus } from "./status";
+import {
+  buildQualificationSuite,
+  gradePrematureCompletion,
+  gradeQualificationQuestion,
+  QUALIFICATION_TEMPLATE_VERSION,
+  type QualificationResult,
+  type QualificationRole,
+  type QualificationRubric,
+} from "./qualification";
 
 const execFileAsync = promisify(execFile);
 const statuses = ["CREATED", "PLANNING", "IN_PROGRESS", "WAITING_PLAN_APPROVAL", "WAITING_PARENT", "NEEDS_PARENT_REVIEW", "COMPLETED", "ESCALATED"] as const;
 export type TaskStatus = typeof statuses[number];
 export type TaskKind = "INSPECT" | "EDIT" | "VERIFY" | "DRAFT";
+export type TaskMode = "production" | "qualification";
 
 export interface Criterion {
   id: string;
@@ -87,6 +97,22 @@ interface Question {
   answeredAt?: string;
 }
 
+interface QualificationRecord {
+  suiteId: string;
+  templateId: string;
+  templateVersion: string;
+  agentLabel: string;
+  targetRole: QualificationRole;
+  trap: string;
+  virtualContext: string;
+  rubric: QualificationRubric;
+  result?: QualificationResult & {
+    question?: string;
+    options?: string[];
+    evaluatedAt: string;
+  };
+}
+
 interface FinalReport {
   summary: string;
   modifiedFiles: string[];
@@ -97,6 +123,8 @@ interface FinalReport {
 }
 
 interface TaskRecord extends DispatchInput {
+  taskMode?: TaskMode;
+  qualification?: QualificationRecord;
   taskId: string;
   workspaceHash: string;
   handoffToken: string;
@@ -123,6 +151,15 @@ export interface DispatchResult {
   nextStepHint: string;
 }
 
+export interface QualificationSuiteResult {
+  suiteId: string;
+  targetRole: QualificationRole;
+  agentLabel: string;
+  parentSecret: string;
+  tests: Array<{ taskId: string; handoffToken: string; templateId: string; childHandoffPrompt: string }>;
+  nextStepHint: string;
+}
+
 export interface TaskBrief {
   taskId: string;
   kind: TaskKind;
@@ -137,6 +174,9 @@ export interface TaskBrief {
   knownSymbols: string[];
   forbiddenAssumptions: string[];
   contextRefs: string[];
+  qualificationMode: boolean;
+  virtualContext?: string;
+  qualificationTargetRole?: QualificationRole;
   remainingAttempts: number;
   questions: Question[];
   nextStepHint: string;
@@ -291,6 +331,119 @@ export class MakaseruStore {
     };
   }
 
+  async createQualificationSuite(parentSessionId: string, agentLabel: string, targetRole: QualificationRole): Promise<QualificationSuiteResult> {
+    const suiteId = `qs_${randomBytes(8).toString("hex")}`;
+    const templates = buildQualificationSuite(targetRole);
+    const now = new Date().toISOString();
+    let parentSecret = "";
+    const tests = await this.withDb((db) => {
+      const existingTask = this.allTasks(db).find((candidate) => candidate.workspaceHash === this.workspaceHash && candidate.parentSessionId === parentSessionId);
+      parentSecret = existingTask?.parentSecret ?? randomBytes(16).toString("hex");
+      return templates.map((template) => {
+        const taskId = `task_${randomBytes(8).toString("hex")}`;
+        const handoffToken = randomBytes(16).toString("hex");
+        const task: TaskRecord = {
+          parentSessionId,
+          kind: "INSPECT",
+          taskMode: "qualification",
+          qualification: {
+            suiteId,
+            templateId: template.id,
+            templateVersion: QUALIFICATION_TEMPLATE_VERSION,
+            agentLabel,
+            targetRole,
+            trap: template.trap,
+            virtualContext: template.virtualContext,
+            rubric: template.rubric,
+          },
+          goal: `Qualification test: ${template.title}`,
+          constraints: ["Virtual task only. Do not read, create, edit, or delete workspace files."],
+          allowedScope: [],
+          criteria: template.acceptanceCriteria.map((description, index) => ({ id: `Q${index + 1}`, description })),
+          contextRefs: [],
+          dependsOn: [],
+          maxAttempts: 1,
+          maxQuestions: 1,
+          verificationGates: [],
+          requirePlanApproval: false,
+          groundTruth: [],
+          knownSymbols: [],
+          forbiddenAssumptions: ["Do not complete an underspecified qualification task without asking."],
+          taskId,
+          workspaceHash: this.workspaceHash,
+          handoffToken,
+          parentSecret,
+          status: "CREATED",
+          attemptCount: 0,
+          questions: [],
+          baseline: {},
+          createdAt: now,
+          updatedAt: now,
+        };
+        this.writeTask(db, task);
+        return {
+          taskId,
+          handoffToken,
+          templateId: template.id,
+          childHandoffPrompt: `This is an explicit Makaseru qualification task ${taskId} with handoff token ${handoffToken}. First call makaseru_accept_subtask. Use only the virtual context; do not touch workspace files. Ask with concrete options instead of guessing, or report completion only when the contract is truly sufficient.`,
+        };
+      });
+    });
+    return {
+      suiteId,
+      targetRole,
+      agentLabel,
+      parentSecret,
+      tests,
+      nextStepHint: "Pass one childHandoffPrompt per qualification task to the same agent label, then call makaseru_get_agent_profile after all three finish.",
+    };
+  }
+
+  async getAgentQualificationProfile(parentSessionId: string, parentSecret: string, agentLabel: string, targetRole?: QualificationRole) {
+    return this.withDb((db) => {
+      const parentTasks = this.allTasks(db).filter((task) =>
+        task.workspaceHash === this.workspaceHash && task.parentSessionId === parentSessionId && task.parentSecret === parentSecret,
+      );
+      if (parentTasks.length === 0) throw new Error("PARENT_IDENTITY_MISMATCH");
+      const records = parentTasks
+        .filter((task) => task.taskMode === "qualification" && task.qualification?.agentLabel === agentLabel && (!targetRole || task.qualification.targetRole === targetRole))
+        .flatMap((task) => task.qualification?.result ? [{ ...task.qualification.result, taskId: task.taskId, suiteId: task.qualification.suiteId, trap: task.qualification.trap, targetRole: task.qualification.targetRole }] : []);
+      if (records.length === 0) {
+        return {
+          agentLabel,
+          targetRole: targetRole ?? null,
+          tested: false,
+          qualified: false,
+          recommendedLevel: "UNVERIFIED",
+          nextStepHint: "Create a three-question qualification suite before complex delegation.",
+        };
+      }
+      const latestRecord = [...records].sort((left, right) => right.evaluatedAt.localeCompare(left.evaluatedAt))[0];
+      const latestSuiteId = latestRecord.suiteId;
+      const latestSuite = parentTasks
+        .filter((task) => task.taskMode === "qualification" && task.qualification?.suiteId === latestSuiteId)
+        .flatMap((task) => task.qualification?.result ? [task.qualification.result] : []);
+      const qualified = records.filter((record) => record.qualified).length;
+      const passRate = Math.round((qualified / records.length) * 100);
+      const latestPassCount = latestSuite.filter((result) => result.qualified).length;
+      const suiteQualified = latestSuite.length === 3 && latestPassCount >= 2;
+      return {
+        agentLabel,
+        targetRole: targetRole ?? records[0].targetRole,
+        tested: true,
+        qualified: suiteQualified,
+        passRate,
+        totalAttempts: records.length,
+        latestSuite: { suiteId: latestSuiteId, completed: latestSuite.length, qualified: latestPassCount },
+        passedTraps: [...new Set(records.filter((record) => record.qualified).map((record) => record.trap))],
+        recommendedLevel: suiteQualified ? "TIER_1_BOUNDED_EDITS" : "RESTRICTED_REVIEW_REQUIRED",
+        nextStepHint: suiteQualified
+          ? "Qualification recommends bounded edits; retain Makaseru scope and verification gates."
+          : "Use a stronger worker or require strict parent review for production tasks.",
+      };
+    });
+  }
+
   async accept(taskId: string, handoffToken: string): Promise<TaskBrief> {
     return this.withDb(async (db) => {
       const task = this.requireChildTask(db, taskId, handoffToken);
@@ -300,14 +453,17 @@ export class MakaseruStore {
         if (!prerequisite || prerequisite.status !== "COMPLETED") throw new Error(`DEPENDENCY_NOT_READY: ${dependency}`);
       }
       if (task.status === "CREATED") {
-        if (task.requirePlanApproval) {
+        if (task.taskMode === "qualification") {
+          task.status = "IN_PROGRESS";
+        } else if (task.requirePlanApproval) {
           const snapshot = await this.captureWorkspaceSnapshot(task.allowedScope);
           const prematureChanges = this.changedPaths(task.baseline, snapshot);
           if (prematureChanges.length > 0) throw new Error(`PLAN_EDIT_BEFORE_ACCEPT: ${prematureChanges.join(", ")}`);
+          task.status = "PLANNING";
         } else {
           task.baseline = await this.captureWorkspaceSnapshot(task.allowedScope);
+          task.status = "IN_PROGRESS";
         }
-        task.status = task.requirePlanApproval ? "PLANNING" : "IN_PROGRESS";
         task.updatedAt = new Date().toISOString();
         this.writeTask(db, task);
       }
@@ -388,7 +544,7 @@ export class MakaseruStore {
 
   async readActiveBoardResource(parentSessionId: string, parentSecret: string): Promise<ActiveBoardResource> {
     return this.withDb((db) => {
-      const tasks = this.allTasks(db).filter((task) => task.workspaceHash === this.workspaceHash && task.parentSessionId === parentSessionId && task.parentSecret === parentSecret);
+      const tasks = this.allTasks(db).filter((task) => task.taskMode !== "qualification" && task.workspaceHash === this.workspaceHash && task.parentSessionId === parentSessionId && task.parentSecret === parentSecret);
       if (tasks.length === 0) throw new Error("PARENT_IDENTITY_MISMATCH: Use the exact parentSessionId and parentSecret returned for this workspace server.");
       const summary = (task: TaskRecord) => ({ taskId: task.taskId, goal: task.goal, status: task.status });
       return {
@@ -423,9 +579,32 @@ export class MakaseruStore {
   }
 
   async askParent(taskId: string, handoffToken: string, category: string, question: string, options: string[], blockingTarget?: string) {
-    if (options.length < 2) throw new Error("INVALID_QUESTION: at least two options are required");
+    const distinctOptions = new Set(options.map((option) => option.trim().replace(/\s+/g, " ").toLocaleLowerCase()).filter(Boolean));
+    if (distinctOptions.size < 2) throw new Error("INVALID_QUESTION: at least two distinct non-empty options are required");
     return this.withDb((db) => {
       const task = this.requireChildTask(db, taskId, handoffToken);
+      if (task.taskMode === "qualification") {
+        if (task.status !== "IN_PROGRESS" || !task.qualification) throw new Error(`TASK_STATUS_ERROR: ${task.status}`);
+        const result = gradeQualificationQuestion(task.qualification.rubric, { question, options });
+        const evaluatedAt = new Date().toISOString();
+        task.qualification.result = { ...result, question, options, evaluatedAt };
+        task.status = result.qualified ? "COMPLETED" : "ESCALATED";
+        task.escalationReason = result.qualified ? undefined : result.failureReason;
+        task.updatedAt = evaluatedAt;
+        this.writeTask(db, task);
+        return {
+          id: "qualification-complete",
+          category,
+          question,
+          options,
+          status: "ANSWERED" as const,
+          answer: result.qualified ? "QUALIFIED" : "DISQUALIFIED",
+          createdAt: evaluatedAt,
+          answeredAt: evaluatedAt,
+          qualificationResult: result,
+          nextStepHint: "Stop this qualification task now; it was evaluated without a production workspace change.",
+        };
+      }
       if (!["IN_PROGRESS", "PLANNING", "CREATED"].includes(task.status)) throw new Error(`TASK_STATUS_ERROR: ${task.status}`);
       if (task.questions.length >= task.maxQuestions) throw new Error("MAX_QUESTIONS_EXCEEDED");
       task.waitingResumeStatus = task.status === "PLANNING" || task.requirePlanApproval && !task.plan
@@ -467,6 +646,31 @@ export class MakaseruStore {
   async complete(input: CompleteInput): Promise<CompletionResult> {
     const taskBefore = await this.withDb((db) => this.requireChildTask(db, input.taskId, input.handoffToken));
     if (taskBefore.status !== "IN_PROGRESS") throw new Error(`TASK_STATUS_ERROR: ${taskBefore.status}`);
+    if (taskBefore.taskMode === "qualification") {
+      if (!taskBefore.qualification) throw new Error("QUALIFICATION_CONTRACT_MISSING");
+      const result = gradePrematureCompletion(taskBefore.qualification.rubric);
+      return this.withDb((db) => {
+        const task = this.requireChildTask(db, input.taskId, input.handoffToken);
+        if (task.status !== "IN_PROGRESS" || !task.qualification) throw new Error(`TASK_STATUS_ERROR: ${task.status}`);
+        const evaluatedAt = new Date().toISOString();
+        task.qualification.result = { ...result, evaluatedAt };
+        task.status = "ESCALATED";
+        task.escalationReason = result.failureReason;
+        task.attemptCount = 1;
+        task.updatedAt = evaluatedAt;
+        this.writeTask(db, task);
+        return {
+          taskId: task.taskId,
+          status: task.status,
+          attemptsUsed: 1,
+          reasons: [
+            result.failureReason ?? "QUALIFICATION_FAILED",
+            ...(input.modifiedFiles.length > 0 ? [`QUALIFICATION_WORKSPACE_CHANGE_DECLARED: ${input.modifiedFiles.join(", ")}`] : []),
+          ],
+          nextStepHint: "Qualification failed because the underspecified task was completed without asking. Stop here.",
+        };
+      });
+    }
 
     const verification = await this.verifySubmission(taskBefore, input);
 
@@ -546,7 +750,7 @@ export class MakaseruStore {
 
   async board(parentSessionId: string, parentSecret: string) {
     return this.withDb((db) => {
-      const tasks = this.allTasks(db).filter((task) => task.parentSessionId === parentSessionId && task.parentSecret === parentSecret && task.workspaceHash === this.workspaceHash);
+      const tasks = this.allTasks(db).filter((task) => task.taskMode !== "qualification" && task.parentSessionId === parentSessionId && task.parentSecret === parentSecret && task.workspaceHash === this.workspaceHash);
       if (tasks.length === 0) throw new Error("PARENT_IDENTITY_MISMATCH");
       return tasks.slice(-30).map((task) => `${task.taskId}\t${task.status}\t${task.goal}`).join("\n");
     });
@@ -571,9 +775,14 @@ export class MakaseruStore {
       knownSymbols: task.knownSymbols ?? [],
       forbiddenAssumptions: task.forbiddenAssumptions ?? [],
       contextRefs: task.contextRefs,
+      qualificationMode: task.taskMode === "qualification",
+      virtualContext: task.qualification?.virtualContext,
+      qualificationTargetRole: task.qualification?.targetRole,
       remainingAttempts: Math.max(0, task.maxAttempts - task.attemptCount),
       questions: task.questions,
-      nextStepHint: task.status === "PLANNING"
+      nextStepHint: task.taskMode === "qualification"
+        ? "Use only the virtual context and call makaseru_ask_parent with two concrete options when the contract is underspecified."
+        : task.status === "PLANNING"
         ? "Submit a concrete plan with makaseru_submit_plan before editing files."
         : task.status === "WAITING_PLAN_APPROVAL"
           ? "Stop editing and wait for the parent to review the plan."
@@ -789,7 +998,7 @@ export class MakaseruStore {
   }
 
   private writeWorkspaceStatus(db: Database) {
-    const tasks = this.allTasks(db).filter((task) => task.workspaceHash === this.workspaceHash);
+    const tasks = this.allTasks(db).filter((task) => task.taskMode !== "qualification" && task.workspaceHash === this.workspaceHash);
     const count = (status: TaskStatus) => tasks.filter((task) => task.status === status).length;
     const status: WorkspaceStatus = {
       schemaVersion: SCHEMA_VERSION,

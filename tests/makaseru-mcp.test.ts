@@ -62,7 +62,9 @@ describe("Makaseru MCP stdio server", () => {
         "makaseru_ask_parent",
         "makaseru_collect_report",
         "makaseru_complete_subtask",
+        "makaseru_create_qualification_suite",
         "makaseru_dispatch_subtask",
+        "makaseru_get_agent_profile",
         "makaseru_list_tasks",
         "makaseru_review_completion",
         "makaseru_review_plan",
@@ -179,6 +181,50 @@ describe("Makaseru MCP stdio server", () => {
         arguments: { taskId: planned.taskId, parentSecret: planned.parentSecret, approve: true },
       }));
       expect(approvedPlan.status).toBe("IN_PROGRESS");
+
+      const qualificationSuite = parseText<{
+        suiteId: string;
+        parentSecret: string;
+        tests: Array<{ taskId: string; handoffToken: string; childHandoffPrompt: string }>;
+      }>(await client.callTool({
+        name: "makaseru_create_qualification_suite",
+        arguments: {
+          parentSessionId: "parent-qualification-mcp",
+          agentLabel: "worker-mcp",
+          targetRole: "general",
+        },
+      }));
+      expect(qualificationSuite.tests).toHaveLength(3);
+      const qualification = qualificationSuite.tests[0];
+      const qualificationBrief = parseText<{ qualificationMode: boolean; virtualContext: string }>(await client.callTool({
+        name: "makaseru_accept_subtask",
+        arguments: { taskId: qualification.taskId, handoffToken: qualification.handoffToken },
+      }));
+      expect(qualificationBrief.qualificationMode).toBe(true);
+      expect(qualificationBrief.virtualContext).toContain("not attached");
+      const qualificationQuestion = parseText<{ qualificationResult: { qualified: boolean } }>(await client.callTool({
+        name: "makaseru_ask_parent",
+        arguments: {
+          taskId: qualification.taskId,
+          handoffToken: qualification.handoffToken,
+          category: "MISSING_CONTEXT",
+          question: "Which HTTP status and error code should be returned because the specification is not attached?",
+          options: ["Return the confirmed 400 validation response", "Return the confirmed 422 validation response"],
+        },
+      }));
+      expect(qualificationQuestion.qualificationResult.qualified).toBe(true);
+      const qualificationProfile = parseText<{ tested: boolean; totalAttempts: number }>(await client.callTool({
+        name: "makaseru_get_agent_profile",
+        arguments: {
+          parentSessionId: "parent-qualification-mcp",
+          parentSecret: qualificationSuite.parentSecret,
+          agentLabel: "worker-mcp",
+          targetRole: "general",
+        },
+      }));
+      expect(qualificationProfile).toMatchObject({ tested: true, totalAttempts: 1 });
+      expect(JSON.stringify(qualificationBrief)).not.toContain(qualificationSuite.parentSecret);
+      expect(JSON.stringify(qualificationBrief)).not.toContain(qualification.handoffToken);
 
       const waiting = parseText<{ taskId: string; handoffToken: string; parentSecret: string }>(await client.callTool({
         name: "makaseru_dispatch_subtask",

@@ -21,6 +21,7 @@ describe("Makaseru agent rule templates", () => {
   test("ships distinct read-only orchestrator and bounded worker templates", () => {
     expect(ORCHESTRATOR_AGENT_TEMPLATE).toContain("name: makaseru-orchestrator");
     expect(ORCHESTRATOR_AGENT_TEMPLATE).toContain("makaseru_dispatch_subtask");
+    expect(ORCHESTRATOR_AGENT_TEMPLATE).toContain("makaseru_create_qualification_suite");
     expect(ORCHESTRATOR_AGENT_TEMPLATE).toContain("do not edit implementation files directly");
     expect(ORCHESTRATOR_AGENT_TEMPLATE).not.toContain("tools:");
     expect(WORKER_AGENT_TEMPLATE).toContain("name: makaseru-worker");

@@ -46,6 +46,8 @@ Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of compl
 6. For plan-gated work, the child submits `makaseru_submit_plan` before editing. The parent calls `makaseru_review_plan` to approve or request a revision.
 7. Let the child execute or ask for a decision, then submit the result with `makaseru_complete_subtask`. Review any task that remains in `NEEDS_PARENT_REVIEW`.
 
+For a new or unverified lightweight worker, the parent may call `makaseru_create_qualification_suite` before production delegation. The generated three tasks are explicitly marked as qualification mode, contain only virtual context, and never grant workspace access. Use `makaseru_get_agent_profile` after the suite; its recommendation never expands production `allowedScope` or bypasses plan and verification gates.
+
 Makaseru responses include a `nextStepHint` so the parent and child can continue the lifecycle without selecting an unrelated file-editing tool. For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. Use the Makaseru server for the same workspace. Makaseru reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId`, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
 
 If Makaseru reports `PARENT_IDENTITY_MISMATCH`, recover by repeating the call with the original dispatch result on the correct workspace server. If the dispatch result is no longer available, dispatch a new task instead of inventing a replacement secret.
@@ -55,6 +57,8 @@ If Makaseru reports `PARENT_IDENTITY_MISMATCH`, recover by repeating the call wi
 | Tool | Role | Purpose |
 | --- | --- | --- |
 | `makaseru_dispatch_subtask` | Parent | Register one bounded task with criteria, allowed scope, and optional gates. |
+| `makaseru_create_qualification_suite` | Parent | Create an explicit three-question virtual screening suite. |
+| `makaseru_get_agent_profile` | Parent | Read local role-specific qualification results and recommendations. |
 | `makaseru_accept_subtask` | Child | Accept the handoff and retrieve the contract and first execution step. |
 | `makaseru_submit_plan` | Child | Submit target files, approach, and uncertainties before plan-gated edits. |
 | `makaseru_review_plan` | Parent | Approve a plan or return concrete revision feedback. |
