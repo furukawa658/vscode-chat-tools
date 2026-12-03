@@ -21,6 +21,7 @@ on:
           - waza
           - mem-presser
           - block-move
+          - editor-pack
           - pack
 jobs:
   build-shintoghi:
@@ -152,12 +153,12 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd waza mem-presser block-move pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd waza mem-presser block-move editor-pack pack"
           else
             targets="$TARGET_EXTENSION"
           fi
           for e in $targets; do
-            if [ "$e" != "pack" ]; then
+            if [ "$e" != "pack" ] && [ "$e" != "editor-pack" ]; then
               test -s "extensions/$e/dist/extension.js"
             fi
             if [ "$e" != "waza" ]; then

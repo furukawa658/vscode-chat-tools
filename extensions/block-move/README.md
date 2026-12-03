@@ -1,6 +1,6 @@
 # Block Move
 
-![Block Move](banner.png)
+![Block Move](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/block-move/icon.png)
 
 Move YAML sequence items and JSON/JSONC array blocks directly in the normal VS Code text editor. Comments and formatting stay attached to the text they describe, and the result remains a normal file with standard Undo and Git diff behavior.
 
