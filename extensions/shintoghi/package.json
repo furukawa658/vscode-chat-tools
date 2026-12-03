@@ -18,15 +18,13 @@
     "Other"
   ],
   "keywords": [
-    "ai",
-    "copilot",
+    "ai-coding",
     "hallucination",
-    "structural-analysis",
     "linter",
-    "agent",
-    "outlier"
+    "mcp",
+    "code-quality"
   ],
-  "version": "0.1.5",
+  "version": "0.1.6",
   "activationEvents": [
     "onStartupFinished"
   ],

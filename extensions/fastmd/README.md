@@ -1,63 +1,46 @@
-# Fastmd
+# Fastmd - Fast Visual Markdown Editor
 
-> Fast visual Markdown editing. Plain text stays boss.
+Edit Markdown visually with blocks, tables, code, and live Mermaid while keeping a normal `.md` file.
 
-## Benchmark: editing and persisting the same Markdown
-
-Measured on 2026-12-02 with VS Code 1.148.0 on Windows 11 and an Intel Core Ultra 5 235U. Each sample starts a fresh VS Code profile and opens the same 12,289-byte Markdown document with 200 paragraph blocks. After the editor is ready, the benchmark replaces paragraph 101 and waits until the identical resulting Markdown bytes are saved to disk. Three interleaved samples were measured for each editor.
-
-![Fastmd paragraph edit and first-ready benchmark](media/fastmd-benchmark.gif)
-
-The input paths intentionally match each editor's model. VS Code's built-in Text Editor selects and types over a source line. Fastmd updates a visual block's `contenteditable`, dispatches the same input event used by normal editing, then serializes the document through its parser. The benchmark verifies the final file bytes, so the measured time covers the editor's input handling, document synchronization, and save completion, not merely a UI animation.
-
-| Editor | Ready for first edit | Replace one paragraph and save | Close and reopen |
-| --- | ---: | ---: | ---: |
-| VS Code built-in text editor | 99.8 ms | 1063.6 ms | 81.8 ms |
-| Fastmd visual editor | 1283.3 ms | 339.6 ms | 148.0 ms |
-
-In this automated paragraph-replacement scenario, Fastmd completed the edit and disk save in 31.9% of the time taken by the built-in Text Editor. The result does not mean every editing task is faster: the editors expose different interaction models, and this benchmark does not measure human navigation, selection, typing, correction, table restructuring, or cognitive effort.
-
-Fastmd still pays the cost of creating a Custom Webview before the first edit, so the built-in Text Editor reaches an editable state 12.86x faster. Fastmd's internal median work was 3.2 ms for Rust/WASM parsing and 3.5 ms for the first editable DOM. On reopen, cached parsing took 0 ms and the visual editor reopened in 148.0 ms. Hidden Fastmd tabs retain their Webview context.
-
-Reproduce the benchmark and rebuild its animated result from the repository root:
-
-```sh
-node tests/fastmd-benchmark.cjs
-python scripts/generate-fastmd-benchmark-gif.py --default-ready 99.7825 --fastmd-ready 1283.3049 --default-edit 1063.6362 --fastmd-edit 339.5519 --output extensions/fastmd/media/fastmd-benchmark.gif
-```
-
-## Markdown editing, without living in raw syntax
-
-Fastmd turns VS Code Markdown files into a fast visual editor for blocks, tables, code, and Mermaid diagrams. Your file stays plain Markdown, your normal Git workflow stays intact, and you can switch back to source at any time.
+Fastmd gives you a visual editor inside VS Code without replacing plain Markdown, breaking your Git workflow, or locking you out of source editing.
 
 ## Start in one command
 
 1. Open any `.md` file in VS Code.
 2. Run `Fastmd: Open Markdown Visually` from the Command Palette.
-3. Write visually, save normally, and keep the result as Markdown.
+3. Edit visually, save normally, and keep the result as Markdown.
 
-No account, cloud workspace, or document conversion is required.
+Need exact source control? Run `Fastmd: Open Markdown Source` to return to the normal VS Code text editor at any time. No account, cloud workspace, or document conversion is required.
 
 ## Why install Fastmd
 
-- **Visual block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter
-- **Write docs faster**: edit bold, italic, strikethrough, and inline code directly
-- **Tables without syntax wrestling**: add or remove rows and columns and control alignment
-- **Code-friendly**: keep language labels and natural Tab indentation in code blocks
-- **Live Mermaid diagrams**: preview diagrams while you edit with strict security settings
-- **Reorder in seconds**: drag blocks or use the built-in move controls
-- **Native VS Code workflow**: save state, Undo, Redo, and dirty-state tracking stay connected
-- **Always Markdown**: VS Code's text document remains the source of truth
-- **Local and private**: document content is processed inside VS Code, not on a remote service
-- **Rust-powered conversion**: WebAssembly handles Markdown parsing and serialization
+### Visual editing that stays fast
 
-## Built for real Markdown work
+- **Block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter
+- **Inline formatting**: edit bold, italic, strikethrough, and inline code directly
+- **Tables without syntax wrestling**: add or remove rows and columns and adjust alignment
+- **Code-friendly blocks**: preserve language labels and natural Tab indentation
+- **Live Mermaid diagrams**: preview diagrams with strict rendering settings
+- **Fast reordering**: drag blocks or use the built-in move controls
 
-Use Fastmd for READMEs, technical documentation, design notes, release notes, meeting records, and developer guides. When you need exact source control, run `Fastmd: Open Markdown Source` and continue in the normal VS Code editor.
+### Built for real Markdown and Git workflows
 
-## Editing model
+- **Always Markdown**: VS Code's `TextDocument` remains the source of truth
+- **Native VS Code integration**: save, Undo, Redo, and dirty-state tracking stay connected
+- **Rust + WebAssembly core**: parse and serialize Markdown locally in a compact runtime
+- **Local and private**: document content never leaves your machine
 
-Fastmd converts supported Markdown blocks into a visual editing model and writes canonical Markdown back to the same `TextDocument`. The first edit may normalize blank-line spacing or equivalent syntax. Unsupported syntax remains available as paragraph text, although it may not have a specialized control yet.
+Use Fastmd for READMEs, technical documentation, design notes, release notes, meeting records, and developer guides.
+
+## Editing model and round-trip behavior
+
+Fastmd parses supported Markdown into a visual editing model and serializes canonical Markdown back to the same `TextDocument`.
+
+- **First-edit normalization**: the first visual edit may normalize blank-line spacing or equivalent Markdown syntax
+- **Unsupported syntax**: syntax without a dedicated visual control remains available as paragraph text rather than being silently dropped
+- **Source access**: switch to `Fastmd: Open Markdown Source` whenever exact source editing is more appropriate
+
+Review the Git diff after the first visual edit when formatting stability matters.
 
 ## Document appearance
 
@@ -77,11 +60,36 @@ mermaid:
 ---
 ```
 
-Mermaid directives inside an individual diagram still take precedence over the document-level Mermaid defaults.
+Mermaid directives inside an individual diagram take precedence over the document-level Mermaid defaults.
+
+## Performance example
+
+Measured on 2026-12-02 with VS Code 1.148.0 on Windows 11 and an Intel Core Ultra 5 235U. Each sample starts a fresh VS Code profile and opens the same 12,289-byte Markdown document with 200 paragraph blocks. After the editor is ready, the benchmark replaces paragraph 101 and waits until the identical resulting Markdown bytes are saved to disk. Three interleaved samples were measured for each editor.
+
+![Fastmd paragraph edit and first-ready benchmark](media/fastmd-benchmark.gif)
+
+The benchmark verifies the final file bytes, so the measured time covers input handling, document synchronization, serialization, and save completion rather than only a UI animation.
+
+| Editor | Ready for first edit | Replace one paragraph and save | Close and reopen |
+| --- | ---: | ---: | ---: |
+| VS Code built-in text editor | 99.8 ms | 1063.6 ms | 81.8 ms |
+| Fastmd visual editor | 1283.3 ms | 339.6 ms | 148.0 ms |
+
+In this automated paragraph-replacement scenario, Fastmd completed the edit and disk save in 31.9% of the time taken by the built-in Text Editor. This does not mean every editing task is faster. The benchmark does not measure human navigation, selection, typing, correction, table restructuring, or cognitive effort.
+
+Fastmd pays the cost of creating a Custom Webview before the first edit, so the built-in Text Editor reaches an editable state 12.86x faster. Fastmd's internal median work was 3.2 ms for Rust/WASM parsing and 3.5 ms for the first editable DOM. On reopen, cached parsing took 0 ms and the visual editor reopened in 148.0 ms. Hidden Fastmd tabs retain their Webview context.
+
+Reproduce the benchmark and rebuild its animated result from the repository root:
+
+```sh
+node tests/fastmd-benchmark.cjs
+python scripts/generate-fastmd-benchmark-gif.py --default-ready 99.7825 --fastmd-ready 1283.3049 --default-edit 1063.6362 --fastmd-edit 339.5519 --output extensions/fastmd/media/fastmd-benchmark.gif
+```
 
 ## Privacy and security
 
-Documents are processed locally. Mermaid runs in strict mode, the Webview uses a restrictive content security policy, and no document content is sent to a remote service.
+- **100% local processing**: document contents never leave your machine
+- **Strict Mermaid sandboxing**: Mermaid runs in `strict` mode inside a Webview governed by a restrictive Content Security Policy
 
 ## Build from source
 
