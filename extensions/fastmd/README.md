@@ -59,6 +59,26 @@ Use Fastmd for READMEs, technical documentation, design notes, release notes, me
 
 Fastmd converts supported Markdown blocks into a visual editing model and writes canonical Markdown back to the same `TextDocument`. The first edit may normalize blank-line spacing or equivalent syntax. Unsupported syntax remains available as paragraph text, although it may not have a specialized control yet.
 
+## Document appearance
+
+Fastmd uses a white background and compact line height by default. Set document-specific colors and spacing in YAML front matter when needed:
+
+```yaml
+---
+fastmd:
+  background: "#ffffff"
+  foreground: "#1f2328"
+  line-height: 1.35
+mermaid:
+  theme: forest
+  themeVariables:
+    primaryColor: "#fde68a"
+    lineColor: "#92400e"
+---
+```
+
+Mermaid directives inside an individual diagram still take precedence over the document-level Mermaid defaults.
+
 ## Privacy and security
 
 Documents are processed locally. Mermaid runs in strict mode, the Webview uses a restrictive content security policy, and no document content is sent to a remote service.
