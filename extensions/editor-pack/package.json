@@ -1,0 +1,37 @@
+{
+  "name": "editor-pack",
+  "displayName": "Editor Pack - Fastmd & Block Move",
+  "description": "Visual Markdown editing and structural YAML/JSON block movement in one VS Code extension pack.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Extension Packs",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "markdown",
+    "yaml",
+    "json",
+    "jsonc",
+    "editor",
+    "extension pack",
+    "productivity"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/editor-pack",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "extensionPack": [
+    "ShunsukeF.fastmd",
+    "ShunsukeF.block-move"
+  ]
+}
