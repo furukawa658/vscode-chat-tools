@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.3.0
+
+- Added `makaseru.initAgentRules` for idempotent Copilot instruction and agent setup.
+- Added `nextStepHint` guidance to the parent and child task lifecycle.
+- Added optional implementation plan submission and parent approval before file edits.
+- Added explicit virtual qualification suites, deterministic scoring, and local role-specific profiles.
+- Preserved existing task tools and database records; qualification tasks remain separate from production board counts.
+- Updated Marketplace descriptions, keywords, and quick-start guidance.
+
+## 0.2.7
+
+- Added secret-free MCP resources, workspace ground truth, and status counts.
+- Moved long verification work outside the database lock and rejected stale task updates.
