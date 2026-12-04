@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.chizu-mcp?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.chizu-mcp)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.chizu-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.chizu-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 # Chizu MCP: codebase map and impact tracing
 

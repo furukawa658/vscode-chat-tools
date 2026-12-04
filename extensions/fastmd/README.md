@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.fastmd?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.fastmd)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.fastmd.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.fastmd.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 # Fastmd: visual Markdown editor in VS Code
 

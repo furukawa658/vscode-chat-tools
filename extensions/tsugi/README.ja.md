@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.tsugi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.tsugi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.tsugi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.tsugi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 ![Tsugiのサイドバーでチャットを選んで引き継ぐ](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/tsugi/images/demo.gif)
 

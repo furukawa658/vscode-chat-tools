@@ -4,12 +4,14 @@ import { join } from "node:path";
 
 const manifest = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "yubisashi", "package.json"), "utf8"));
 const extensionSource = readFileSync(join(import.meta.dir, "..", "src", "yubisashi", "extension.ts"), "utf8");
+const serverSource = readFileSync(join(import.meta.dir, "..", "src", "yubisashi", "mcp-server.ts"), "utf8");
 const pack = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "pack", "package.json"), "utf8"));
 
 describe("Yubisashi package contract", () => {
-  test("0.2.10のMCP・C#・限定実行を公開マニフェストへ登録する", () => {
-    expect(manifest.version).toBe("0.2.10");
+  test("0.2.11のMCP・C#・限定実行を公開マニフェストへ登録する", () => {
+    expect(manifest.version).toBe("0.2.11");
     expect(extensionSource).toContain(`}, "${manifest.version}")`);
+    expect(serverSource).toContain(`version: "${manifest.version}"`);
     expect(manifest.activationEvents).toContain("onLanguage:csharp");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.yubisashi-mcp");
     expect(manifest.contributes.commands.map((command: { command: string }) => command.command)).toEqual(expect.arrayContaining([
@@ -19,7 +21,7 @@ describe("Yubisashi package contract", () => {
   });
 
   test("Power PackがYubisashiとWazaを含み新しいVS Code要件を使う", () => {
-    expect(pack.version).toBe("0.5.5");
+    expect(pack.version).toBe("0.5.6");
     expect(pack.extensionPack).toContain("ShunsukeF.yubisashi");
     expect(pack.extensionPack).toContain("ShunsukeF.waza");
     expect(pack.engines.vscode).toBe("^1.105.0");

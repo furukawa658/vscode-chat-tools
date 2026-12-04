@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.makaseru-mcp?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.makaseru-mcp)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.makaseru-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.makaseru-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 ![Makaseruが制約付きタスクを委譲、停止、検証する](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/makaseru/makaseru-workflow.gif)
 

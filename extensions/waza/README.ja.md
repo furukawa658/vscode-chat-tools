@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.waza?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.waza)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/waza/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.waza.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.waza.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/waza/LICENSE)
 
 ![Wazaのワークフローデモ](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/waza/assets/waza-demo.gif)
 

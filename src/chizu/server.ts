@@ -23,7 +23,7 @@ if (!Number.isInteger(bridgePort) || bridgePort <= 0 || bridgePort > 65_535) {
 if (!bridgeToken) throw new Error("CHIZU_BRIDGE_TOKEN is required");
 
 const bridge = new BridgeClient(bridgeHost, bridgePort, bridgeToken, workspaceRoot);
-const server = new McpServer({ name: "chizu-mcp", version: "0.1.0" });
+const server = new McpServer({ name: "chizu-mcp", version: "0.1.8" });
 const text = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
 });

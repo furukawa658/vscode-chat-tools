@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Refresh Marketplace badges after the retired Shields endpoint.
+
 ## 0.3.2
 
 - Refresh the Marketplace README, Japanese guide, and release metadata.

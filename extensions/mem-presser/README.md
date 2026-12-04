@@ -19,8 +19,8 @@ Use Mempressor only on a supported local Windows VS Code window.
 - VS Code 1.96.0 or later
 - Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
 
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.mem-presser.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mem-presser.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
 [![License](https://img.shields.io/github/license/furukawa658/vscode-chat-tools)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
 
