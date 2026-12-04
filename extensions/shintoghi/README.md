@@ -1,5 +1,6 @@
 # Shintoghi - Structural Hallucination Guard
 
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) · [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
 Catch structurally inconsistent AI-generated code locally across VS Code, CLI, and MCP when code passes type checking but diverges from neighboring screens, handlers, services, or tests in the same folder.
 
 [Japanese README](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
@@ -90,6 +91,13 @@ The MCP server exposes:
 | `shintoghi.maxReferenceFiles` | `40` | Sibling-file cap for one scan |
 | `shintoghi.maxFileBytes` | `200000` | Maximum bytes read for one sibling file |
 | `shintoghi.maxFolderScanFiles` | `200` | Maximum files checked by a workspace scan |
+
+## Requirements and support
+
+- VS Code 1.105 or later.
+- A packaged native binary for Windows x64, macOS x64 or arm64, or Linux x64 or arm64.
+- Installed language extensions improve the Language Server gate and diagnostics.
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues).
 
 ## Source and license
 

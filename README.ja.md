@@ -1,6 +1,6 @@
 # vscode-chat-tools
 
-Copilot Chatと日常の文書作業が途切れる場面を、10個の拡張機能でつなぐ。
+Copilot Chatと日常の文書作業が途切れる場面を、14個の拡張機能でつなぐ。
 
 Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・WazaはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には作業をつなぐ8つをまとめて導入できる。
 

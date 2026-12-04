@@ -1,5 +1,24 @@
 # Editor Pack - Fastmd & Block Move
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.editor-pack) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.editor-pack
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the extension's view or command from the Command Palette.
+
+Use the extension pack when you want Fastmd and Block Move installed together.
+
+## Requirements and support
+
+- VS Code 1.105.0 or later
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 ![Editor Pack](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/editor-pack/icon.png)
 
 Install Fastmd and Block Move together for two focused editing workflows in the standard VS Code experience.

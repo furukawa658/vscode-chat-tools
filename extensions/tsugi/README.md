@@ -1,5 +1,23 @@
 # Tsugi: keep the task, lose the bloated chat
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.tsugi
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the Command Palette and run **Tsugi: Hand Off to a New Chat**.
+
+
+## Requirements and support
+
+- VS Code 1.96.0 or later
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 ![Tsugi sidebar: choose a chat and hand it off](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/tsugi/images/demo.gif)
 
 ## New: choose the source chat from the sidebar
@@ -88,6 +106,6 @@ You can also run `Tsugi: Hand Off to a New Chat` or `Tsugi: Split into Separate 
 | Long-term recall across chats | [Kioku](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | Saves and searches lessons from earlier tasks. |
 | Reusable rules from repeated corrections | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | Turns recurring instructions into Copilot rules. |
 | Overnight continuation with a credit limit | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Resumes stalled work and stops at the configured budget. |
-| The complete Copilot Chat workflow | [Copilot Chat Power Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Installs Tsugi, Eien, and Ne together. |
+| The complete Copilot Chat workflow | [Copilot Chat Power Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Installs all eight included Copilot Chat workflow extensions together. |
 
 Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.

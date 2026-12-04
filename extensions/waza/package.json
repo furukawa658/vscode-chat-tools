@@ -2,7 +2,7 @@
   "name": "waza",
   "displayName": "Waza - One-Click Skill Compiler",
   "description": "Turn selected workflows and Git changes into reusable Agent Skills with preview, safety checks, deterministic scripts, and validation before saving.",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "publisher": "ShunsukeF",
   "license": "Apache-2.0",
   "repository": {

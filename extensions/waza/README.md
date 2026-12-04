@@ -1,5 +1,25 @@
 # Waza - One-Click Skill Compiler
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.waza
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the Command Palette and run **Waza: Compile Workflow to Skill**.
+
+
+## Requirements and support
+
+- VS Code 1.102.0 or later
+- A trusted workspace; untrusted workspaces are not supported.
+- Extension host preference: ui.
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 [日本語版](README.ja.md)
 
 ![Waza workflow demo](assets/waza-demo.gif)

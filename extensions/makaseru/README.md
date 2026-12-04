@@ -1,5 +1,6 @@
 # Makaseru MCP
 
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) · [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
 **Delegate the work. Keep the control.**
 
 ![Makaseru delegates, pauses, and verifies a bounded task](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/HEAD/extensions/makaseru/makaseru-workflow.gif)
@@ -102,6 +103,13 @@ Verification commands are restricted to the command names configured by `makaser
 Each VS Code workspace receives a distinct MCP server definition and SQLite-compatible database keyed by the resolved workspace path. Cross-process file locking protects state transitions. Schema checks migrate supported databases while stopping on unknown future versions without modifying them.
 
 The status bar shows the number of tasks waiting for a parent answer, waiting for review, and escalated. Makaseru publishes these counts to a secret-free status file and refreshes the display periodically.
+
+## Requirements and support
+
+- VS Code 1.105 or later.
+- GitHub Copilot Chat with MCP tool approval enabled.
+- A trusted workspace for task verification and optional verification commands.
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues).
 
 ## Security Note
 

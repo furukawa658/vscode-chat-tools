@@ -29,7 +29,7 @@
     "mcp",
     "static-analysis"
   ],
-  "version": "0.2.8",
+  "version": "0.2.9",
   "activationEvents": [
     "onLanguage:typescript",
     "onLanguage:typescriptreact",
@@ -78,5 +78,9 @@
       }
     }
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/yubisashi",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  }
 }
