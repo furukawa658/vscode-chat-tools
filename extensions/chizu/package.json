@@ -28,7 +28,7 @@
     "language-server",
     "context"
   ],
-  "version": "0.1.5",
+  "version": "0.1.6",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -56,5 +56,9 @@
       }
     }
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/chizu",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  }
 }

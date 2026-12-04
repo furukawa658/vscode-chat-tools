@@ -1,5 +1,25 @@
 # Fastmd - Fast Visual Markdown Editor
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.fastmd
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the Command Palette and run **Fastmd: Open Markdown Visually**.
+
+
+## Requirements and support
+
+- VS Code 1.105.0 or later
+- A trusted workspace; untrusted workspaces are not supported.
+- Extension host preference: ui.
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 Edit Markdown visually with blocks, tables, code, and live Mermaid while keeping a normal `.md` file.
 
 Fastmd gives you a visual editor inside VS Code without replacing plain Markdown, breaking your Git workflow, or locking you out of source editing.
@@ -20,6 +40,7 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Inline formatting**: edit bold, italic, strikethrough, and inline code directly
 - **Tables without syntax wrestling**: add or remove rows and columns and adjust alignment
 - **Code-friendly blocks**: preserve language labels and natural Tab indentation
+- **Find in document**: search with `Ctrl/Cmd+F` and move through highlighted matches
 - **Live Mermaid diagrams**: preview diagrams with strict rendering settings
 - **Fast reordering**: drag blocks or use the built-in move controls
 
@@ -60,7 +81,7 @@ mermaid:
 ---
 ```
 
-Mermaid directives inside an individual diagram take precedence over the document-level Mermaid defaults.
+Fastmd applies the document background to code, table, front matter, search, and Mermaid preview surfaces. Mermaid directives inside an individual diagram take precedence over the document-level Mermaid defaults.
 
 ## Performance example
 
@@ -88,7 +109,7 @@ python scripts/generate-fastmd-benchmark-gif.py --default-ready 99.7825 --fastmd
 
 ## Privacy and security
 
-- **100% local processing**: document contents never leave your machine
+- **Local document processing processing**: document contents never leave your machine
 - **Strict Mermaid sandboxing**: Mermaid runs in `strict` mode inside a Webview governed by a restrictive Content Security Policy
 
 ## Build from source

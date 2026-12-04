@@ -128,6 +128,13 @@ Paths must be workspace-relative and remain inside an open workspace root. The e
 | Resume stalled tasks with a credit guard | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) |
 | Install the coordinated workflow | [Copilot Chat Power Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) |
 
+## Requirements and support
+
+- VS Code 1.105 or later.
+- A trusted workspace; Chizu does not support untrusted workspaces.
+- Workspace language extensions and completed indexing improve reference, type, rename, and diagnostic accuracy.
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues).
+
 ## Feedback and Source
 
 Open an issue or inspect the source at [furukawa658/vscode-chat-tools](https://github.com/furukawa658/vscode-chat-tools).

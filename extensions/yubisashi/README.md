@@ -1,5 +1,23 @@
 # Yubisashi - Point at the Boundary
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.yubisashi
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the Command Palette and run **Yubisashi: Scan Boundary Values**.
+
+
+## Requirements and support
+
+- VS Code 1.105.0 or later
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 Boundary bugs hide where constraints change: `<` versus `<=`, `VARCHAR(30)` versus an OpenAPI `maxLength: 50`, or a test suite that repeats normal values but misses the exact edge. Yubisashi deterministically extracts those boundaries and shows what is still unverified.
 
 Named after **Yubisashi Kakunin** (pointing and calling), Yubisashi turns the critical value into an explicit, reviewed check instead of asking an LLM to guess a test matrix.

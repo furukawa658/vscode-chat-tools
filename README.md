@@ -2,7 +2,7 @@
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.
 
-Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Shitatame, Chizu, and Waza are nine focused VS Code extensions for Copilot Chat workflows. Fastmd adds a fast visual Markdown editor. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Shitatame, Chizu, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 

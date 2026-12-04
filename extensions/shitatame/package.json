@@ -16,7 +16,10 @@
   "engines": {
     "vscode": "^1.105.0"
   },
-  "categories": ["Programming Languages", "Other"],
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
   "keywords": [
     "basic-design",
     "specification",
@@ -28,8 +31,10 @@
     "sql",
     "mcp"
   ],
-  "version": "0.2.4",
-  "activationEvents": ["onStartupFinished"],
+  "version": "0.2.5",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false

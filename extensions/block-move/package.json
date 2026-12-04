@@ -2,7 +2,7 @@
   "name": "block-move",
   "displayName": "Block Move - YAML/JSONC Structural Mover",
   "description": "Move YAML sequence items and JSON/JSONC array blocks in the text editor while preserving comments, blank lines, and document style.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",

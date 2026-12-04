@@ -1,5 +1,24 @@
 # Shitatame - Drift-Driven Basic Design Sync
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shitatame) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.shitatame
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the Command Palette and run **Shitatame: Bootstrap Basic Design**.
+
+
+## Requirements and support
+
+- VS Code 1.105.0 or later
+- A trusted workspace; untrusted workspaces are not supported.
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 Shitatame keeps basic-design specifications synchronized with supported source code without regenerating the complete document set on every save. It uses packaged Tree-sitter WASM parsers for C# and TypeScript and a structured SQL parser for TransactSQL CREATE TABLE statements.
 
 ## Workflow

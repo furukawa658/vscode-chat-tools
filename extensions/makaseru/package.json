@@ -12,7 +12,11 @@
   "engines": {
     "vscode": "^1.105.0"
   },
-  "categories": ["AI", "Chat", "Other"],
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
   "keywords": [
     "mcp",
     "copilot-chat",
@@ -26,8 +30,10 @@
     "scope-control",
     "git-scope"
   ],
-  "version": "0.3.0",
-  "activationEvents": ["onStartupFinished"],
+  "version": "0.3.1",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "mcpServerDefinitionProviders": [
       {
@@ -56,5 +62,9 @@
       }
     ]
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/makaseru",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  }
 }

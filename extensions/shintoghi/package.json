@@ -24,7 +24,7 @@
     "mcp",
     "code-quality"
   ],
-  "version": "0.1.6",
+  "version": "0.1.7",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -122,5 +122,9 @@
       }
     }
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/shintoghi",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  }
 }

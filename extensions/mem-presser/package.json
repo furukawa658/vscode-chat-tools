@@ -4,39 +4,122 @@
   "description": "Reduce VS Code RAM pressure in one click on Windows without closing tabs or restarting your editor.",
   "publisher": "ShunsukeF",
   "license": "MIT",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "main": "./dist/extension.js",
-  "repository": { "type": "git", "url": "https://github.com/furukawa658/vscode-chat-tools" },
-  "engines": { "vscode": "^1.96.0" },
-  "categories": ["Other"],
-  "keywords": ["memory", "ram", "cleanup", "performance", "lag", "freeze", "windows", "system monitor", "resource monitor", "speed up", "vscode memory", "working set"],
-  "activationEvents": ["onStartupFinished"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "memory",
+    "ram",
+    "cleanup",
+    "performance",
+    "lag",
+    "freeze",
+    "windows",
+    "system monitor",
+    "resource monitor",
+    "speed up",
+    "vscode memory",
+    "working set"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
-      { "command": "mempressor.compress", "title": "Mempressor: Compress VS Code Working Set" },
-      { "command": "mempressor.refresh", "title": "Mempressor: Refresh Memory Status" },
-      { "command": "mempressor.showStatus", "title": "Mempressor: Show Status Log" }
+      {
+        "command": "mempressor.compress",
+        "title": "Mempressor: Compress VS Code Working Set"
+      },
+      {
+        "command": "mempressor.refresh",
+        "title": "Mempressor: Refresh Memory Status"
+      },
+      {
+        "command": "mempressor.showStatus",
+        "title": "Mempressor: Show Status Log"
+      }
     ],
     "configuration": {
       "title": "Mempressor",
       "properties": {
-        "mempressor.enabled": { "type": "boolean", "default": true, "description": "Enable Mempressor status monitoring." },
+        "mempressor.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Mempressor status monitoring."
+        },
         "mempressor.scope": {
-          "type": "string", "enum": ["currentWindow", "all"], "default": "currentWindow",
-          "enumDescriptions": ["Measure and compress only the current VS Code window process tree.", "Measure and compress all running Code.exe and Code - Insiders.exe process trees."],
+          "type": "string",
+          "enum": [
+            "currentWindow",
+            "all"
+          ],
+          "default": "currentWindow",
+          "enumDescriptions": [
+            "Measure and compress only the current VS Code window process tree.",
+            "Measure and compress all running Code.exe and Code - Insiders.exe process trees."
+          ],
           "description": "Target scope for working set operations."
         },
-        "mempressor.pollingIntervalSeconds": { "type": "number", "default": 15, "minimum": 5, "description": "Memory status polling interval in seconds." },
-        "mempressor.autoCompressThresholdMb": { "type": "number", "default": 0, "minimum": 0, "description": "Automatically compress when the measured working set reaches this MB value. Set 0 to disable." },
-        "mempressor.trimOnWindowBlur": { "type": "boolean", "default": false, "description": "Compress after the VS Code window remains unfocused for the configured delay." },
-        "mempressor.blurDelaySeconds": { "type": "number", "default": 3, "minimum": 1, "description": "Seconds the window must remain unfocused before automatic compression." },
-        "mempressor.trimOnIdle": { "type": "boolean", "default": false, "description": "Compress after the VS Code editor has no text, selection, or terminal activity for the configured delay." },
-        "mempressor.idleDelaySeconds": { "type": "number", "default": 180, "minimum": 30, "description": "Seconds of editor inactivity before Smart Idle compression." },
-        "mempressor.cooldownSeconds": { "type": "number", "default": 300, "minimum": 10, "description": "Minimum seconds between threshold, window-blur, and idle compressions." },
-        "mempressor.showNotifications": { "type": "boolean", "default": true, "description": "Show a message after automatic compression and on automatic compression errors." }
+        "mempressor.pollingIntervalSeconds": {
+          "type": "number",
+          "default": 15,
+          "minimum": 5,
+          "description": "Memory status polling interval in seconds."
+        },
+        "mempressor.autoCompressThresholdMb": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Automatically compress when the measured working set reaches this MB value. Set 0 to disable."
+        },
+        "mempressor.trimOnWindowBlur": {
+          "type": "boolean",
+          "default": false,
+          "description": "Compress after the VS Code window remains unfocused for the configured delay."
+        },
+        "mempressor.blurDelaySeconds": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "description": "Seconds the window must remain unfocused before automatic compression."
+        },
+        "mempressor.trimOnIdle": {
+          "type": "boolean",
+          "default": false,
+          "description": "Compress after the VS Code editor has no text, selection, or terminal activity for the configured delay."
+        },
+        "mempressor.idleDelaySeconds": {
+          "type": "number",
+          "default": 180,
+          "minimum": 30,
+          "description": "Seconds of editor inactivity before Smart Idle compression."
+        },
+        "mempressor.cooldownSeconds": {
+          "type": "number",
+          "default": 300,
+          "minimum": 10,
+          "description": "Minimum seconds between threshold, window-blur, and idle compressions."
+        },
+        "mempressor.showNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a message after automatic compression and on automatic compression errors."
+        }
       }
     }
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/mem-presser",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  }
 }
-

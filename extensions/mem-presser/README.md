@@ -1,5 +1,24 @@
 # Mempressor - Memory & RAM Optimizer for Windows
 
+[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Quick start
+
+```text
+ext install ShunsukeF.mem-presser
+```
+
+1. Install the extension and reload VS Code if prompted.
+2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
+3. Open the Command Palette and run **Mempressor: Compress VS Code Working Set**.
+
+Use Mempressor only on a supported local Windows VS Code window.
+
+## Requirements and support
+
+- VS Code 1.96.0 or later
+- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
 [![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
 [![License](https://img.shields.io/github/license/furukawa658/vscode-chat-tools)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
@@ -84,4 +103,3 @@ macOS, Linux, remote workspaces, and WSL extension hosts are not supported.
 ## Private by design
 
 Mempressor runs locally and sends no data off the machine. It reads PIDs, parent PIDs, executable names, and working-set counters for VS Code process trees. It does not inspect source code, document contents, command lines, environment variables, or network activity.
-

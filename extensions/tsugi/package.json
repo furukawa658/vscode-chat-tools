@@ -30,7 +30,7 @@
     "chat-history",
     "summarize"
   ],
-  "version": "0.4.6",
+  "version": "0.4.7",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -40,8 +40,14 @@
         "tsugi.language": {
           "description": "Language used by the Tsugi sidebar.",
           "default": "en",
-          "enum": ["en", "ja"],
-          "enumDescriptions": ["English", "日本語"]
+          "enum": [
+            "en",
+            "ja"
+          ],
+          "enumDescriptions": [
+            "English",
+            "日本語"
+          ]
         },
         "tsugi.nextChatCredits": {
           "description": "Suggested AI credit budget for the next chat. Included in the handoff prompt; it does not enforce a hard VS Code billing limit.",
@@ -53,8 +59,16 @@
         "tsugi.handoffMode": {
           "description": "Amount of context included in the next-chat handoff.",
           "default": "summary-decisions",
-          "enum": ["summary-only", "summary-decisions", "full"],
-          "enumDescriptions": ["Goal and recent decisions", "Goal, decisions, and unresolved items", "Include the full handoff context"]
+          "enum": [
+            "summary-only",
+            "summary-decisions",
+            "full"
+          ],
+          "enumDescriptions": [
+            "Goal and recent decisions",
+            "Goal, decisions, and unresolved items",
+            "Include the full handoff context"
+          ]
         },
         "tsugi.autoOpenNewChat": {
           "description": "Automatically open a new chat when handing off the current chat.",
@@ -110,5 +124,9 @@
       }
     ]
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/tsugi",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  }
 }
