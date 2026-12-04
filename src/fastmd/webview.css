@@ -2,6 +2,8 @@
   --fastmd-background: #ffffff;
   --fastmd-foreground: #1f2328;
   --fastmd-line-height: 1.4;
+  --fastmd-content-surface: color-mix(in srgb, var(--fastmd-foreground) 4%, var(--fastmd-background));
+  --fastmd-content-border: color-mix(in srgb, var(--fastmd-foreground) 18%, transparent);
   color-scheme: light;
   font-family: var(--vscode-font-family, "Noto Sans JP", sans-serif);
   color: var(--fastmd-foreground);
@@ -11,6 +13,10 @@
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -87,6 +93,44 @@ select {
   gap: 4px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.find-widget {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--fastmd-content-border);
+  border-radius: 5px;
+  background: var(--fastmd-background);
+  box-shadow: 0 8px 18px color-mix(in srgb, #000000 22%, transparent);
+}
+
+.find-widget input {
+  width: min(280px, 48vw);
+  height: 28px;
+  border: 1px solid var(--fastmd-content-border);
+  border-radius: 3px;
+  outline: 0;
+  padding: 3px 8px;
+  color: var(--fastmd-foreground);
+  background: var(--fastmd-content-surface);
+}
+
+.find-widget input:focus {
+  border-color: var(--vscode-focusBorder);
+}
+
+.find-count {
+  min-width: 72px;
+  padding-inline: 3px;
+  color: color-mix(in srgb, var(--fastmd-foreground) 70%, transparent);
+  font-size: 11px;
+  text-align: center;
 }
 
 .icon-button,
@@ -166,7 +210,7 @@ select {
 .document-block:hover,
 .document-block:focus-within {
   border-color: color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent);
-  background: color-mix(in srgb, var(--vscode-editor-selectionBackground) 18%, transparent);
+  background: color-mix(in srgb, var(--fastmd-foreground) 6%, transparent);
 }
 
 .block-controls {
@@ -200,9 +244,9 @@ select {
 .block-type {
   width: 116px;
   height: 28px;
-  border: 1px solid var(--vscode-input-border, transparent);
+  border: 1px solid var(--fastmd-content-border);
   border-radius: 4px;
-  background: var(--vscode-input-background);
+  background: var(--fastmd-content-surface);
 }
 
 .danger:hover {
@@ -248,7 +292,7 @@ h6 { font-size: 1.08rem; }
 blockquote {
   margin: 0;
   padding: 2px 0 2px 14px;
-  border-left: 3px solid var(--vscode-textBlockQuote-border, #6b7280);
+  border-left: 1px solid var(--vscode-textBlockQuote-border, #6b7280);
   color: var(--vscode-descriptionForeground);
 }
 
@@ -259,8 +303,8 @@ blockquote {
 
 .front-matter {
   padding: 12px 14px;
-  border-left: 3px solid var(--vscode-symbolIcon-keywordForeground);
-  background: color-mix(in srgb, var(--vscode-textBlockQuote-background) 35%, transparent);
+  border-left: 1px solid var(--fastmd-content-border);
+  background: var(--fastmd-content-surface);
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 13px;
 }
@@ -289,9 +333,9 @@ blockquote {
 .code-shell,
 .table-shell {
   overflow: hidden;
-  border: 1px solid var(--vscode-panel-border);
+  border: 1px solid var(--fastmd-content-border);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--vscode-editor-background) 92%, var(--vscode-sideBar-background));
+  background: var(--fastmd-content-surface);
 }
 
 .code-header {
@@ -337,12 +381,11 @@ blockquote {
   position: relative;
   min-height: 80px;
   padding: 32px 16px 16px;
-  border-top: 1px solid var(--vscode-panel-border);
+  border-top: 1px solid var(--fastmd-content-border);
   overflow: auto;
   text-align: center;
-  color: #1f2328;
+  color: var(--fastmd-foreground);
   background: var(--fastmd-background);
-  color-scheme: light;
 }
 
 .mermaid-preview .preview-label {
@@ -354,6 +397,7 @@ blockquote {
 .mermaid-preview svg {
   max-width: 100%;
   height: auto;
+  background: var(--fastmd-background);
 }
 
 .preview-error {
@@ -394,7 +438,7 @@ blockquote {
 }
 
 .table-shell th {
-  background: color-mix(in srgb, var(--vscode-editor-selectionBackground) 25%, transparent);
+  background: color-mix(in srgb, var(--fastmd-foreground) 8%, var(--fastmd-background));
 }
 
 .table-shell .align-left { text-align: left; }
@@ -428,9 +472,9 @@ blockquote {
 
 .alignment-row select {
   height: 24px;
-  border: 1px solid var(--vscode-input-border, transparent);
+  border: 1px solid var(--fastmd-content-border);
   border-radius: 3px;
-  background: var(--vscode-input-background);
+  background: var(--fastmd-content-surface);
 }
 
 .document-rule {
@@ -447,9 +491,9 @@ blockquote {
   width: 24px;
   height: 20px;
   padding: 0;
-  color: var(--vscode-descriptionForeground);
-  background: var(--vscode-editor-background);
-  border-color: var(--vscode-panel-border);
+  color: var(--fastmd-foreground);
+  background: var(--fastmd-background);
+  border-color: var(--fastmd-content-border);
   opacity: 0;
 }
 
@@ -481,6 +525,16 @@ blockquote {
   color: var(--vscode-errorForeground);
   padding: 24px;
   text-align: center;
+}
+
+::highlight(fastmd-search) {
+  color: inherit;
+  background: var(--vscode-editor-findMatchHighlightBackground, #ffd86666);
+}
+
+::highlight(fastmd-search-current) {
+  color: inherit;
+  background: var(--vscode-editor-findMatchBackground, #f2cc60);
 }
 
 @media (max-width: 680px) {

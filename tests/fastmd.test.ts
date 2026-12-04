@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { parseDocumentSettings } from "../src/fastmd/theme";
+import { findTextMatches } from "../src/fastmd/search";
+import { buildMermaidThemeVariables, parseDocumentSettings } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
 
 let corePromise: Promise<FastmdCore> | undefined;
@@ -56,6 +57,30 @@ test("Fastmd ignores unsafe or out-of-range front matter values", () => {
   expect(settings.lineHeight).toBe(1.4);
   expect(settings.mermaidTheme).toBeUndefined();
   expect(settings.mermaidThemeVariables).toEqual({});
+});
+
+test("Fastmd finds case-insensitive text matches across rendered text nodes", () => {
+  expect(findTextMatches(["Fastmd fastmd", "other"], "FASTMD")).toEqual([
+    { textIndex: 0, start: 0, length: 6 },
+    { textIndex: 0, start: 7, length: 6 },
+  ]);
+  expect(findTextMatches(["one", "two"], "   ")).toEqual([]);
+  expect(findTextMatches(["a.b axb"], "a.b")).toEqual([{ textIndex: 0, start: 0, length: 3 }]);
+});
+
+test("Fastmd derives Mermaid colors from the document appearance", () => {
+  const settings = parseDocumentSettings([
+    "fastmd:",
+    "  background: '#101820'",
+    "  foreground: '#f4f4f0'",
+    "mermaid:",
+    "  themeVariables:",
+    "    primaryColor: '#ffcc00'",
+  ].join("\n"));
+  expect(buildMermaidThemeVariables(settings)).toEqual({
+    background: "#101820",
+    primaryColor: "#ffcc00",
+  });
 });
 
 test("Fastmd WASM parses supported Markdown blocks", async () => {
