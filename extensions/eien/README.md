@@ -1,22 +1,24 @@
-# Eien: overnight Copilot with a credit circuit breaker
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.eien?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.eien)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+# Eien: unattended Copilot task monitoring
+
+For developers who leave a Copilot task running without watching every approval or stall. Eien resumes processing-only stalls, records Git checkpoints, and stops after configured time, intervention, or per-run saved-credit limits.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/eien/README.ja.md)
 
 ## Quick start
 
-```text
-ext install ShunsukeF.eien
-```
+1. Install with `ext install ShunsukeF.eien` and reload VS Code if prompted.
+2. Open a trusted Git workspace and run **Eien: Start Overnight Monitoring**.
+3. Enter this run's credit limit, monitor the task, then review **Eien: Open Morning Report** or run **Eien: Stop Overnight Monitoring**.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Eien: Start Overnight Monitoring**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.96.0 or later
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+- Requires VS Code 1.96.0 or later and a Git workspace for checkpoints.
+- Commands: start, stop, and open the morning report. Settings: `eien.maxHours`, `eien.idleSeconds`, `eien.maxInterventions`, and `eien.autoClickApprovals`.
+- Monitoring reads local Copilot Chat session files and workspace Git state. Checkpoints include tracked and untracked working-tree content; do not leave secrets in the workspace.
+- The credit guard reads saved `copilotCredits`, not a live GitHub billing balance, and an in-flight request can consume credits before the saved value is visible.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Leave Copilot a task, not an uncontrolled bill. Before monitoring starts, Eien asks for this run's strict AI credit budget. If saved `copilotCredits` usage reaches the budget, Eien cancels the active Chat request, closes its monitoring loop, and never sends another continuation prompt.
 
@@ -29,8 +31,6 @@ It resumes only stalled processing, not completed conversations, and it does not
 ![Eien overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/eien/images/overview.png)
 
 ![Eien in VS Code](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/eien/images/demo.png)
-
-[Watch the demo](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/eien/images/demo.mp4)
 
 ## Features
 

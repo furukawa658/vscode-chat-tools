@@ -1,6 +1,26 @@
-# Tsugi: 長いチャットを捨てずに、次へ進む
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.tsugi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.tsugi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 ![Tsugiのサイドバーでチャットを選んで引き継ぐ](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/tsugi/images/demo.gif)
+
+# Tsugi: Copilot Chatの文脈を次のチャットへ引き継ぐ
+
+長くなったCopilot Chatで、同じ背景を繰り返し説明している利用者向けである。Tsugiはコンテキスト使用量を示し、次のチャットへ送る前に確認できる引き継ぎ文を作る。
+
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/tsugi/README.md)
+
+## Quick start
+
+1. `ext install ShunsukeF.tsugi`でインストールし、必要ならVS Codeを再読み込みする。
+2. 信頼済みワークスペースを開き、Tsugiサイドバーで元のチャットを選ぶ。
+3. `Tsugi: Hand Off to a New Chat`または`Tsugi: Split into Separate Task Chats`を実行し、生成した入力を確認してから送信する。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.96.0以降が必要である。
+- コマンドは`Tsugi: Hand Off to a New Chat`と`Tsugi: Split into Separate Task Chats`である。
+- 引き継ぎはローカルのCopilot Chatセッションを読み、自動送信しない。分割時だけ確認後に選んだ会話をVS Codeの言語モデルへ送る。
+- 保存オプションを有効にすると引き継ぎ文を拡張機能のglobal storageへ書く。Copilot Chatの保存形式とトークン項目は非公開形式であり、変更される可能性がある。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 ## 新機能: サイドバーで引き継ぐチャットを選ぶ
 

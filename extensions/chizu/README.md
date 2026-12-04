@@ -1,12 +1,26 @@
-# Chizu MCP - Codebase Map & Impact Tracing
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.chizu-mcp?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.chizu-mcp)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[![Visual Studio Marketplace Version](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.chizu-mcp?style=flat-square&label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp)
-[![Visual Studio Marketplace Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.chizu-mcp?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+# Chizu MCP: codebase map and impact tracing
 
-**Keep Copilot Chat from loading whole files and breaking callers.**
+For Copilot Chat agents that need a bounded route through a codebase. Chizu maps files and symbols, traces callers and diff impact, and previews guarded edits before any optional apply step.
 
-Chizu is a Model Context Protocol (MCP) server for VS Code and GitHub Copilot Chat. It combines Tree-sitter ASTs, VS Code language services, dependency analysis, and guarded edits so agents can inspect the relevant code and its impact before changing it.
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/chizu/README.ja.md)
+
+> Demo media: no workflow GIF is published for Chizu yet.
+
+## Quick start
+
+1. Install with `ext install ShunsukeF.chizu-mcp` and reload VS Code if prompted.
+2. Open a trusted workspace, approve the Chizu MCP server when Copilot Chat requests tool access, and let language extensions finish indexing.
+3. Ask Copilot to read `chizu://workspace/map`, inspect relevant symbols, and trace callers before an edit; keep `chizu.allowEdits` disabled for read-only use.
+
+## Requirements, privacy, and support
+
+- Requires VS Code 1.105.0 or later, a trusted workspace, and installed language extensions for the languages you inspect.
+- The contributed command is **Chizu MCP: Show Status**; `chizu.allowEdits` is the only configuration key and defaults to `false`.
+- Source data travels through a loopback-only MCP channel to the approved connected client. Chizu does not send source to its own external service; the client remains responsible for later model use.
+- Edits remain preview-only until both configuration and an explicit apply request enable them.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 ## Why Chizu?
 
@@ -55,7 +69,7 @@ src/
 - Apply only after explicitly enabling `chizu.allowEdits` and requesting `apply: true`.
 - Roll back when a syntax check or VS Code diagnostic shows a new error.
 
-## Quick Start
+## Detailed setup
 
 1. Install Chizu from the Marketplace or run:
 

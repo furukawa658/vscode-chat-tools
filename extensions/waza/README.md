@@ -1,28 +1,26 @@
-# Waza - One-Click Skill Compiler
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.waza?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.waza)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/waza/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+![Waza workflow demo](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/waza/assets/waza-demo.gif)
+
+# Waza: compile a workflow into an Agent Skill
+
+For Copilot users who want to turn an explicitly selected workflow and Git diff into a reviewable reusable skill. Waza previews the skill, validates the generated script, and saves it only after confirmation.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/waza/README.ja.md)
 
 ## Quick start
 
-```text
-ext install ShunsukeF.waza
-```
+1. Install with `ext install ShunsukeF.waza` and reload VS Code if prompted.
+2. Open a trusted workspace and run **Waza: Compile Workflow to Skill**.
+3. Review the selected evidence, redaction count, generated preview, and validation result; choose **Save validated skill** only when satisfied.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Waza: Compile Workflow to Skill**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.102.0 or later
-- A trusted workspace; untrusted workspaces are not supported.
-- Extension host preference: ui.
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
-
-[日本語版](README.ja.md)
-
-![Waza workflow demo](assets/waza-demo.gif)
+- Requires VS Code 1.102.0 or later, is UI-hosted, and does not support untrusted workspaces.
+- Commands: **Waza: Compile Workflow to Skill** and **Waza: Try Last Skill**. Settings: `waza.preferredRuntime`, `waza.maxInputCharacters`, and `waza.showRiskWarnings`.
+- Waza does not silently scan private Copilot storage. It sends explicitly selected editor/file evidence and current Git diff data to a selected VS Code language model only after confirmation.
+- Redaction is a safety aid, not a guarantee. Generated files remain local and are saved only after preview and validation.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: Apache-2.0.
 
 Waza turns an explicitly selected AI workflow and the current Git diff into a reusable Agent Skill for VS Code. It generates `SKILL.md`, a deterministic script, and a test definition, then shows a preview and validates the script before saving.
 

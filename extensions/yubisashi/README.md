@@ -1,22 +1,26 @@
-# Yubisashi - Point at the Boundary
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.yubisashi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.yubisashi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+# Yubisashi: exact boundary coverage and drift checks
+
+For teams testing TypeScript, Zod, OpenAPI, C#, and database constraints. Yubisashi extracts exact boundary candidates, compares existing coverage, checks normalized cross-layer drift, and reports redundant tests without deleting them.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/yubisashi/README.ja.md)
+
+> Demo media: no workflow GIF is published for Yubisashi yet.
 
 ## Quick start
 
-```text
-ext install ShunsukeF.yubisashi
-```
+1. Install with `ext install ShunsukeF.yubisashi` and reload VS Code if prompted.
+2. Open a trusted workspace containing TypeScript/Zod or C# source and run **Yubisashi: Scan Boundary Values**.
+3. Review uncovered values, then use **Yubisashi: Verify 4-Tier Contract Drift** or **Yubisashi: Run Focused Vitest/xUnit** as needed.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Yubisashi: Scan Boundary Values**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.105.0 or later
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+- Requires VS Code 1.105.0 or later. Focused tests require the project's local Vitest or xUnit tooling.
+- Commands: scan boundary values, refresh workspace coverage, verify four-tier drift, and run a focused Vitest/xUnit test.
+- Analysis and MCP tools are local and read-only. Focused command execution uses a fixed command and exact test filter; it never falls back to the full suite.
+- Unsupported expressions, unresolved references, custom validators, and complex dialects are omitted conservatively. Pruning only reports suggestions.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Boundary bugs hide where constraints change: `<` versus `<=`, `VARCHAR(30)` versus an OpenAPI `maxLength: 50`, or a test suite that repeats normal values but misses the exact edge. Yubisashi deterministically extracts those boundaries and shows what is still unverified.
 

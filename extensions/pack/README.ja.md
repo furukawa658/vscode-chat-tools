@@ -1,8 +1,25 @@
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.vscode-chat-tools-pack?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.vscode-chat-tools-pack)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+
 # Copilot Chat Power Pack
 
-作業の文脈を保ち、止まったタスクを再開し、繰り返す作業を自動化する。コード検証、境界値テスト、再利用可能なAgent Skillへの変換まで、Copilot Chatの作業を途切れにくくする。
+Copilot Chatの補助拡張をまとめて導入したい利用者向けである。文脈引継ぎ、夜間監視、ルール化、委譲、レビュー、テスト、コードナビゲーション、Skill生成の8拡張を入れる。
 
-1回のインストールで次の8つがそろう。
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.md)
+
+> デモ素材: Pack単体のワークフローGIFは未公開である。
+
+## Quick start
+
+1. `ext install ShunsukeF.vscode-chat-tools-pack`でインストールし、必要ならVS Codeを再読み込みする。
+2. 信頼済みワークスペースを開き、同梱8拡張が有効になったことを確認する。
+3. 各拡張のコマンドまたはビューを使い、設定・無効化を個別に行う。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.105.0以降が必要である。
+- Pack自体はコマンドと設定を提供しない。要件と設定は同梱各拡張に従う。
+- Packは実行コードとデータ処理を持たない。プライバシーは各同梱拡張のREADMEに記載する。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |

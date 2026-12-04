@@ -1,22 +1,24 @@
-# Tsugi: keep the task, lose the bloated chat
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.tsugi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.tsugi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+# Tsugi: Copilot Chat context handoff
+
+For Copilot Chat users whose long sessions make context expensive to restate. Tsugi shows context usage and prepares a reviewed prompt for a fresh chat, or splits one chat into separate task chats.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/tsugi/README.ja.md)
 
 ## Quick start
 
-```text
-ext install ShunsukeF.tsugi
-```
+1. Install with `ext install ShunsukeF.tsugi` and reload VS Code if prompted.
+2. Open a trusted workspace, then open the Tsugi activity-bar view and select a chat.
+3. Run **Tsugi: Hand Off to a New Chat** or **Tsugi: Split into Separate Task Chats**; review the generated prompt before sending it.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Tsugi: Hand Off to a New Chat**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.96.0 or later
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+- Requires VS Code 1.96.0 or later.
+- Commands: `Tsugi: Hand Off to a New Chat` and `Tsugi: Split into Separate Task Chats`.
+- Handoffs read local Copilot Chat session files and are not sent automatically; split confirmation sends selected transcript data to the selected VS Code language model.
+- Optional handoff copies are stored in extension global storage. Saved-chat format and token fields can change because Copilot Chat does not publish them as a stable API.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 ![Tsugi sidebar: choose a chat and hand it off](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/tsugi/images/demo.gif)
 

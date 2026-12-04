@@ -1,8 +1,26 @@
-# Yubisashi - 境界を指差し確認する
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.yubisashi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.yubisashi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-境界の欠陥は、制約の切替点に潜む。`<`と`<=`の取り違え、`VARCHAR(30)`とOpenAPIの`maxLength: 50`の不一致、正常値ばかりを繰り返すテストなどである。Yubisashiは境界値を決定論的に抽出し、まだ検証していない値だけを示す。
+# Yubisashi: 境界カバレッジと契約ドリフトを確認する
 
-名称は日本の安全活動「指差し呼称」に由来する。LLMへテスト値を推測させず、重要な値を明示して確認する。
+TypeScript、Zod、OpenAPI、C#、DB制約をまたぐ境界テストを確認する開発者向けである。Yubisashiは正確な候補値を抽出し、既存テストとのカバレッジ、4層の差分、冗長候補を診断する。
+
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/yubisashi/README.md)
+
+> デモ素材: YubisashiのワークフローGIFは未公開である。
+
+## Quick start
+
+1. `ext install ShunsukeF.yubisashi`でインストールし、必要ならVS Codeを再読み込みする。
+2. TypeScript/ZodまたはC#を含む信頼済みワークスペースで`Yubisashi: Scan Boundary Values`を実行する。
+3. 未検証値を確認し、必要に応じて`Yubisashi: Verify 4-Tier Contract Drift`または`Yubisashi: Run Focused Vitest/xUnit`を実行する。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.105.0以降が必要である。限定テストはプロジェクトのVitestまたはxUnit実行環境を使う。
+- コマンドは境界走査、カバレッジ再走査、4層差分、Vitest/xUnit限定実行である。
+- 解析とMCPツールはローカルの読み取り専用である。限定実行は全体スイートへフォールバックしない。
+- 未対応式、解決できない参照、独自validator、複雑な方言は推測せず除外する。冗長化診断はファイルを消さない。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 [English README](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/yubisashi/README.md)
 

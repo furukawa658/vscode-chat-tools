@@ -1,19 +1,26 @@
-# Shintoghi - Structural Hallucination Guard
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.shintoghi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.shintoghi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) · [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
-Catch structurally inconsistent AI-generated code locally across VS Code, CLI, and MCP when code passes type checking but diverges from neighboring screens, handlers, services, or tests in the same folder.
+# Shintoghi: structural AI-code outlier guard
 
-[Japanese README](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
+For developers reviewing generated code that passes type checking but diverges from sibling files. Shintoghi compares a file with neighboring implementations and reports a structural outlier, not a correctness verdict.
 
-## Installation
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
-Launch VS Code Quick Open (`Ctrl+P` / `Cmd+P`), paste the command below, and press Enter:
+> Demo media: no workflow GIF is published for Shintoghi yet.
 
-```text
-ext install ShunsukeF.shintoghi
-```
+## Quick start
 
-No configuration is required for the default save-time scanning mode.
+1. Install with `ext install ShunsukeF.shintoghi` and reload VS Code if prompted.
+2. Open a workspace, save a configured source file, or run **Shintoghi: Scan Current File**.
+3. Review the Problems entry and closest reference file; run **Shintoghi: Scan Workspace** only when a broader audit is needed.
+
+## Requirements, privacy, and support
+
+- Requires VS Code 1.105.0 or later and a bundled supported-platform native binary. Language extensions improve the initial diagnostics gate.
+- Commands: scan current file, scan workspace, copy the last verdict JSON, and toggle automatic scanning.
+- The deterministic scan is local. File contents reach a VS Code Copilot language model only when `shintoghi.enableSubagentExplanation` is explicitly enabled after an outlier is confirmed.
+- With fewer than `shintoghi.minReferenceFiles` siblings, or when an input is outside supported limits, Shintoghi abstains instead of guessing.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 ## Three-stage verification
 

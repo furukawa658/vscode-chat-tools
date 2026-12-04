@@ -1,22 +1,24 @@
-# Ne: make Copilot remember the correction you keep repeating
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ne-memory?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ne-memory)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+# Ne: reusable rules from repeated corrections
+
+For Copilot users who repeatedly restate the same instruction across chats. Ne finds repeated correction patterns, proposes an actionable rule, and lets you review, edit, merge, register, or undo it.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ne-memory/README.ja.md)
 
 ## Quick start
 
-```text
-ext install ShunsukeF.ne-memory
-```
+1. Install with `ext install ShunsukeF.ne-memory` and reload VS Code if prompted.
+2. Open a trusted workspace and run **Ne: Measure Repeated Corrections**.
+3. Run **Ne: Analyze Corrections and Save a Rule**; confirm the proposal before it is sent to a model or registered.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Ne: Measure Repeated Corrections**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.96.0 or later
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+- Requires VS Code 1.96.0 or later.
+- Commands: measure corrections, analyze and save a rule, and undo a saved rule. The legacy `ne.scope` setting remains available; use `ne.scanAllWorkspaces` for new configurations.
+- Scanning reads local chat-session files. Selected correction examples are sent to the selected VS Code language model only after confirmation.
+- Rules can be written to global Copilot memory or the first workspace's `.github/copilot-instructions.md`; automatic registration is reviewable and undoable.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 If every new chat starts the same avoidable back-and-forth, Ne finds correction patterns across past sessions and turns them into a concrete rule proposal. It explains the likely root cause, gives you a five-second review window, and supports editing, rollback, scope selection, and merging before the rule stays.
 
@@ -27,8 +29,6 @@ Your repeated instruction becomes reusable project knowledge instead of another 
 ![Ne overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/ne-memory/images/overview.png)
 
 ![Ne in VS Code](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/ne-memory/images/demo.png)
-
-[Watch the demo](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/ne-memory/images/demo.mp4)
 
 ## Commands
 
