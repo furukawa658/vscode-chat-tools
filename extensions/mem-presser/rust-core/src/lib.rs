@@ -7,12 +7,22 @@ pub struct ProcessRecord { pub pid: u32, pub parent_pid: u32, pub executable: St
 pub enum Scope { CurrentWindow, All }
 impl Scope { pub fn as_str(self) -> &'static str { match self { Self::CurrentWindow => "currentWindow", Self::All => "all" } } }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessMemory { pub pid: u32, pub executable: String, pub working_set_bytes: u64 }
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryResult {
     pub schema_version: u8, pub operation: String, pub scope: String, pub process_count: usize,
     pub successful_count: usize, pub denied_count: usize, pub before_working_set_bytes: u64,
-    pub after_working_set_bytes: u64, pub reclaimed_bytes: u64,
+    pub after_working_set_bytes: u64, pub reclaimed_bytes: u64, pub processes: Vec<ProcessMemory>,
+}
+
+pub fn top_processes(mut processes: Vec<ProcessMemory>, limit: usize) -> Vec<ProcessMemory> {
+    processes.sort_unstable_by(|left, right| right.working_set_bytes.cmp(&left.working_set_bytes).then(left.pid.cmp(&right.pid)));
+    processes.truncate(limit);
+    processes
 }
 
 pub fn select_processes(processes: &[ProcessRecord], current_pid: u32, scope: Scope) -> Vec<u32> {
@@ -64,5 +74,13 @@ mod tests {
     #[test] fn insiders_is_recognized() {
         let p = vec![ProcessRecord { pid: 10, parent_pid: 1, executable: "Code - Insiders.exe".into() }, ProcessRecord { pid: 11, parent_pid: 10, executable: "mem-presser.exe".into() }];
         assert_eq!(select_processes(&p, 11, Scope::CurrentWindow), vec![10, 11]);
+    }
+    #[test] fn top_processes_orders_by_working_set_then_pid() {
+        let ranked = top_processes(vec![
+            ProcessMemory { pid: 3, executable: "third.exe".into(), working_set_bytes: 20 },
+            ProcessMemory { pid: 2, executable: "second.exe".into(), working_set_bytes: 30 },
+            ProcessMemory { pid: 1, executable: "first.exe".into(), working_set_bytes: 30 },
+        ], 2);
+        assert_eq!(ranked.iter().map(|p| p.pid).collect::<Vec<_>>(), vec![1, 2]);
     }
 }

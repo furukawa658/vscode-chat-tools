@@ -1,15 +1,15 @@
 {
   "name": "mem-presser",
-  "displayName": "Mempressor - VS Code Working Set Optimizer",
-  "description": "Trim inactive VS Code memory in one click on Windows and keep your editor session open.",
+  "displayName": "Mempressor - Memory & RAM Optimizer for Windows",
+  "description": "Reduce VS Code RAM pressure in one click on Windows without closing tabs or restarting your editor.",
   "publisher": "ShunsukeF",
   "license": "MIT",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "main": "./dist/extension.js",
   "repository": { "type": "git", "url": "https://github.com/furukawa658/vscode-chat-tools" },
   "engines": { "vscode": "^1.96.0" },
   "categories": ["Other"],
-  "keywords": ["memory", "ram", "working set", "windows", "performance", "optimizer", "vscode memory", "status bar", "emptyworkingset", "speed"],
+  "keywords": ["memory", "ram", "cleanup", "performance", "lag", "freeze", "windows", "system monitor", "resource monitor", "speed up", "vscode memory", "working set"],
   "activationEvents": ["onStartupFinished"],
   "contributes": {
     "commands": [
@@ -30,7 +30,9 @@
         "mempressor.autoCompressThresholdMb": { "type": "number", "default": 0, "minimum": 0, "description": "Automatically compress when the measured working set reaches this MB value. Set 0 to disable." },
         "mempressor.trimOnWindowBlur": { "type": "boolean", "default": false, "description": "Compress after the VS Code window remains unfocused for the configured delay." },
         "mempressor.blurDelaySeconds": { "type": "number", "default": 3, "minimum": 1, "description": "Seconds the window must remain unfocused before automatic compression." },
-        "mempressor.cooldownSeconds": { "type": "number", "default": 300, "minimum": 10, "description": "Minimum seconds between threshold or window-blur compressions." },
+        "mempressor.trimOnIdle": { "type": "boolean", "default": false, "description": "Compress after the VS Code editor has no text, selection, or terminal activity for the configured delay." },
+        "mempressor.idleDelaySeconds": { "type": "number", "default": 180, "minimum": 30, "description": "Seconds of editor inactivity before Smart Idle compression." },
+        "mempressor.cooldownSeconds": { "type": "number", "default": 300, "minimum": 10, "description": "Minimum seconds between threshold, window-blur, and idle compressions." },
         "mempressor.showNotifications": { "type": "boolean", "default": true, "description": "Show a message after automatic compression and on automatic compression errors." }
       }
     }

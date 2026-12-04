@@ -1,72 +1,87 @@
-# Mempressor - VS Code Working Set Optimizer
+# Mempressor - Memory & RAM Optimizer for Windows
 
-Trim inactive VS Code memory in one click on Windows and keep your editor session open.
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![License](https://img.shields.io/github/license/furukawa658/vscode-chat-tools)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
 
-When VS Code starts feeling heavy, Mempressor asks Windows to release inactive resident pages from the current window's process tree. Your editors stay open and no window reload or restart is required.
+Reduce VS Code RAM pressure in one click without closing tabs, resetting your workspace, or restarting the editor.
+
+Use Mempressor when language servers keep more RAM resident, VS Code feels sluggish after a long session, or you want to keep the current workspace open while Windows returns inactive pages to available memory.
 
 ## Try it in 10 seconds
 
 1. Install Mempressor on Windows.
-2. Check the current VS Code working set in the status bar.
-3. Click the memory indicator to trim inactive resident pages for the active window.
+2. Check the live working set in the VS Code status bar.
+3. Click the memory indicator.
+4. Watch the status bar show the measured amount reclaimed, then hover over the indicator for the largest processes.
 
-> Start with the default manual mode. Automatic compression is disabled out of the box.
+Automatic compression is disabled by default. Start in manual mode and enable automation only when it fits your workflow.
 
-## Why install Mempressor
+## What is new
 
-- **One-click compression**: trim the current VS Code window without closing editors
-- **Always-visible status**: watch the current working set directly in the status bar
-- **Focused by default**: target only the process tree for the current VS Code window
-- **Lightweight native helper**: call the Windows `EmptyWorkingSet` API from a small Rust binary
-- **Optional automation**: trigger compression by memory threshold or window inactivity
-- **Collision protection**: use cooldowns and cross-window locking to prevent redundant runs
-- **Built-in diagnostics**: inspect successful operations and access failures in the Output log
+- **Visible result**: after a trim, the status bar highlights the amount Windows actually reclaimed
+- **Process breakdown**: hover to see up to five of the largest processes by measured working set
+- **Smart Idle**: optionally trim after a period with no editor selection, document, or terminal activity
+- **Safer defaults**: manual mode remains the default, with cooldowns shared by every automatic trigger
 
-## Choose a mode
+The reclaimed amount is measured after the operation and varies with the VS Code workload and Windows memory manager. Mempressor never promises that a fixed amount will be reclaimed.
 
-Manual mode is recommended for everyday use. Keep the current-window scope unless you intentionally need to target every running VS Code process.
+## Use it for these situations
 
-| Mode | Recommended use | How it works |
+- TypeScript, Python, C#, or other language servers have accumulated resident memory
+- A browser, container, database, or VM is running beside VS Code
+- A window reload would interrupt the current debugging, terminal, or editor state
+- You want a lightweight signal for which VS Code processes currently have the largest working sets
+
+## Modes
+
+| Mode | Default | Use case |
 | --- | --- | --- |
-| **Manual (default)** | Everyday use | Click the status bar item or run the command when VS Code feels heavy |
-| **Threshold** | Long sessions with heavy language servers | Compress when `mempressor.autoCompressThresholdMb` is exceeded |
-| **Unfocused** | Multi-window workflows | Compress after the window stays unfocused for `mempressor.blurDelaySeconds` |
+| Manual | On | Click the status bar item when VS Code feels memory-heavy |
+| Threshold | Off | Trim when the measured working set reaches `mempressor.autoCompressThresholdMb` |
+| Unfocused window | Off | Trim after the window remains unfocused for `mempressor.blurDelaySeconds` |
+| Smart Idle | Off | Trim after `mempressor.idleDelaySeconds` without editor, selection, or terminal activity |
 
-## What Mempressor does - and does not do
+## How it works
 
-- **What it does**: asks Windows to release inactive resident pages (the working set) back to the operating system
-- **What it does not do**: does not terminate processes, restart extension hosts, close editors, or guarantee a smaller heap
-- **Important trade-off**: Windows pages released memory back in when it is needed; frequent or aggressive compression can increase page faults and cause brief stutters
+Mempressor uses a small native Windows helper to call `EmptyWorkingSet` for the selected VS Code process tree. Editors and child processes remain running. The status result reports process names, PIDs, and measured resident working sets; trimming returns before, after, and reclaimed byte counts.
 
-Automatic compression is off by default. Prefer a generous polling interval and cooldown.
+Mempressor does not terminate processes, restart the extension host, close tabs, compact the JavaScript heap, or reload the window.
 
 ## Commands
 
-- `Mempressor: Compress VS Code Working Set` - trim inactive pages immediately
-- `Mempressor: Refresh Memory Status` - update the status bar reading now
-- `Mempressor: Show Status Log` - open the Mempressor output log
+- `Mempressor: Compress VS Code Working Set` - measure and trim inactive pages immediately
+- `Mempressor: Refresh Memory Status` - refresh the status bar and process breakdown
+- `Mempressor: Show Status Log` - open measured operation results and access errors
 
 ## Settings
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `mempressor.enabled` | `true` | Enable working set monitoring in the status bar |
-| `mempressor.scope` | `currentWindow` | Target `currentWindow` (recommended) or every running VS Code window with `all` |
-| `mempressor.pollingIntervalSeconds` | `15` | Status refresh interval in seconds; minimum `5` |
-| `mempressor.autoCompressThresholdMb` | `0` | Compress above this working-set size in MB; `0` disables threshold automation |
-| `mempressor.trimOnWindowBlur` | `false` | Compress after the window loses focus |
-| `mempressor.blurDelaySeconds` | `3` | Delay in seconds before unfocused compression triggers; minimum `1` |
-| `mempressor.cooldownSeconds` | `300` | Minimum interval between automatic operations in seconds; minimum `10` |
-| `mempressor.showNotifications` | `true` | Show notifications for automatic compression results and errors |
+| `mempressor.enabled` | `true` | Enable monitoring and working-set operations |
+| `mempressor.scope` | `currentWindow` | Target the current VS Code tree; use `all` only when needed |
+| `mempressor.pollingIntervalSeconds` | `15` | Status refresh interval; minimum `5` |
+| `mempressor.autoCompressThresholdMb` | `0` | Trim above this measured size; `0` disables threshold automation |
+| `mempressor.trimOnWindowBlur` | `false` | Trim after the window loses focus |
+| `mempressor.blurDelaySeconds` | `3` | Unfocused delay; minimum `1` |
+| `mempressor.trimOnIdle` | `false` | Enable Smart Idle trimming |
+| `mempressor.idleDelaySeconds` | `180` | Smart Idle delay; minimum `30` |
+| `mempressor.cooldownSeconds` | `300` | Minimum delay between automatic operations |
+| `mempressor.showNotifications` | `true` | Show automatic result and error notifications |
+
+## Important trade-off
+
+Windows can page released memory back when it is needed. Frequent or aggressive trimming can increase page faults and cause short pauses. Use generous idle, polling, and cooldown values; if the editor stutters, disable automatic modes and return to manual trimming.
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - x64 or arm64 VS Code
 
-Mempressor is not supported on macOS, Linux, or remote/WSL environments.
+macOS, Linux, remote workspaces, and WSL extension hosts are not supported.
 
 ## Private by design
 
-Mempressor runs locally and sends no data off the machine. It reads process IDs, parent process IDs, executable names, and working set counters for VS Code process trees. It does not inspect document contents, source code, command lines, environment variables, or network activity.
+Mempressor runs locally and sends no data off the machine. It reads PIDs, parent PIDs, executable names, and working-set counters for VS Code process trees. It does not inspect source code, document contents, command lines, environment variables, or network activity.
 
