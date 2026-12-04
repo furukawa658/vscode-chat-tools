@@ -35,6 +35,13 @@ function parseColor(value: string): string | undefined {
   return CSS_COLOR_PATTERN.test(parsed) ? parsed : undefined;
 }
 
+export function buildMermaidThemeVariables(settings: DocumentSettings): Record<string, string> {
+  return {
+    background: settings.backgroundColor,
+    ...settings.mermaidThemeVariables,
+  };
+}
+
 export function parseDocumentSettings(frontMatter?: string): DocumentSettings {
   const result: DocumentSettings = {
     ...DEFAULT_SETTINGS,

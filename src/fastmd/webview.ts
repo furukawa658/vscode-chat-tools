@@ -1,4 +1,5 @@
-import { parseDocumentSettings } from "./theme";
+import { findTextMatches, TextMatch } from "./search";
+import { buildMermaidThemeVariables, parseDocumentSettings } from "./theme";
 
 type Alignment = "none" | "left" | "center" | "right";
 type MermaidApi = (typeof import("mermaid"))["default"];
@@ -41,7 +42,13 @@ let revision = 0;
 let updateTimer: number | undefined;
 let dragIndex: number | undefined;
 let diagramCounter = 0;
+let mermaidRenderVersion = 0;
 let mermaidPromise: Promise<MermaidApi> | undefined;
+let searchOpen = false;
+let searchQuery = "";
+let activeSearchIndex = -1;
+let searchMatches: TextMatch[] = [];
+let searchTargets: Array<Text | HTMLInputElement | HTMLTextAreaElement> = [];
 
 function loadMermaid(): Promise<MermaidApi> {
   return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => mermaid);
@@ -67,6 +74,110 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function collectSearchTargets(): Array<Text | HTMLInputElement | HTMLTextAreaElement> {
+  const canvas = app.querySelector<HTMLElement>(".document-canvas");
+  if (!canvas) return [];
+  const targets: Array<Text | HTMLInputElement | HTMLTextAreaElement> = [];
+  const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node instanceof HTMLElement && node.closest(".block-controls, .table-actions, .alignment-row, .mermaid-preview")) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) return NodeFilter.FILTER_ACCEPT;
+      if (node instanceof Text && node.data.length > 0) {
+        return node.parentElement?.closest(".block-controls, .table-actions, .alignment-row, .mermaid-preview, style, script, defs, title, desc")
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT;
+      }
+      return NodeFilter.FILTER_SKIP;
+    },
+  });
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Text || node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) targets.push(node);
+  }
+  return targets;
+}
+
+function targetText(target: Text | HTMLInputElement | HTMLTextAreaElement): string {
+  return target instanceof Text ? target.data : target.value;
+}
+
+function clearSearchHighlights(): void {
+  if (!("highlights" in CSS)) return;
+  CSS.highlights.delete("fastmd-search");
+  CSS.highlights.delete("fastmd-search-current");
+}
+
+function updateSearchStatus(): void {
+  const status = app.querySelector<HTMLElement>("[data-search-count]");
+  if (!status) return;
+  status.textContent = searchMatches.length === 0
+    ? "No results"
+    : `${activeSearchIndex + 1} of ${searchMatches.length}`;
+}
+
+function showActiveSearchMatch(): void {
+  if (activeSearchIndex < 0 || !searchMatches[activeSearchIndex]) return;
+  const match = searchMatches[activeSearchIndex];
+  const target = searchTargets[match.textIndex];
+  if (!target) return;
+  const scrollTarget = target instanceof Text ? target.parentElement : target;
+  scrollTarget?.scrollIntoView({ block: "center", inline: "nearest" });
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    target.setSelectionRange(match.start, match.start + match.length);
+  }
+}
+
+function refreshSearch(): void {
+  clearSearchHighlights();
+  searchTargets = collectSearchTargets();
+  searchMatches = findTextMatches(searchTargets.map(targetText), searchQuery);
+  activeSearchIndex = searchMatches.length === 0
+    ? -1
+    : Math.min(Math.max(activeSearchIndex, 0), searchMatches.length - 1);
+  if (searchMatches.length > 0 && "Highlight" in globalThis) {
+    const allRanges: Range[] = [];
+    const currentRanges: Range[] = [];
+    searchMatches.forEach((match, index) => {
+      const target = searchTargets[match.textIndex];
+      if (!(target instanceof Text)) return;
+      const range = document.createRange();
+      range.setStart(target, match.start);
+      range.setEnd(target, match.start + match.length);
+      allRanges.push(range);
+      if (index === activeSearchIndex) currentRanges.push(range);
+    });
+    if (allRanges.length > 0) CSS.highlights.set("fastmd-search", new Highlight(...allRanges));
+    if (currentRanges.length > 0) CSS.highlights.set("fastmd-search-current", new Highlight(...currentRanges));
+  }
+  updateSearchStatus();
+}
+
+function moveSearch(direction: number): void {
+  if (searchMatches.length === 0) return;
+  activeSearchIndex = (activeSearchIndex + direction + searchMatches.length) % searchMatches.length;
+  refreshSearch();
+  showActiveSearchMatch();
+}
+
+function openSearch(): void {
+  searchOpen = true;
+  activeSearchIndex = 0;
+  render();
+  requestAnimationFrame(() => {
+    const input = app.querySelector<HTMLInputElement>("[data-search-input]");
+    input?.focus();
+    input?.select();
+  });
+}
+
+function closeSearch(): void {
+  searchOpen = false;
+  searchQuery = "";
+  activeSearchIndex = -1;
+  render();
 }
 
 function renderInline(markdown: string): string {
@@ -222,28 +333,35 @@ function hydrateBlockControls(target: Element): void {
 async function renderMermaidPreviews(): Promise<void> {
   const previews = app.querySelectorAll<HTMLElement>("[data-mermaid-index]");
   if (!previews.length) return;
+  const renderVersion = ++mermaidRenderVersion;
   const settings = parseDocumentSettings(frontMatterText());
   try {
     const mermaid = await loadMermaid();
+    if (renderVersion !== mermaidRenderVersion) return;
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: "strict",
       suppressErrorRendering: true,
       theme: settings.mermaidTheme ?? "default",
-      themeVariables: settings.mermaidThemeVariables,
+      themeVariables: buildMermaidThemeVariables(settings),
     });
     for (const preview of previews) {
       const index = Number(preview.dataset.mermaidIndex);
       const source = blocks[index]?.text?.trim() ?? "";
       if (!source) {
+        clearSearchHighlights();
         preview.textContent = "Enter Mermaid source to preview the diagram.";
         continue;
       }
       try {
         const id = `fastmd-mermaid-${diagramCounter++}`;
         const result = await mermaid.render(id, source);
+        if (renderVersion !== mermaidRenderVersion) return;
+        clearSearchHighlights();
         preview.innerHTML = `<span class="preview-label">Mermaid preview</span>${result.svg}`;
       } catch (error) {
+        if (renderVersion !== mermaidRenderVersion) return;
+        clearSearchHighlights();
         preview.replaceChildren();
         const message = document.createElement("p");
         message.className = "preview-error";
@@ -251,7 +369,10 @@ async function renderMermaidPreviews(): Promise<void> {
         preview.append(message);
       }
     }
+    refreshSearch();
   } catch (error) {
+    if (renderVersion !== mermaidRenderVersion) return;
+    clearSearchHighlights();
     for (const preview of previews) {
       preview.replaceChildren();
       const message = document.createElement("p");
@@ -259,6 +380,7 @@ async function renderMermaidPreviews(): Promise<void> {
       message.textContent = error instanceof Error ? error.message : "Mermaid could not be loaded.";
       preview.append(message);
     }
+    refreshSearch();
   }
 }
 
@@ -273,12 +395,21 @@ function render(): void {
       <span class="toolbar-divider"></span>
       <button class="icon-button" data-host-action="undo" title="Undo" aria-label="Undo">↶</button>
       <button class="icon-button" data-host-action="redo" title="Redo" aria-label="Redo">↷</button>
+      <button class="small-button" data-search-action="open" title="Find in document (Ctrl+F)">Find</button>
       <button class="primary-button" data-host-action="add">+ Add block</button>
+    </div>
+    <div class="find-widget" role="search" ${searchOpen ? "" : "hidden"}>
+      <input data-search-input type="search" value="${escapeHtml(searchQuery)}" aria-label="Find in document" placeholder="Find in document">
+      <span class="find-count" data-search-count>No results</span>
+      <button class="icon-button" data-search-action="previous" title="Previous match" aria-label="Previous match">↑</button>
+      <button class="icon-button" data-search-action="next" title="Next match" aria-label="Next match">↓</button>
+      <button class="icon-button" data-search-action="close" title="Close search" aria-label="Close search">×</button>
     </div>
   </header>
   <main class="document-canvas" aria-label="Markdown document">
     ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
   </main>`;
+  refreshSearch();
   void renderMermaidPreviews();
 }
 
@@ -338,6 +469,13 @@ app.addEventListener("focusin", (event) => {
 app.addEventListener("input", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target instanceof HTMLInputElement && target.matches("[data-search-input]")) {
+    searchQuery = target.value;
+    activeSearchIndex = 0;
+    refreshSearch();
+    showActiveSearchMatch();
+    return;
+  }
   const owner = blockFromElement(target);
   if (!owner) return;
   const { block } = owner;
@@ -360,6 +498,7 @@ app.addEventListener("input", (event) => {
     window.setTimeout(() => void renderMermaidPreviews(), 180);
   }
   queueUpdate();
+  if (searchOpen) refreshSearch();
   if (target.matches("[data-code-input]") && block.language?.toLowerCase() === "mermaid") {
     window.setTimeout(() => void renderMermaidPreviews(), 180);
   }
@@ -381,6 +520,24 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    openSearch();
+    return;
+  }
+  if (event.key === "Escape" && searchOpen) {
+    event.preventDefault();
+    closeSearch();
+    return;
+  }
+  const searchInput = event.target instanceof HTMLInputElement && event.target.matches("[data-search-input]")
+    ? event.target
+    : undefined;
+  if (event.key === "Enter" && searchInput) {
+    event.preventDefault();
+    moveSearch(event.shiftKey ? -1 : 1);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
     event.preventDefault();
     applyInlineFormat("bold");
@@ -411,6 +568,13 @@ app.addEventListener("keydown", (event) => {
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target.dataset.searchAction) {
+    if (target.dataset.searchAction === "open") openSearch();
+    if (target.dataset.searchAction === "previous") moveSearch(-1);
+    if (target.dataset.searchAction === "next") moveSearch(1);
+    if (target.dataset.searchAction === "close") closeSearch();
+    return;
+  }
   if (target.dataset.format) {
     applyInlineFormat(target.dataset.format as "bold" | "italic" | "code");
     return;
