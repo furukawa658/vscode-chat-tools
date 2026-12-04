@@ -5,7 +5,7 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 
 describe("Makaseru Marketplace package", () => {
-  test("keeps extension, provider, server, and changelog on 0.3.0", () => {
+  test("keeps extension, provider, server, and changelog on 0.3.1", () => {
     const extensionPackage = JSON.parse(readFileSync(join(root, "extensions", "makaseru", "package.json"), "utf8")) as {
       version: string;
       keywords: string[];
@@ -14,10 +14,10 @@ describe("Makaseru Marketplace package", () => {
     const server = readFileSync(join(root, "src", "makaseru", "server.ts"), "utf8");
     const changelog = readFileSync(join(root, "extensions", "makaseru", "CHANGELOG.md"), "utf8");
 
-    expect(extensionPackage.version).toBe("0.3.0");
-    expect(extension).toContain('"0.3.0"');
-    expect(server).toContain('version: "0.3.0"');
-    expect(changelog).toContain("## 0.3.0");
+    expect(extensionPackage.version).toBe("0.3.1");
+    expect(extension).toContain('"0.3.1"');
+    expect(server).toContain('version: "0.3.1"');
+    expect(changelog).toContain("## 0.3.1");
     expect(extensionPackage.keywords).toEqual(expect.arrayContaining(["task-planning", "scope-control", "copilot-agent"]));
   });
 

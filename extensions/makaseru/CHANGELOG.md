@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Align the Marketplace package, MCP provider, and server-advertised version.
+- Refresh the Marketplace README and installation metadata.
+
 ## 0.3.0
 
 - Added `makaseru.initAgentRules` for idempotent Copilot instruction and agent setup.
