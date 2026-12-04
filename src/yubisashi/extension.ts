@@ -202,7 +202,7 @@ export function activate(context: vscode.ExtensionContext) {
   if (root && existsSync(serverPath)) {
     const lm = vscode.lm as unknown as McpProviderApi;
     const Definition = (vscode as unknown as { McpStdioServerDefinition: new (label: string, command: string, args?: string[], env?: Record<string, string | number | null>, version?: string) => unknown }).McpStdioServerDefinition;
-    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.yubisashi-mcp", { provideMcpServerDefinitions: () => [new Definition("Yubisashi MCP", process.execPath, [serverPath, "--workspace", root], { ELECTRON_RUN_AS_NODE: "1" }, "0.2.9")] }));
+    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.yubisashi-mcp", { provideMcpServerDefinitions: () => [new Definition("Yubisashi MCP", process.execPath, [serverPath, "--workspace", root], { ELECTRON_RUN_AS_NODE: "1" }, "0.2.10")] }));
   }
 
   context.subscriptions.push(

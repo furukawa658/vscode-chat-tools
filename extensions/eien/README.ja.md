@@ -1,10 +1,24 @@
-# Eien: AIクレジットを守る夜間Copilotサーキットブレーカー
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.eien?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.eien)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-Copilotに作業を任せる一方で、AIクレジットの使いすぎを防ぐ。監視開始時に、その夜に使える厳格なAIクレジット予算を入力する。保存された `copilotCredits` が上限へ達したら、実行中のChatをキャンセルし、Eienの監視と再開操作を停止する。
+# Eien: Copilotの無人タスクを監視する
 
-処理中のまま更新が止まったチャットは継続指示で再開し、介入ごとに作業ツリーをGit参照へ残す。朝にはクレジット消費量、介入、チェックポイント、停止理由を1つのレポートで確認できる。
+Copilotへ任せた処理の停止や承認を常時見張れない開発者向けである。Eienは処理中のまま止まったチャットを再開し、Gitチェックポイントを残し、時間、介入回数、実行ごとの保存済みクレジット上限で止める。
 
-完了済みの会話には介入せず、作業ブランチや通常のGitインデックスも変更しない。
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/eien/README.md)
+
+## Quick start
+
+1. `ext install ShunsukeF.eien`でインストールし、必要ならVS Codeを再読み込みする。
+2. 信頼済みGitワークスペースを開き、`Eien: Start Overnight Monitoring`を実行する。
+3. この実行のクレジット上限を入力し、翌朝`Eien: Open Morning Report`を確認する。手動停止は`Eien: Stop Overnight Monitoring`を使う。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.96.0以降と、チェックポイント用のGitワークスペースが必要である。
+- コマンドは開始、停止、朝報告である。設定は`eien.maxHours`、`eien.idleSeconds`、`eien.maxInterventions`、`eien.autoClickApprovals`である。
+- ローカルのCopilot ChatセッションとGit作業状態を読み、チェックポイントには追跡済み・未追跡ファイルが入る。作業ツリーに機密情報を残さない。
+- クレジット上限は保存済み`copilotCredits`を読む。GitHubのリアルタイム請求残高ではないため、実行中要求分は保存前に消費されうる。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 ## できること
 

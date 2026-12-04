@@ -1,6 +1,26 @@
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.shintoghi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.shintoghi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+
 # Shintoghi: 構造が浮いたAI生成コードを見つける
 
-Shintoghiは、型検査を通っても同じフォルダーの画面・ハンドラー・サービス・テストと構造が合わないコードを、VS Code・CLI・MCPで検査するローカルガードである。
+型検査を通るが同一フォルダーの実装構造から外れたコードをレビューする開発者向けである。Shintoghiは兄弟ファイルとの相対的な外れ値を示し、実行時の正しさを断定しない。
+
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.md)
+
+> デモ素材: ShintoghiのワークフローGIFは未公開である。
+
+## Quick start
+
+1. `ext install ShunsukeF.shintoghi`でインストールし、必要ならVS Codeを再読み込みする。
+2. ワークスペースで対象ファイルを保存するか、`Shintoghi: Scan Current File`を実行する。
+3. Problems項目と参照候補を確認し、広い監査が必要な場合だけ`Shintoghi: Scan Workspace`を実行する。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.105.0以降と、対応OS・アーキテクチャの同梱ネイティブバイナリが必要である。
+- コマンドは現在ファイル、ワークスペース、直近JSONコピー、自動走査切替である。
+- 決定論的な走査はローカルで完結する。`shintoghi.enableSubagentExplanation`を有効にした外れ値だけ、VS CodeのCopilot言語モデルへファイルを送る。
+- `minReferenceFiles`未満など判定材料が不足する場合は棄権する。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 ## 3段階の検証
 

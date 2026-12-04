@@ -1,8 +1,24 @@
-# Fastmd
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.fastmd?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.fastmd)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-## Markdownを、見た目を操作しながら書く
+# Fastmd: VS Code内のビジュアルMarkdownエディタ
 
-Fastmdは、VS CodeのMarkdownファイルをブロック、表、コード、Mermaidに対応した高速ビジュアルエディタへ変える。保存結果は通常のMarkdownで、既存のGit運用を変えずに使える。必要なときはワンクリックでソース表示へ戻れる。
+通常のMarkdownファイルを保ったまま、ブロックと表を視覚的に編集したい利用者向けである。FastmdはVS Codeの同じ`.md`文書を編集し、Markdownとして保存する。
+
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/fastmd/README.md)
+
+## Quick start
+
+1. `ext install ShunsukeF.fastmd`でインストールし、必要ならVS Codeを再読み込みする。
+2. 信頼済みワークスペースで`.md`ファイルを開く。
+3. `Fastmd: Open Markdown Visually`を実行し、ソースへ戻るときは`Fastmd: Open Markdown Source`を使う。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.105.0以降が必要である。UI拡張として動作し、信頼されていないワークスペースでは利用できない。
+- コマンドはビジュアル表示とソース表示の2つで、設定キーはない。
+- MarkdownとMermaidはローカルWebview内で処理し、Fastmd自体は文書内容をリモートへ送らない。
+- 初回編集で空行など同等表現が正規化される場合がある。未対応構文は専用UIを持たない場合がある。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 ## コマンド一つで開始する
 

@@ -1,18 +1,33 @@
-# Makaseru MCP
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.makaseru-mcp?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.makaseru-mcp)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) · [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
-**Delegate the work. Keep the control.**
+![Makaseru delegates, pauses, and verifies a bounded task](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/makaseru/makaseru-workflow.gif)
 
-![Makaseru delegates, pauses, and verifies a bounded task](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/HEAD/extensions/makaseru/makaseru-workflow.gif)
+# Makaseru MCP: bounded task delegation and verification
 
-Makaseru gives GitHub Copilot Chat a Model Context Protocol (MCP) server for bounded, verifiable subagent work. Delegate a small coding task to a lightweight model, require it to pause when requirements are unclear, and check scope, evidence, and workspace state before accepting completion.
+For parent Copilot agents that delegate coding work but need explicit scope and completion evidence. Makaseru registers a task contract, lets a child agent execute or ask, and verifies file scope and criteria before reporting completion.
 
-## What's New in 0.3.0
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/makaseru/README.ja.md)
 
-- Initialize Copilot instructions and parent/worker agent definitions without overwriting existing files silently.
+## Quick start
+
+1. Install with `ext install ShunsukeF.makaseru-mcp`, reload VS Code, and approve the Makaseru MCP server when Copilot Chat requests it.
+2. Run **Makaseru MCP: Initialize Copilot Agent Rules** once, and configure `makaseru.allowedCommands` only for verification commands you intend to allow.
+3. Have the parent agent call `makaseru_dispatch_subtask`, pass only the returned child handoff prompt, then use `makaseru_complete_subtask` and the parent review tools to finish the task.
+
+## Requirements, privacy, and support
+
+- Requires VS Code 1.105.0 or later, GitHub Copilot Chat with MCP approval, and a trusted workspace.
+- Commands: **Makaseru MCP: Show Status** and **Makaseru MCP: Initialize Copilot Agent Rules**. The `makaseru.allowedCommands` setting is a comma-separated allowlist.
+- Task state, scope, evidence, and status are stored locally per workspace; optional verification commands execute in that workspace under the configured allowlist.
+- Secrets and evidence stay in the local MCP workflow, but task handoff text may be passed to another agent. Keep `parentSecret` in parent context and share only `childHandoffPrompt`.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
+
+## Current workflow safeguards
+
+- Initialize Copilot instructions and parent/worker agent definitions without silently overwriting existing files.
 - Require a reviewed implementation plan before sensitive or complex edits.
 - Run explicit, virtual three-question qualification suites and inspect local role-specific recommendations.
-- Continue through every lifecycle step with `nextStepHint` while preserving the existing parent/child tool contract.
+- Continue through each lifecycle step with `nextStepHint` while preserving the parent/child tool contract.
 
 ## Why Makaseru?
 
@@ -32,7 +47,7 @@ Makaseru enforces a **Contract -> Execute or Ask -> Verify** lifecycle. The pare
 
 Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of completing it automatically.
 
-## Quick Start
+## Detailed setup
 
 1. Install the extension from the VS Code Marketplace, or open Quick Open (`Ctrl+P` / `Cmd+P`) and run:
 

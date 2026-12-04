@@ -7,8 +7,8 @@ const extensionSource = readFileSync(join(import.meta.dir, "..", "src", "yubisas
 const pack = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "pack", "package.json"), "utf8"));
 
 describe("Yubisashi package contract", () => {
-  test("0.2.9のMCP・C#・限定実行を公開マニフェストへ登録する", () => {
-    expect(manifest.version).toBe("0.2.9");
+  test("0.2.10のMCP・C#・限定実行を公開マニフェストへ登録する", () => {
+    expect(manifest.version).toBe("0.2.10");
     expect(extensionSource).toContain(`}, "${manifest.version}")`);
     expect(manifest.activationEvents).toContain("onLanguage:csharp");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.yubisashi-mcp");
@@ -19,7 +19,7 @@ describe("Yubisashi package contract", () => {
   });
 
   test("Power PackがYubisashiとWazaを含み新しいVS Code要件を使う", () => {
-    expect(pack.version).toBe("0.5.4");
+    expect(pack.version).toBe("0.5.5");
     expect(pack.extensionPack).toContain("ShunsukeF.yubisashi");
     expect(pack.extensionPack).toContain("ShunsukeF.waza");
     expect(pack.engines.vscode).toBe("^1.105.0");

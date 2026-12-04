@@ -1,24 +1,24 @@
-# Fastmd - Fast Visual Markdown Editor
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.fastmd?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.fastmd)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+# Fastmd: visual Markdown editor in VS Code
+
+For writers and developers who want visual block editing without replacing normal Markdown files. Fastmd edits the active `.md` document and writes Markdown back to the same VS Code document.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/fastmd/README.ja.md)
 
 ## Quick start
 
-```text
-ext install ShunsukeF.fastmd
-```
+1. Install with `ext install ShunsukeF.fastmd` and reload VS Code if prompted.
+2. Open a `.md` file in a trusted workspace.
+3. Run **Fastmd: Open Markdown Visually**; use **Fastmd: Open Markdown Source** to return to source editing.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Fastmd: Open Markdown Visually**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.105.0 or later
-- A trusted workspace; untrusted workspaces are not supported.
-- Extension host preference: ui.
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+- Requires VS Code 1.105.0 or later. The extension is UI-hosted and does not support untrusted workspaces.
+- Commands: **Fastmd: Open Markdown Visually** and **Fastmd: Open Markdown Source**. It contributes no settings.
+- Markdown is parsed and serialized locally through the bundled WebAssembly core; document content is not sent to a remote service by Fastmd.
+- Mermaid runs in a restricted Webview. The first visual edit may normalize equivalent Markdown, and unsupported syntax may not have a dedicated visual control.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Edit Markdown visually with blocks, tables, code, and live Mermaid while keeping a normal `.md` file.
 

@@ -1,23 +1,25 @@
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.vscode-chat-tools-pack?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.vscode-chat-tools-pack)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+
 # Copilot Chat Power Pack
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+For Copilot Chat users who want the coordinated workflow extensions installed together. The pack installs eight extensions for context handoff, overnight monitoring, reusable rules, delegation, review, testing, navigation, and skill compilation.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.ja.md)
+
+> Demo media: no pack-level workflow GIF is published yet.
 
 ## Quick start
 
-```text
-ext install ShunsukeF.vscode-chat-tools-pack
-```
+1. Install with `ext install ShunsukeF.vscode-chat-tools-pack` and reload VS Code if prompted.
+2. Open a trusted workspace and confirm the included extensions are installed and enabled.
+3. Open each extension's documented command or view; configure or disable the extensions independently.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the extension's view or command from the Command Palette.
+## Requirements, privacy, and support
 
-Use the extension pack when you want all eight Copilot Chat workflow extensions installed together.
-
-## Requirements and support
-
-- VS Code 1.105.0 or later
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+- Requires VS Code 1.105.0 or later.
+- This extension pack contributes no commands or settings of its own. Each bundled extension has its own requirements and configuration.
+- The pack itself contains no code or data processing. Privacy behavior belongs to each included extension and is documented on its Marketplace page.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Keep Copilot work moving: preserve context, resume stalled tasks, automate workflows, validate code, test boundaries, and turn repeatable work into reusable agent skills.
 
@@ -25,7 +27,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 
 | Extension | Role | What it solves | Key safeguard |
 | :--- | :--- | :--- | :--- |
-| **Tsugi** | Context handoff | Shows live context usage and carries work into a fresh chat. | Uses no extra model tokens and never auto-sends prompts. |
+| **Tsugi** | Context handoff | Shows live context usage and carries work into a fresh chat. | Handoff prompts remain unsent for review; split analysis asks before model use. |
 | **Ne** | Reusable rules | Turns repeated corrections into reviewed Copilot instructions. | Includes review and rollback. |
 | **Eien** | Overnight control | Resumes stalled chats and enforces an AI credit limit. | Keeps rollback-ready Git checkpoints. |
 | **Makaseru MCP** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |

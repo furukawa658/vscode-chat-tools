@@ -1,26 +1,26 @@
-# Block Move
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.block-move?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.block-move)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-[Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+# Block Move: structural YAML and JSONC reordering
+
+For developers who reorder YAML sequence items or JSON/JSONC array elements while preserving their attached text. Block Move moves the parsed structural block in the normal editor instead of changing individual lines manually.
+
+[日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/block-move/README.ja.md)
+
+> Demo media: no workflow GIF is published for Block Move yet.
 
 ## Quick start
 
-```text
-ext install ShunsukeF.block-move
-```
+1. Install with `ext install ShunsukeF.block-move` and reload VS Code if prompted.
+2. Open a YAML, JSON, or JSONC file in a trusted workspace and place the cursor inside a supported block.
+3. Press `Alt+Up` or `Alt+Down`, or run **Block Move: Move Structural Block Up/Down**.
 
-1. Install the extension and reload VS Code if prompted.
-2. Open a workspace and complete any VS Code trust or tool-approval prompt shown for this extension.
-3. Open the Command Palette and run **Block Move: Move Structural Block Up**.
+## Requirements, privacy, and support
 
-
-## Requirements and support
-
-- VS Code 1.105.0 or later
-- A trusted workspace; untrusted workspaces are not supported.
-- Extension host preference: ui.
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
-
-![Block Move](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/block-move/icon.png)
+- Requires VS Code 1.105.0 or later, is UI-hosted, and does not support untrusted workspaces.
+- Commands and default shortcuts: move up/down with `Alt+Up` and `Alt+Down`. It contributes no settings.
+- Parsing and edits run locally. If the cursor is outside a supported structural block, VS Code's standard line-move command remains the fallback.
+- Invalid input is not changed; unsupported structures and formatting remain normal source text for manual editing.
+- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Move YAML sequence items and JSON/JSONC array blocks directly in the normal VS Code text editor. Comments and formatting stay attached to the text they describe, and the result remains a normal file with standard Undo and Git diff behavior.
 

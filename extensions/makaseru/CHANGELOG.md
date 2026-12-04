@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Refresh the Marketplace README, Japanese guide, and release metadata.
+
 ## 0.3.1
 
 - Align the Marketplace package, MCP provider, and server-advertised version.

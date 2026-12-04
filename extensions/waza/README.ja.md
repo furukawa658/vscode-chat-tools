@@ -1,8 +1,26 @@
-# Waza - One-Click Skill Compiler
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.waza?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.waza)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.waza) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/waza/LICENSE)
 
-[English](README.md)
+![Wazaのワークフローデモ](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/waza/assets/waza-demo.gif)
 
-Wazaは、明示的に選んだチャット記録や作業メモと現在のGit差分から、再利用できるAgent Skillを作るVS Code拡張機能である。生成する`SKILL.md`、決定的な実行スクリプト、テスト定義を保存前に確認できる。
+# Waza: 作業記録からAgent Skillを生成する
+
+明示的に選んだ作業記録とGit差分を、再利用できるSkillへ変えたいCopilot利用者向けである。Wazaは生成物をプレビューし、スクリプトを検証し、確認後だけ保存する。
+
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/waza/README.md)
+
+## Quick start
+
+1. `ext install ShunsukeF.waza`でインストールし、必要ならVS Codeを再読み込みする。
+2. 信頼済みワークスペースで`Waza: Compile Workflow to Skill`を実行する。
+3. 入力、伏せ字件数、生成プレビュー、検証結果を確認し、問題なければ`Save validated skill`を選ぶ。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.102.0以降が必要である。UI拡張として動作し、未信頼ワークスペースでは利用できない。
+- コマンドは`Waza: Compile Workflow to Skill`と`Waza: Try Last Skill`である。設定は`waza.preferredRuntime`、`waza.maxInputCharacters`、`waza.showRiskWarnings`である。
+- 非公開Copilotストレージを自動走査しない。明示的に選んだ入力とGit差分を、確認後にだけ選択中のVS Code言語モデルへ送る。
+- 伏せ字は完全を保証しない。生成ファイルはローカルに残り、プレビューと検証後にだけ保存する。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: Apache-2.0。
 
 ## 主な機能
 

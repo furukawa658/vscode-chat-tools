@@ -1,8 +1,24 @@
-# Ne: 同じ修正指示を、次のルールへ
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ne-memory?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ne-memory)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-「そうじゃなくて」「前も言ったけど」。毎回のチャットで同じやり取りを繰り返すなら、Neが過去のセッションから修正パターンを見つけ、具体的なルール案にする。5秒の確認時間で内容を見直し、編集・取り消し・保存先変更・統合先の選択もできる。
+# Ne: 繰り返す修正指示を再利用できるルールにする
 
-繰り返し打つ指示を、一度確認すれば再利用できる知識へ変える。
+複数チャットで同じ指示を何度も書くCopilot利用者向けである。Neは繰り返し修正を見つけ、実行可能なルール案を作り、確認、編集、統合、登録、取り消しを可能にする。
+
+[English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ne-memory/README.md)
+
+## Quick start
+
+1. `ext install ShunsukeF.ne-memory`でインストールし、必要ならVS Codeを再読み込みする。
+2. 信頼済みワークスペースを開き、`Ne: Measure Repeated Corrections`を実行する。
+3. `Ne: Analyze Corrections and Save a Rule`を実行し、モデル送信とルール登録を確認する。
+
+## 要件、プライバシー、サポート
+
+- VS Code 1.96.0以降が必要である。
+- コマンドは`Ne: Measure Repeated Corrections`、`Ne: Analyze Corrections and Save a Rule`、`Ne: Undo a Saved Rule`である。旧`ne.scope`は互換用で、新規設定は`ne.scanAllWorkspaces`を使う。
+- ローカルのチャット保存ファイルを走査する。選んだ修正例は確認後にだけVS Codeの言語モデルへ送る。
+- ルールは全体メモリまたは最初のワークスペースの`.github/copilot-instructions.md`へ書き、Neが登録した範囲だけ取り消せる。
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 ## コマンド
 
