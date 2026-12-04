@@ -1,54 +1,79 @@
-# Mempressor
+# Mempressor - VS Code向けWindowsメモリ・RAM最適化
 
-## VS Codeの重さを、クリック一回でリセットする
+[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![License](https://img.shields.io/github/license/furukawa658/vscode-chat-tools)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-VS Codeが重くなったと感じたら、Mempressorで現在のウィンドウの使用中でない常駐ページをWindowsへ返せる。エディターを閉じず、拡張ホストやVS Codeを再起動せず、そのまま作業を続けられる。
+タブやワークスペースを閉じず、VS Codeを再起動せずに、Windowsの常駐メモリ圧力をワンクリックで下げる。
 
-## 10秒で試せる
+言語サーバーがRAMを使い続け、長時間利用後のVS Codeが重くなったときに使う。デバッグ状態、ターミナル、開いているファイルを維持したまま、Windowsへ非アクティブなページの返却を要求する。
+
+## 10秒で試す
 
 1. WindowsへMempressorをインストールする。
-2. ステータスバーでVS Codeのワーキングセットを確認する。
-3. メモリ表示をクリックし、現在のウィンドウを圧縮する。
+2. ステータスバーのworking set表示を確認する。
+3. メモリ表示をクリックする。
+4. 実際に解放した量を5秒間表示し、マウスホバーで大きいプロセス上位5件を確認する。
 
-初期状態の手動モードでは、追加設定は不要である。
+自動圧縮は既定で無効である。まず手動モードで動作を確認する。
 
-## 導入する理由
+## 0.1.4で追加した機能
 
-- **ワンクリック圧縮**: エディターを閉じずに現在のVS Codeウィンドウを整理する
-- **常時メモリ表示**: ステータスバーでワーキングセットを確認する
-- **軽量なネイティブ処理**: 小型RustヘルパーからWindows `EmptyWorkingSet` APIを呼び出す
-- **安全側の既定値**: 初期状態では現在のVS Codeウィンドウだけを対象にする
-- **任意の自動実行**: メモリ閾値またはウィンドウ非アクティブ化で圧縮する
-- **重複実行の防止**: クールダウンとウィンドウ間ロックで連続実行を防ぐ
-- **結果を確認できるログ**: 実行結果とアクセス拒否を出力ログで確認する
+- **解放結果の強調表示**: Windowsが実際に返却した量をステータスバーへ表示
+- **プロセス内訳**: working setが大きいプロセスを最大5件表示
+- **Smart Idle**: エディター選択、文書、ターミナルに活動がない時間が続いた場合だけ圧縮
+- **安全な既定値**: 自動処理はすべて無効で、クールダウンを共有
 
-## 動作モード
+解放量はVS Codeの利用状況とWindowsのメモリ管理に依存する。固定量の解放を保証しない。
 
-既定は手動である。まずは手動圧縮を試し、必要な場合だけ次の自動モードを有効にする。
+## モード
 
-- **現在のウィンドウ**: 推奨する安全側の範囲
-- **全VS Codeウィンドウ**: 実行中の全プロセスを対象にする場合だけ使用
-- **閾値モード**: ワーキングセットが指定MBを超えたときに実行
-- **非アクティブモード**: ウィンドウが指定秒数フォーカスを失った後に実行
+| モード | 既定 | 用途 |
+| --- | --- | --- |
+| 手動 | 有効 | 重くなったときにステータスバーをクリック |
+| しきい値 | 無効 | `mempressor.autoCompressThresholdMb` 到達時に圧縮 |
+| 非フォーカス | 無効 | `mempressor.blurDelaySeconds` の間フォーカスがない場合に圧縮 |
+| Smart Idle | 無効 | `mempressor.idleDelaySeconds` の間エディター活動がない場合に圧縮 |
+
+## 動作
+
+小さなWindowsネイティブヘルパーから、選択したVS Codeプロセスツリーへ `EmptyWorkingSet` を実行する。エディターと子プロセスは停止しない。プロセス名、PID、working set、実行前後、解放量は実測値として返す。
+
+プロセス終了、Extension Host再起動、タブ終了、JavaScriptヒープ縮小、ウィンドウ再読み込みは行わない。
 
 ## コマンド
 
-- `Mempressor: Compress VS Code Working Set`
-- `Mempressor: Refresh Memory Status`
-- `Mempressor: Show Status Log`
+- `Mempressor: Compress VS Code Working Set`: 直ちに実測して圧縮
+- `Mempressor: Refresh Memory Status`: ステータスとプロセス内訳を更新
+- `Mempressor: Show Status Log`: 実行結果とエラーをOutputへ表示
 
-## 重要な動作
+## 設定
 
-Mempressorはプロセスの終了、拡張ホストの再起動、エディターの終了、ヒープの解放を行わない。Windowsへ未使用の常駐ページ返却を依頼するため、OSは必要になった時点で再びメモリを読み込む。頻繁に実行するとページフォールトと一時的な停止を招く可能性がある。
+| 設定 | 既定 | 内容 |
+| --- | --- | --- |
+| `mempressor.enabled` | `true` | 監視とworking set操作を有効化 |
+| `mempressor.scope` | `currentWindow` | 現在ウィンドウ。`all` は必要な場合だけ指定 |
+| `mempressor.pollingIntervalSeconds` | `15` | 表示更新間隔。最小5秒 |
+| `mempressor.autoCompressThresholdMb` | `0` | しきい値。0で無効 |
+| `mempressor.trimOnWindowBlur` | `false` | 非フォーカス時の圧縮 |
+| `mempressor.blurDelaySeconds` | `3` | 非フォーカス待機時間 |
+| `mempressor.trimOnIdle` | `false` | Smart Idleを有効化 |
+| `mempressor.idleDelaySeconds` | `180` | Smart Idle待機時間。最小30秒 |
+| `mempressor.cooldownSeconds` | `300` | 自動処理間の待機時間 |
+| `mempressor.showNotifications` | `true` | 自動処理の結果とエラー通知 |
 
-自動圧縮は既定で無効である。長めのポーリング間隔とクールダウンを使うことを推奨する。
+## 重要なトレードオフ
+
+Windowsは必要時に返却済みページを再び読み込む。頻繁または過度な圧縮はページフォールトを増やし、一時的な停止を招く場合がある。アイドル時間、ポーリング、クールダウンは長めに設定する。停止が気になる場合は自動処理を無効化し、手動実行へ戻す。
 
 ## 要件
 
 - Windows 10またはWindows 11
 - x64またはarm64版VS Code
 
+macOS、Linux、Remote Workspace、WSL Extension Hostは対象外である。
+
 ## プライバシー
 
-Mempressorはローカルで動作し、外部へデータを送信しない。VS CodeプロセスツリーのPID、親PID、実行ファイル名、ワーキングセット値だけを読む。文書、ソースコード、コマンドライン、環境変数、ネットワーク通信は参照しない。
+Mempressorはローカルでのみ動作し、データを外部送信しない。VS CodeプロセスツリーのPID、親PID、実行ファイル名、working setだけを読み取る。ソースコード、文書内容、コマンドライン、環境変数、ネットワーク活動は読み取らない。
 

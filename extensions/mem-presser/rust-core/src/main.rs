@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::env;
 use std::ffi::OsString;
 use std::fs::OpenOptions;
@@ -5,7 +6,7 @@ use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::OsStringExt;
 use std::process::ExitCode;
 use fs2::FileExt;
-use mem_presser::{MemoryResult, ProcessRecord, Scope, select_processes};
+use mem_presser::{MemoryResult, ProcessMemory, ProcessRecord, Scope, select_processes, top_processes};
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
 use windows_sys::Win32::System::ProcessStatus::{EmptyWorkingSet, K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
@@ -44,9 +45,11 @@ fn working_set_bytes(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<u
     (K32GetProcessMemoryInfo(handle, &mut counters, counters.cb) != 0).then_some(counters.WorkingSetSize as u64)
 } }
 
-fn selected_pids(scope: Scope) -> Vec<u32> {
+fn selected_processes(scope: Scope) -> Vec<ProcessRecord> {
+    let snapshot = process_snapshot();
     let current = unsafe { GetCurrentProcessId() };
-    select_processes(&process_snapshot(), current, scope).into_iter().filter(|pid| *pid != current).collect()
+    let selected: std::collections::HashSet<u32> = select_processes(&snapshot, current, scope).into_iter().filter(|pid| *pid != current).collect();
+    snapshot.into_iter().filter(|process| selected.contains(&process.pid)).collect()
 }
 
 fn open_handles(pids: &[u32], access: u32) -> Vec<(u32, windows_sys::Win32::Foundation::HANDLE)> {
@@ -70,14 +73,17 @@ fn run(operation: &str, scope: Scope) -> Result<MemoryResult, String> {
 }
 
 fn run_with_handles(operation: &str, scope: Scope) -> Result<MemoryResult, String> {
-    let pids = selected_pids(scope);
+    let selected = selected_processes(scope);
+    let pids: Vec<u32> = selected.iter().map(|process| process.pid).collect();
+    let executables: HashMap<u32, String> = selected.into_iter().map(|process| (process.pid, process.executable)).collect();
     let access = if operation == "trim" { PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SET_QUOTA } else { PROCESS_QUERY_LIMITED_INFORMATION };
     let handles = open_handles(&pids, access);
-    let before_values: Vec<u64> = handles.iter().filter_map(|(_, handle)| working_set_bytes(*handle)).collect();
-    let before = before_values.iter().sum();
+    let before_values: Vec<(u32, u64)> = handles.iter().filter_map(|(pid, handle)| working_set_bytes(*handle).map(|bytes| (*pid, bytes))).collect();
+    let before = before_values.iter().map(|(_, bytes)| bytes).sum();
     if operation == "status" {
+        let processes = top_processes(before_values.iter().filter_map(|(pid, bytes)| executables.get(pid).map(|executable| ProcessMemory { pid: *pid, executable: executable.clone(), working_set_bytes: *bytes })).collect(), 5);
         close_handles(&handles);
-        return Ok(MemoryResult { schema_version: 1, operation: operation.into(), scope: scope.as_str().into(), process_count: pids.len(), successful_count: before_values.len(), denied_count: pids.len().saturating_sub(before_values.len()), before_working_set_bytes: before, after_working_set_bytes: before, reclaimed_bytes: 0 });
+        return Ok(MemoryResult { schema_version: 2, operation: operation.into(), scope: scope.as_str().into(), process_count: pids.len(), successful_count: before_values.len(), denied_count: pids.len().saturating_sub(before_values.len()), before_working_set_bytes: before, after_working_set_bytes: before, reclaimed_bytes: 0, processes });
     }
 
     let mut before_by_handle = Vec::new();
@@ -91,14 +97,20 @@ fn run_with_handles(operation: &str, scope: Scope) -> Result<MemoryResult, Strin
         }
     }
     std::thread::sleep(std::time::Duration::from_millis(100));
-    let (after, comparable_before) = before_by_handle.iter().fold((0u64, 0u64), |(after_total, before_total), (_, handle, before_bytes)| {
-        match working_set_bytes(*handle) {
-            Some(after_bytes) => (after_total.saturating_add(after_bytes), before_total.saturating_add(*before_bytes)),
-            None => (after_total, before_total),
+    let mut after = 0u64;
+    let mut comparable_before = 0u64;
+    let mut measured = Vec::new();
+    for (pid, handle, before_bytes) in &before_by_handle {
+        if let Some(after_bytes) = working_set_bytes(*handle) {
+            after = after.saturating_add(after_bytes);
+            comparable_before = comparable_before.saturating_add(*before_bytes);
+            if let Some(executable) = executables.get(pid) {
+                measured.push(ProcessMemory { pid: *pid, executable: executable.clone(), working_set_bytes: after_bytes });
+            }
         }
-    });
+    }
     close_handles(&handles);
-    Ok(MemoryResult { schema_version: 1, operation: operation.into(), scope: scope.as_str().into(), process_count: pids.len(), successful_count: successful, denied_count: pids.len().saturating_sub(successful), before_working_set_bytes: comparable_before, after_working_set_bytes: after, reclaimed_bytes: comparable_before.saturating_sub(after) })
+    Ok(MemoryResult { schema_version: 2, operation: operation.into(), scope: scope.as_str().into(), process_count: pids.len(), successful_count: successful, denied_count: pids.len().saturating_sub(successful), before_working_set_bytes: comparable_before, after_working_set_bytes: after, reclaimed_bytes: comparable_before.saturating_sub(after), processes: top_processes(measured, 5) })
 }
 
 fn main() -> ExitCode {
