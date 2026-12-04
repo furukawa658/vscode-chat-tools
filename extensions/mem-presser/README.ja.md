@@ -1,7 +1,7 @@
 # Mempressor - VS Code向けWindowsメモリ・RAM最適化
 
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.mem-presser)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.mem-presser.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
+[![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mem-presser.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
 [![License](https://img.shields.io/github/license/furukawa658/vscode-chat-tools)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 タブやワークスペースを閉じず、VS Codeを再起動せずに、Windowsの常駐メモリ圧力をワンクリックで下げる。

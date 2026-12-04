@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.block-move?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.block-move)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.block-move.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.block-move.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 # Block Move: YAMLとJSONCの構造ブロックを移動する
 

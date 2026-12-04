@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.yubisashi?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.yubisashi)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.yubisashi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.yubisashi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 # Yubisashi: exact boundary coverage and drift checks
 

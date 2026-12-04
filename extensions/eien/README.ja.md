@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.eien?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.eien)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.eien.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.eien.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 # Eien: Copilotの無人タスクを監視する
 

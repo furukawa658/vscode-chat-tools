@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ne-memory?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![Installs](https://img.shields.io/visual-studio-marketplace/i/ShunsukeF.ne-memory)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ne-memory.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ne-memory.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
 # Ne: 繰り返す修正指示を再利用できるルールにする
 

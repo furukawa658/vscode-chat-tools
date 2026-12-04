@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { binaryFileName, runVerdict } from "../src/shintoghi/runtime";
@@ -11,9 +11,12 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("Shintoghi native runtime", () => {
   test("selects a platform-specific binary", () => {
+    const manifest = JSON.parse(readFileSync(join(extensionRoot, "package.json"), "utf8"));
+    const cargoManifest = readFileSync(join(extensionRoot, "rust-core", "Cargo.toml"), "utf8");
     expect(binaryFileName("win32", "x64")).toBe("shintoghi-win32-x64.exe");
     expect(binaryFileName("darwin", "arm64")).toBe("shintoghi-darwin-arm64");
     expect(binaryFileName("linux", "x64")).toBe("shintoghi-linux-x64");
+    expect(cargoManifest).toContain(`version = "${manifest.version}"`);
   });
 
   test("converts an outlier exit code into a structured verdict", async () => {

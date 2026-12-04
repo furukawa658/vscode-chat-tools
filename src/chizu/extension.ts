@@ -63,7 +63,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           CHIZU_BRIDGE_PORT: String(port),
           CHIZU_BRIDGE_TOKEN: token,
         },
-        "0.1.0",
+        "0.1.8",
       ));
     },
   };
