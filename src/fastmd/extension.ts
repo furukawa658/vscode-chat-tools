@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { matchesImageSignature, supportedImageExtension } from "./clipboard";
+import { computeLineHunks, externalBlockChanges, ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
 import { normalizeZoom } from "./theme";
 import { FastmdBlock, FastmdCore } from "./wasm";
@@ -21,6 +22,16 @@ interface FastmdInitialState {
   blocks: FastmdBlock[];
   zoom: number;
   tableLayouts: Record<string, TableLayoutState>;
+  gitHunks: LineHunk[];
+}
+
+interface GitRepository {
+  rootUri: vscode.Uri;
+  show(ref: string, path: string): Promise<string>;
+}
+
+interface GitApi {
+  getRepository(resource: vscode.Uri): GitRepository | undefined;
 }
 
 interface FastmdState {
@@ -32,6 +43,7 @@ interface FastmdState {
   renderedWaiters: Set<(metrics: FastmdRenderMetrics) => void>;
   benchmarkWaiters: Set<() => void>;
   panel: vscode.WebviewPanel;
+  lastBlocks: FastmdBlock[];
 }
 
 class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
@@ -69,6 +81,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       renderedWaiters: new Set(),
       benchmarkWaiters: new Set(),
       panel: webviewPanel,
+      lastBlocks: [],
     };
     this.states.set(key, state);
     webviewPanel.onDidDispose(() => {
@@ -151,6 +164,35 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       }
       return;
     }
+    if (message.type === "revertGitBlock") {
+      if (message.revision !== document.version || !Number.isInteger(message.blockIndex)) return;
+      const hunks = await this.gitHunks(document);
+      const blocks = this.getBlocks(document, state);
+      const block = blocks[message.blockIndex ?? -1];
+      if (!block) return;
+      const matched = hunks.filter((hunk) => hunkOverlapsBlock(hunk, block));
+      if (matched.length === 0) return;
+      const edit = new vscode.WorkspaceEdit();
+      for (const hunk of matched.sort((left, right) => right.startLine - left.startLine)) {
+        const start = new vscode.Position(Math.max(0, hunk.startLine), 0);
+        const end = hunk.endLine >= hunk.startLine && hunk.endLine < document.lineCount
+          ? document.lineAt(hunk.endLine).rangeIncludingLineBreak.end
+          : start;
+        const replacement = hunk.originalText.length > 0 ? `${hunk.originalText}\n` : "";
+        edit.replace(document.uri, new vscode.Range(start, end), replacement);
+      }
+      state.applying = true;
+      try {
+        if (!await vscode.workspace.applyEdit(edit)) throw new Error("VS Code rejected the block revert.");
+        await this.sendDocument(document, state, "gitReverted");
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        await state.panel.webview.postMessage({ type: "updateError", detail });
+      } finally {
+        state.applying = false;
+      }
+      return;
+    }
     if (message.type === "saveZoom") {
       const zoom = normalizeZoom(message.zoom ?? Number.NaN);
       if (zoom !== undefined) await this.context.workspaceState.update(FastmdEditorProvider.zoomStateKey, zoom);
@@ -211,8 +253,13 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       state.revision = document.version;
       const key = document.uri.toString();
       this.blockCache.delete(key);
-      this.blockCache.set(key, { version: document.version, blocks: message.blocks });
-      await state.panel.webview.postMessage({ type: "applied", revision: document.version });
+      state.lastBlocks = this.getBlocks(document, state);
+      await state.panel.webview.postMessage({
+        type: "applied",
+        revision: document.version,
+        blocks: state.lastBlocks,
+        gitHunks: await this.gitHunks(document),
+      });
       for (const resolve of state.benchmarkWaiters) resolve();
       state.benchmarkWaiters.clear();
     } catch (error) {
@@ -228,11 +275,13 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     const blocks = this.getBlocks(document, state);
     const savedZoom = this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1);
     const tableLayouts = this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {});
+    state.lastBlocks = blocks;
     return {
       revision: document.version,
       blocks,
       zoom: normalizeZoom(savedZoom) ?? 1,
       tableLayouts,
+      gitHunks: await this.gitHunks(document),
     };
   }
 
@@ -250,13 +299,36 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     return blocks;
   }
 
+  private async gitHunks(document: vscode.TextDocument): Promise<LineHunk[]> {
+    const extension = vscode.extensions.getExtension("vscode.git");
+    if (!extension) return [];
+    try {
+      const apiContainer = extension.isActive ? extension.exports : await extension.activate();
+      const api = (apiContainer.getAPI?.(1) as GitApi | undefined);
+      const repository = api?.getRepository(document.uri);
+      if (!repository) return [];
+      const repositoryPath = relative(repository.rootUri.fsPath, document.uri.fsPath).replaceAll("\\", "/");
+      const headText = await repository.show("HEAD", repositoryPath);
+      return computeLineHunks(headText, document.getText());
+    } catch {
+      return [];
+    }
+  }
+
   private async sendDocument(document: vscode.TextDocument, state: FastmdState, type: string): Promise<void> {
     if (!this.core) return;
     state.revision = document.version;
+    const blocks = this.getBlocks(document, state);
+    const externalChanges: ExternalBlockChange[] = type === "documentChanged"
+      ? externalBlockChanges(state.lastBlocks, blocks)
+      : [];
+    state.lastBlocks = blocks;
     await state.panel.webview.postMessage({
       type,
       revision: document.version,
-      blocks: this.getBlocks(document, state),
+      blocks,
+      externalChanges,
+      gitHunks: await this.gitHunks(document),
       zoom: normalizeZoom(this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1)) ?? 1,
       tableLayouts: this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {}),
     });

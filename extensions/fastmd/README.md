@@ -47,6 +47,8 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Code-friendly blocks**: preserve language labels and natural Tab indentation
 - **Find in document**: search with `Ctrl/Cmd+F` and move through highlighted matches
 - **Long document navigation**: fold heading sections, focus the active section, and jump through the live outline minimap
+- **Review external edits in place**: accept or undo blocks changed by AI tools or another editor without leaving Fastmd
+- **Block-level Git review**: inspect a changed-block gutter and revert its current HEAD diff range without running a Git command
 - **Live Mermaid diagrams**: edit source and preview together, then use Auto-Fit for long labels and wide diagrams
 - **Fast reordering**: drag blocks or use the built-in move controls
 
