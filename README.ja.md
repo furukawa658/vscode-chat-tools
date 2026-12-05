@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Copilot Chatと日常の文書作業が途切れる場面を、14個の拡張機能でつなぐ。
+Copilot Chatと日常の文書作業が途切れる場面を、15個の拡張機能でつなぐ。
 
-Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・WazaはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には作業をつなぐ8つをまとめて導入できる。
+Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・JA Biz Lint・WazaはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には作業をつなぐ9つをまとめて導入できる。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
@@ -14,9 +14,10 @@ Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・Waza�
 | [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
 | [Chizu MCP](extensions/chizu/README.md) | VS Codeの地図・型・呼び出し元・依存関係を使い、影響を確認してから安全に変更する |
+| [JA Biz Lint](extensions/ja-biz-lint/README.ja.md) | 日本語ビジネス文書の読みづらさをローカル診断し、VS CodeとMCPへ修正候補を返す |
 | [Waza](extensions/waza/README.ja.md) | 選んだ作業記録とGit差分から、確認と検証を経たAgent Skillを作る |
 | [Fastmd](extensions/fastmd/README.ja.md) | ブロック、表、コード、Mermaidを直接編集しながら通常のMarkdownファイルを保持する |
-| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 作業をつなぐ8つの拡張機能をまとめて導入する |
+| [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | 作業をつなぐ9つの拡張機能をまとめて導入する |
 
 ## 開発
 

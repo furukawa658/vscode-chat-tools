@@ -1,0 +1,4 @@
+src/**
+rust-core/**
+.vscode/**
+icon-source.jpg

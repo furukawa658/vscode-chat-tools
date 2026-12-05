@@ -17,6 +17,7 @@ on:
           - yubisashi
           - shitatame
           - chizu
+          - ja-biz-lint
           - fastmd
           - waza
           - mem-presser
@@ -70,6 +71,53 @@ jobs:
           name: shintoghi-binary-${{ matrix.target }}
           path: artifact/${{ matrix.asset }}
           if-no-files-found: error
+  build-ja-biz-lint:
+    if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: ja-biz-lint-linux-x64
+            executable: ja-biz-lint
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            asset: ja-biz-lint-linux-arm64
+            executable: ja-biz-lint
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: ja-biz-lint-darwin-x64
+            executable: ja-biz-lint
+          - os: macos-15
+            target: aarch64-apple-darwin
+            asset: ja-biz-lint-darwin-arm64
+            executable: ja-biz-lint
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: ja-biz-lint-win32-x64.exe
+            executable: ja-biz-lint.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross compiler
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: sudo apt-get update && sudo apt-get install --yes gcc-aarch64-linux-gnu
+      - run: rustup target add ${{ matrix.target }}
+      - name: Test and build Rust core
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        shell: bash
+        run: |
+          cargo test --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
+          cargo build --release --target ${{ matrix.target }} --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
+          mkdir -p artifact
+          cp extensions/ja-biz-lint/rust-core/target/${{ matrix.target }}/release/${{ matrix.executable }} artifact/${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ja-biz-lint-binary-${{ matrix.target }}
+          path: artifact/${{ matrix.asset }}
+          if-no-files-found: error
   build-mem-presser:
     if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
     strategy:
@@ -101,8 +149,8 @@ jobs:
           path: artifact/mem-presser-win32-${{ matrix.arch }}.exe
           if-no-files-found: error
   publish:
-    needs: [build-shintoghi, build-mem-presser]
-    if: ${{ always() && (needs.build-shintoghi.result == 'success' || needs.build-shintoghi.result == 'skipped') && (needs.build-mem-presser.result == 'success' || needs.build-mem-presser.result == 'skipped') }}
+    needs: [build-shintoghi, build-ja-biz-lint, build-mem-presser]
+    if: ${{ always() && (needs.build-shintoghi.result == 'success' || needs.build-shintoghi.result == 'skipped') && (needs.build-ja-biz-lint.result == 'success' || needs.build-ja-biz-lint.result == 'skipped') && (needs.build-mem-presser.result == 'success' || needs.build-mem-presser.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +161,12 @@ jobs:
           path: extensions/shintoghi/bin
           merge-multiple: true
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
+        with:
+          pattern: ja-biz-lint-binary-*
+          path: extensions/ja-biz-lint/bin
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
         if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
         with:
           pattern: mem-presser-binary-*
@@ -120,6 +174,8 @@ jobs:
           merge-multiple: true
       - run: chmod +x extensions/shintoghi/bin/shintoghi-linux-* extensions/shintoghi/bin/shintoghi-darwin-*
         if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
+      - run: chmod +x extensions/ja-biz-lint/bin/ja-biz-lint-linux-* extensions/ja-biz-lint/bin/ja-biz-lint-darwin-*
+        if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
       - uses: oven-sh/setup-bun@v2
       - uses: mlugg/setup-zig@v2
         with:
@@ -127,6 +183,7 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: bun install --frozen-lockfile
       - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
+      - run: cargo test --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
       - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
       - run: bun run build
       - run: bun test
@@ -138,6 +195,16 @@ jobs:
           test -x extensions/shintoghi/bin/shintoghi-darwin-x64
           test -x extensions/shintoghi/bin/shintoghi-darwin-arm64
           test -f extensions/shintoghi/bin/shintoghi-win32-x64.exe
+      - name: Verify JA Biz Lint native package contents
+        if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
+        run: |
+          test -x extensions/ja-biz-lint/bin/ja-biz-lint-linux-x64
+          test -x extensions/ja-biz-lint/bin/ja-biz-lint-linux-arm64
+          test -x extensions/ja-biz-lint/bin/ja-biz-lint-darwin-x64
+          test -x extensions/ja-biz-lint/bin/ja-biz-lint-darwin-arm64
+          test -f extensions/ja-biz-lint/bin/ja-biz-lint-win32-x64.exe
+          files=$(cd extensions/ja-biz-lint && ../../node_modules/.bin/vsce ls)
+          grep -q '^bin/ja-biz-lint-win32-x64.exe$' <<< "$files"
       - name: Verify Mempressor native package contents
         if: ${{ inputs.extension == 'mem-presser' || inputs.extension == 'all' }}
         run: |
@@ -153,7 +220,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd waza mem-presser block-move editor-pack pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu ja-biz-lint fastmd waza mem-presser block-move editor-pack pack"
           else
             targets="$TARGET_EXTENSION"
           fi
@@ -163,6 +230,25 @@ jobs:
             fi
             if [ "$e" != "waza" ]; then
               cp LICENSE extensions/$e/LICENSE
+            fi
+            if [ "$e" = "ja-biz-lint" ]; then
+              binary_stash="tmp/ja-biz-lint-publish"
+              mkdir -p "$binary_stash"
+              cp extensions/ja-biz-lint/bin/* "$binary_stash"/
+              for target in win32-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
+                case "$target" in
+                  win32-x64) binary="ja-biz-lint-win32-x64.exe" ;;
+                  linux-x64) binary="ja-biz-lint-linux-x64" ;;
+                  linux-arm64) binary="ja-biz-lint-linux-arm64" ;;
+                  darwin-x64) binary="ja-biz-lint-darwin-x64" ;;
+                  darwin-arm64) binary="ja-biz-lint-darwin-arm64" ;;
+                esac
+                find extensions/ja-biz-lint/bin -type f -delete
+                cp "$binary_stash/$binary" extensions/ja-biz-lint/bin/
+                chmod +x extensions/ja-biz-lint/bin/ja-biz-lint-* 2>/dev/null || true
+                (cd extensions/ja-biz-lint && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license --target "$target")
+              done
+              continue
             fi
             (cd extensions/$e && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license)
           done
