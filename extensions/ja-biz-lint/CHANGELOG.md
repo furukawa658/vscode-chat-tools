@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed Marketplace README links to the extension-specific English, Japanese, and changelog files.
+
 ## 0.1.0
 
 - Added local Japanese business-document readability diagnostics.
