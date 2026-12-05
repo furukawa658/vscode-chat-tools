@@ -2,7 +2,7 @@
   "name": "ja-biz-lint",
   "displayName": "JA Biz Lint - Business Japanese Readability",
   "description": "Local readability diagnostics for Japanese business documents, with VS Code feedback and an MCP tool for agent self-repair.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",

@@ -8,7 +8,7 @@ VS Codeで日本語のビジネス文書を書く人とAIエージェントの�
 
 解析はVSIXへ内包したRustバイナリと日本語辞書だけで行う。診断を計算するために外部LLMやネットワークへ文書を送信しない。
 
-English: [README.md](README.md)
+English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.md)
 
 ## 検出する観点
 
@@ -66,5 +66,7 @@ MCP server definition provider経由で`lint_business_japanese`を登録する�
 文書本文は標準入力を通じて同梱のローカルプロセスだけへ渡す。外部LLMへ送信しない。MCPのファイル解析では、クライアントが指定したファイルを読む。
 
 ## ライセンス
+
+変更履歴: [CHANGELOG.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/CHANGELOG.md)
 
 [MIT](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)

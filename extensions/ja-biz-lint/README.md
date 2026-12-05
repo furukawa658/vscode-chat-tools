@@ -8,7 +8,7 @@ For people and AI agents writing Japanese business documents in VS Code. JA Biz 
 
 It analyzes text locally with a Rust binary and an embedded Japanese dictionary. The extension never needs an external language model or a network request to calculate its diagnostics.
 
-Japanese: [README.ja.md](README.ja.md)
+Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
 ## What It Checks
 
@@ -89,6 +89,6 @@ Document text is sent only to the bundled local `ja-biz-lint` process through st
 
 - [Report an issue](https://github.com/furukawa658/vscode-chat-tools/issues)
 - [Source repository](https://github.com/furukawa658/vscode-chat-tools)
-- [Changelog](CHANGELOG.md)
+- [Changelog](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/CHANGELOG.md)
 
 Licensed under [MIT](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE).
