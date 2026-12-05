@@ -1,0 +1,80 @@
+{
+  "name": "ja-biz-lint",
+  "displayName": "JA Biz Lint - Business Japanese Readability",
+  "description": "Local readability diagnostics for Japanese business documents, with VS Code feedback and an MCP tool for agent self-repair.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/ja-biz-lint",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "AI",
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "japanese",
+    "business japanese",
+    "readability",
+    "natural language processing",
+    "japanese nlp",
+    "linter",
+    "mcp",
+    "model context protocol",
+    "copilot chat",
+    "rust"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.ja-biz-lint",
+        "label": "JA Biz Lint MCP"
+      }
+    ],
+    "commands": [
+      {
+        "command": "ja-biz-lint.analyzeCurrent",
+        "title": "JA Biz Lint: Analyze Current Document"
+      }
+    ],
+    "configuration": {
+      "title": "JA Biz Lint",
+      "properties": {
+        "ja-biz-lint.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Analyze Japanese Markdown and plain text documents after edits."
+        },
+        "ja-biz-lint.debounceMs": {
+          "type": "number",
+          "default": 400,
+          "minimum": 100,
+          "maximum": 5000,
+          "description": "Delay in milliseconds before analyzing after an edit."
+        }
+      }
+    }
+  },
+  "icon": "icon.png"
+}

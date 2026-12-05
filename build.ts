@@ -5,6 +5,7 @@ import { buildZig } from "./scripts/build-zig";
 import { buildFastmd } from "./scripts/build-fastmd";
 import "./scripts/build-shintoghi";
 import "./scripts/build-mem-presser";
+import "./scripts/build-ja-biz-lint";
 
 buildZig();
 await buildFastmd();
@@ -18,6 +19,7 @@ for (const [dir, entry] of [
   ["shitatame", "src/shitatame/extension.ts"],
   ["chizu", "src/chizu/extension.ts"],
   ["waza", "src/waza/extension.ts"],
+  ["ja-biz-lint", "src/ja-biz-lint/extension.ts"],
   ["fastmd", "src/fastmd/extension.ts"],
   ["block-move", "src/block-move/extension.ts"],
 ]) {
@@ -56,6 +58,11 @@ const yubisashiDist = join("extensions", "yubisashi", "dist");
 mkdirSync(yubisashiDist, { recursive: true });
 await build({ entryPoints: ["src/yubisashi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(yubisashiDist, "mcp-server.js"), minify: true });
 console.log("built yubisashi server");
+
+const jaBizLintDist = join("extensions", "ja-biz-lint", "dist");
+mkdirSync(jaBizLintDist, { recursive: true });
+await build({ entryPoints: ["src/ja-biz-lint/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(jaBizLintDist, "mcp-server.js"), minify: true });
+console.log("built ja-biz-lint server");
 
 const chizuDist = join("extensions", "chizu", "dist");
 const chizuWasm = join(chizuDist, "wasm");
