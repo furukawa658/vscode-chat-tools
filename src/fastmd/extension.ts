@@ -1,9 +1,10 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { matchesImageSignature, supportedImageExtension } from "./clipboard";
 import { computeLineHunks, externalBlockChanges, ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
+import { parseLocalCodeReference, sanitizeMermaidOutput } from "./output";
 import { normalizeZoom } from "./theme";
 import { FastmdBlock, FastmdCore } from "./wasm";
 
@@ -32,6 +33,16 @@ interface GitRepository {
 
 interface GitApi {
   getRepository(resource: vscode.Uri): GitRepository | undefined;
+}
+
+interface LanguageModelLike {
+  id?: string;
+  family?: string;
+  sendRequest(messages: unknown[], options?: unknown, token?: vscode.CancellationToken): Promise<{ text: AsyncIterable<string> }>;
+}
+
+interface LanguageModelRuntime {
+  selectChatModels(): Promise<LanguageModelLike[]>;
 }
 
 interface FastmdState {
@@ -143,7 +154,56 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
         blockIndex: message.blockIndex,
         relativePath,
         webviewUri: state.panel.webview.asWebviewUri(targetUri).toString(),
+        canConvertMermaid: await this.canConvertImage(),
       });
+      return;
+    }
+    if (message.type === "convertImageToMermaid") {
+      if (document.uri.scheme !== "file" || !message.relativePath) return;
+      try {
+        const mermaidCode = await this.convertImageToMermaid(document, message.relativePath, message.mimeType ?? "image/png");
+        await state.panel.webview.postMessage({
+          type: "mermaidConverted",
+          blockIndex: message.blockIndex,
+          mermaidCode,
+        });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        await state.panel.webview.postMessage({ type: "mermaidConvertFailed", blockIndex: message.blockIndex, detail });
+      }
+      return;
+    }
+    if (message.type === "openExternalLink") {
+      if (!message.relativePath || !/^https?:\/\//i.test(message.relativePath)) return;
+      await vscode.env.openExternal(vscode.Uri.parse(message.relativePath));
+      return;
+    }
+    if (message.type === "peekCode") {
+      if (document.uri.scheme !== "file" || typeof message.relativePath !== "string") return;
+      const reference = parseLocalCodeReference(message.relativePath);
+      if (!reference) return;
+      const workspaceRoot = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath ?? dirname(document.uri.fsPath);
+      const targetPath = resolve(dirname(document.uri.fsPath), reference.relativePath);
+      const targetRelative = relative(workspaceRoot, targetPath);
+      if (isAbsolute(targetRelative) || targetRelative === ".." || targetRelative.startsWith(`..${sep}`)) return;
+      try {
+        const targetDocument = await vscode.workspace.openTextDocument(vscode.Uri.file(targetPath));
+        const startLine = Math.min(Math.max(reference.startLine, 1), targetDocument.lineCount);
+        const endLine = Math.min(Math.max(reference.endLine ?? startLine + 20, startLine), targetDocument.lineCount);
+        const code = Array.from({ length: endLine - startLine + 1 }, (_, offset) =>
+          targetDocument.lineAt(startLine + offset - 1).text).join("\n");
+        await state.panel.webview.postMessage({
+          type: "codePeekResult",
+          blockIndex: message.blockIndex,
+          filePath: reference.relativePath,
+          startLine,
+          endLine,
+          code,
+          diagnosticCount: vscode.languages.getDiagnostics(vscode.Uri.file(targetPath)).length,
+        });
+      } catch {
+        await state.panel.webview.postMessage({ type: "codePeekFailed", blockIndex: message.blockIndex });
+      }
       return;
     }
     if (message.type === "resolveImage") {
@@ -297,6 +357,64 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     this.blockCache.set(key, { version: document.version, blocks });
     if (this.blockCache.size > 20) this.blockCache.delete(this.blockCache.keys().next().value as string);
     return blocks;
+  }
+
+  private async canConvertImage(): Promise<boolean> {
+    const runtime = vscode as unknown as { lm?: LanguageModelRuntime; LanguageModelChatMessage?: { User(parts: unknown[]): unknown }; LanguageModelTextPart?: new (text: string) => unknown; LanguageModelDataPart?: { image(data: Uint8Array, mime: string): unknown } };
+    if (!runtime.lm || !runtime.LanguageModelChatMessage || !runtime.LanguageModelTextPart || !runtime.LanguageModelDataPart) return false;
+    try {
+      return (await runtime.lm.selectChatModels()).length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  private async convertImageToMermaid(document: vscode.TextDocument, relativePath: string, expectedMime: string): Promise<string> {
+    const runtime = vscode as unknown as { lm?: LanguageModelRuntime; LanguageModelChatMessage?: { User(parts: unknown[]): unknown }; LanguageModelTextPart?: new (text: string) => unknown; LanguageModelDataPart?: { image(data: Uint8Array, mime: string): unknown } };
+    if (!runtime.lm || !runtime.LanguageModelChatMessage || !runtime.LanguageModelTextPart || !runtime.LanguageModelDataPart) {
+      throw new Error("Multimodal language models are not available in this VS Code environment.");
+    }
+    const models = await runtime.lm.selectChatModels();
+    const model = models.find((candidate) => /gpt-4o|claude|sonnet|gemini/i.test(`${candidate.id ?? ""} ${candidate.family ?? ""}`)) ?? models[0];
+    if (!model) throw new Error("No language model is available.");
+    const documentDirectory = dirname(document.uri.fsPath);
+    const targetPath = resolve(documentDirectory, relativePath);
+    const targetRelative = relative(documentDirectory, targetPath);
+    if (isAbsolute(targetRelative) || targetRelative === ".." || targetRelative.startsWith(`..${sep}`)) {
+      throw new Error("The image path is outside the Markdown directory.");
+    }
+    const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(targetPath));
+    const extensionMime: Record<string, string> = {
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+      ".gif": "image/gif",
+      ".png": "image/png",
+    };
+    const mimeType = extensionMime[extname(targetPath).toLowerCase()] ?? expectedMime;
+    if (!matchesImageSignature(mimeType, Array.from(bytes.slice(0, 12)))) {
+      throw new Error("The image content does not match its file type.");
+    }
+    const prompt = [
+      "Convert this diagram image into valid Mermaid source.",
+      "Output only Mermaid code without code fences or explanation.",
+      "Preserve labels and connections; quote labels that contain spaces or non-ASCII characters.",
+    ].join("\n");
+    const message = runtime.LanguageModelChatMessage.User([
+      runtime.LanguageModelDataPart.image(bytes, mimeType),
+      new runtime.LanguageModelTextPart(prompt),
+    ]);
+    const tokenSource = new vscode.CancellationTokenSource();
+    try {
+      const response = await model.sendRequest([message], {}, tokenSource.token);
+      let output = "";
+      for await (const chunk of response.text) output += chunk;
+      const mermaid = sanitizeMermaidOutput(output);
+      if (!mermaid) throw new Error("The language model returned empty Mermaid source.");
+      return mermaid;
+    } finally {
+      tokenSource.dispose();
+    }
   }
 
   private async gitHunks(document: vscode.TextDocument): Promise<LineHunk[]> {
