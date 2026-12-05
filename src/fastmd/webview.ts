@@ -1,3 +1,4 @@
+import { normalizeHtmlTable, parseTsvTable, TableClipboardData } from "./clipboard";
 import { findTextMatches, TextMatch } from "./search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "./theme";
@@ -57,6 +58,13 @@ let savedZoom = 1;
 let activeZoom = 1;
 let zoomToastTimer: number | undefined;
 let tableLayouts: Record<string, TableLayoutState> = {};
+let slashBlockIndex = -1;
+let slashQuery = "";
+let slashSelection = 0;
+const slashMenu = document.createElement("div");
+slashMenu.className = "slash-menu";
+slashMenu.hidden = true;
+document.body.append(slashMenu);
 
 function loadMermaid(): Promise<MermaidApi> {
   return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => mermaid);
@@ -213,6 +221,7 @@ function closeSearch(): void {
 
 function renderInline(markdown: string): string {
   return escapeHtml(markdown)
+    .replace(/!\[((?:\\.|[^\]])*)\]\(([^)\s]+)\)/g, '<span class="image-block"><img data-markdown-image data-image-src="$2" data-image-alt="$1" alt="$1"></span>')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/__(.+?)__/g, "<strong>$1</strong>")
     .replace(/~~(.+?)~~/g, "<del>$1</del>")
@@ -225,6 +234,10 @@ function renderInline(markdown: string): string {
 function inlineToMarkdown(element: Node): string {
   if (element.nodeType === Node.TEXT_NODE) return element.textContent ?? "";
   if (!(element instanceof HTMLElement)) return "";
+  if (element.classList.contains("image-block")) {
+    const image = element.querySelector<HTMLImageElement>("[data-markdown-image]");
+    return image ? `![${image.dataset.imageAlt ?? image.alt}](${image.dataset.imageSrc ?? ""})` : "";
+  }
   const tag = element.tagName.toLowerCase();
   if (tag === "br") return "\n";
   const inner = Array.from(element.childNodes).map(inlineToMarkdown).join("");
@@ -305,6 +318,15 @@ function codeHtml(block: Block, index: number): string {
     <textarea class="code-input" data-code-input="${index}" aria-label="Code block" spellcheck="false">${escapeHtml(block.text ?? "")}</textarea>
     ${language.toLowerCase() === "mermaid" ? `<div class="mermaid-preview" data-mermaid-index="${index}"><span class="preview-label">Mermaid preview</span></div>` : ""}
   </div>`;
+}
+
+function resolveLocalImages(): void {
+  for (const image of app.querySelectorAll<HTMLImageElement>("[data-markdown-image][data-image-src]")) {
+    const relativePath = image.dataset.imageSrc ?? "";
+    if (relativePath && !/^(?:https?:|data:|vscode-webview:)/i.test(relativePath)) {
+      vscode.postMessage({ type: "resolveImage", relativePath });
+    }
+  }
 }
 
 function tableLayout(index: number, columnCount: number): TableLayoutState {
@@ -464,6 +486,7 @@ function render(): void {
     ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
   </main>`;
   refreshSearch();
+  resolveLocalImages();
   void renderMermaidPreviews();
 }
 
@@ -513,6 +536,88 @@ function addBlock(afterIndex = blocks.length - 1, type = "paragraph"): void {
   app.querySelectorAll<HTMLElement>(".document-block")[afterIndex + 1]?.querySelector<HTMLElement>("[contenteditable], textarea, input")?.focus();
 }
 
+interface SlashItem {
+  id: string;
+  label: string;
+  create(): Block;
+}
+
+const slashItems: SlashItem[] = [
+  { id: "h1", label: "Heading 1", create: () => ({ type: "heading", level: 1, text: "" }) },
+  { id: "h2", label: "Heading 2", create: () => ({ type: "heading", level: 2, text: "" }) },
+  { id: "code", label: "Code", create: () => ({ type: "code", language: "", text: "" }) },
+  { id: "table", label: "Table 3 x 3", create: () => ({ type: "table", alignments: ["none", "none", "none"], rows: [["Column 1", "Column 2", "Column 3"], ["", "", ""], ["", "", ""]] }) },
+  { id: "mermaid", label: "Mermaid", create: () => ({ type: "code", language: "mermaid", text: "flowchart TD\n  A[Start] --> B[End]" }) },
+  { id: "quote", label: "Quote", create: () => ({ type: "quote", text: "" }) },
+];
+
+function filteredSlashItems(): SlashItem[] {
+  const query = slashQuery.slice(1).toLowerCase();
+  return slashItems.filter((item) => item.id.includes(query) || item.label.toLowerCase().includes(query));
+}
+
+function closeSlashMenu(): void {
+  slashBlockIndex = -1;
+  slashQuery = "";
+  slashSelection = 0;
+  slashMenu.hidden = true;
+}
+
+function commitSlashItem(): void {
+  const item = filteredSlashItems()[slashSelection];
+  if (!item || slashBlockIndex < 0) return;
+  blocks[slashBlockIndex] = item.create();
+  const focusIndex = slashBlockIndex;
+  closeSlashMenu();
+  render();
+  queueUpdate();
+  app.querySelectorAll<HTMLElement>(".document-block")[focusIndex]?.querySelector<HTMLElement>("[contenteditable], textarea, input")?.focus();
+}
+
+function updateSlashMenu(target: HTMLElement, index: number, text: string): void {
+  if (!/^\/\S*$/.test(text)) {
+    closeSlashMenu();
+    return;
+  }
+  slashBlockIndex = index;
+  slashQuery = text;
+  slashSelection = 0;
+  const items = filteredSlashItems();
+  if (items.length === 0) {
+    closeSlashMenu();
+    return;
+  }
+  const rect = target.getBoundingClientRect();
+  slashMenu.style.left = `${rect.left}px`;
+  slashMenu.style.top = `${rect.bottom + 4}px`;
+  slashMenu.innerHTML = items.map((item, itemIndex) => `<button class="slash-item${itemIndex === slashSelection ? " is-selected" : ""}" data-slash-index="${itemIndex}" type="button"><strong>${item.label}</strong><span>/${item.id}</span></button>`).join("");
+  slashMenu.hidden = false;
+}
+
+function tableBlockFromClipboard(data: TableClipboardData): Block {
+  return {
+    type: "table",
+    alignments: data.headers.map(() => "none"),
+    rows: [data.headers, ...data.rows],
+  };
+}
+
+function insertClipboardTable(data: TableClipboardData, afterIndex: number): void {
+  blocks.splice(afterIndex + 1, 0, tableBlockFromClipboard(data));
+  closeSlashMenu();
+  render();
+  queueUpdate();
+}
+
+function tableFromHtml(html: string): TableClipboardData | undefined {
+  const documentNode = new DOMParser().parseFromString(html, "text/html");
+  const table = documentNode.querySelector("table");
+  if (!table) return undefined;
+  const matrix = Array.from(table.querySelectorAll("tr")).map((row) =>
+    Array.from(row.querySelectorAll("th, td")).map((cell) => cell.textContent ?? ""));
+  return normalizeHtmlTable(matrix);
+}
+
 app.addEventListener("pointerover", (event) => {
   if (event.target instanceof Element) hydrateBlockControls(event.target);
 });
@@ -534,7 +639,11 @@ app.addEventListener("input", (event) => {
   const owner = blockFromElement(target);
   if (!owner) return;
   const { block } = owner;
-  if (target.matches("[data-block-input='inline']")) block.text = inlineToMarkdown(target).replace(/\n$/, "");
+  if (target.matches("[data-block-input='inline']")) {
+    block.text = inlineToMarkdown(target).replace(/\n$/, "");
+    if (block.type === "paragraph") updateSlashMenu(target, owner.index, block.text);
+    else closeSlashMenu();
+  }
   if (target.matches("[data-item-index]")) {
     const items = block.items ??= [];
     items[Number(target.dataset.itemIndex)] = inlineToMarkdown(target);
@@ -575,6 +684,30 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("keydown", (event) => {
+  if (!slashMenu.hidden) {
+    const itemCount = filteredSlashItems().length;
+    if (itemCount === 0) {
+      closeSlashMenu();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      slashSelection = (slashSelection + (event.key === "ArrowDown" ? 1 : itemCount - 1)) % itemCount;
+      const activeItem = slashMenu.querySelectorAll<HTMLElement>(".slash-item");
+      activeItem.forEach((item, index) => item.classList.toggle("is-selected", index === slashSelection));
+      return;
+    }
+    if (event.key === "Enter" || event.key === "Tab") {
+      event.preventDefault();
+      commitSlashItem();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeSlashMenu();
+      return;
+    }
+  }
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
     if (event.key === "+" || event.key === "=") {
       event.preventDefault();
@@ -635,6 +768,40 @@ app.addEventListener("keydown", (event) => {
     target.setRangeText("  ", start, target.selectionEnd, "end");
     target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
   }
+});
+
+slashMenu.addEventListener("mousedown", (event) => {
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-slash-index]") : null;
+  if (!target) return;
+  event.preventDefault();
+  slashSelection = Number(target.dataset.slashIndex);
+  commitSlashItem();
+});
+
+app.addEventListener("paste", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.closest("pre, code, textarea, input")) return;
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  const owner = blockFromElement(target);
+  const afterIndex = owner?.index ?? blocks.length - 1;
+  const image = Array.from(clipboard.files).find((file) => file.type.startsWith("image/"));
+  if (image) {
+    event.preventDefault();
+    void image.arrayBuffer().then((buffer) => {
+      vscode.postMessage({
+        type: "pasteImage",
+        blockIndex: afterIndex,
+        mimeType: image.type,
+        bytes: Array.from(new Uint8Array(buffer)),
+      });
+    });
+    return;
+  }
+  const table = tableFromHtml(clipboard.getData("text/html")) ?? parseTsvTable(clipboard.getData("text/plain"));
+  if (!table) return;
+  event.preventDefault();
+  insertClipboardTable(table, afterIndex);
 });
 
 app.addEventListener("click", (event) => {
@@ -800,7 +967,21 @@ window.addEventListener("message", (event) => {
     text?: string;
     zoom?: number;
     tableLayouts?: Record<string, TableLayoutState>;
+    relativePath?: string;
+    webviewUri?: string;
   };
+  if (message.type === "imageSaved" && message.relativePath) {
+    blocks.splice((message.blockIndex ?? blocks.length - 1) + 1, 0, { type: "paragraph", text: `![image](${message.relativePath})` });
+    render();
+    queueUpdate();
+    return;
+  }
+  if (message.type === "imageResolved" && message.relativePath && message.webviewUri) {
+    for (const image of app.querySelectorAll<HTMLImageElement>("[data-markdown-image]")) {
+      if (image.dataset.imageSrc === message.relativePath) image.src = message.webviewUri;
+    }
+    return;
+  }
   if (message.type === "benchmarkEdit") {
     const blockElement = app.querySelectorAll<HTMLElement>(".document-block")[message.blockIndex ?? -1];
     const target = blockElement?.querySelector<HTMLElement>("[data-block-input='inline']");

@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { matchesImageSignature, supportedImageExtension } from "./clipboard";
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
 import { normalizeZoom } from "./theme";
 import { FastmdBlock, FastmdCore } from "./wasm";
@@ -52,7 +54,10 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     const webview = webviewPanel.webview;
     webview.options = {
       enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, "dist")],
+      localResourceRoots: [
+        vscode.Uri.joinPath(this.context.extensionUri, "dist"),
+        vscode.Uri.file(dirname(document.uri.fsPath)),
+      ],
     };
     const key = document.uri.toString();
     const state: FastmdState = {
@@ -99,7 +104,53 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       tableIndex?: number;
       columnCount?: number;
       layout?: TableLayoutState;
+      mimeType?: string;
+      bytes?: number[];
+      blockIndex?: number;
+      relativePath?: string;
     };
+    if (message.type === "pasteImage") {
+      if (document.uri.scheme !== "file" || !Array.isArray(message.bytes)) return;
+      const extension = supportedImageExtension(message.mimeType ?? "");
+      if (!extension
+        || message.bytes.length === 0
+        || message.bytes.length > 20_000_000
+        || message.bytes.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 255)
+        || !matchesImageSignature(message.mimeType ?? "", message.bytes)) return;
+      const documentDirectory = dirname(document.uri.fsPath);
+      const assetsUri = vscode.Uri.file(resolve(documentDirectory, "assets"));
+      const stamp = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+      const fileName = `img-${stamp}-${randomBytes(3).toString("hex")}.${extension}`;
+      const targetUri = vscode.Uri.joinPath(assetsUri, fileName);
+      await vscode.workspace.fs.createDirectory(assetsUri);
+      await vscode.workspace.fs.writeFile(targetUri, new Uint8Array(message.bytes));
+      const relativePath = `./assets/${fileName}`;
+      await state.panel.webview.postMessage({
+        type: "imageSaved",
+        blockIndex: message.blockIndex,
+        relativePath,
+        webviewUri: state.panel.webview.asWebviewUri(targetUri).toString(),
+      });
+      return;
+    }
+    if (message.type === "resolveImage") {
+      if (document.uri.scheme !== "file" || !message.relativePath) return;
+      const documentDirectory = dirname(document.uri.fsPath);
+      const targetPath = resolve(documentDirectory, message.relativePath);
+      const relativePath = relative(documentDirectory, targetPath);
+      if (isAbsolute(relativePath) || relativePath === ".." || relativePath.startsWith(`..${sep}`)) return;
+      try {
+        await vscode.workspace.fs.stat(vscode.Uri.file(targetPath));
+        await state.panel.webview.postMessage({
+          type: "imageResolved",
+          relativePath: message.relativePath,
+          webviewUri: state.panel.webview.asWebviewUri(vscode.Uri.file(targetPath)).toString(),
+        });
+      } catch {
+        return;
+      }
+      return;
+    }
     if (message.type === "saveZoom") {
       const zoom = normalizeZoom(message.zoom ?? Number.NaN);
       if (zoom !== undefined) await this.context.workspaceState.update(FastmdEditorProvider.zoomStateKey, zoom);
