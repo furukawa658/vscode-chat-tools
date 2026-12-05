@@ -2,6 +2,7 @@
   --fastmd-background: #ffffff;
   --fastmd-foreground: #1f2328;
   --fastmd-line-height: 1.4;
+  --fastmd-zoom: 1;
   --fastmd-content-surface: color-mix(in srgb, var(--fastmd-foreground) 4%, var(--fastmd-background));
   --fastmd-content-border: color-mix(in srgb, var(--fastmd-foreground) 18%, transparent);
   color-scheme: light;
@@ -93,6 +94,46 @@ select {
   gap: 4px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.zoom-label,
+.zoom-toast {
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--fastmd-foreground);
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.zoom-label {
+  width: 38px;
+  height: 28px;
+  padding: 0;
+}
+
+.zoom-label:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.zoom-toast {
+  position: fixed;
+  top: 58px;
+  right: 16px;
+  z-index: 20;
+  min-width: 48px;
+  padding: 5px 9px;
+  border-color: var(--fastmd-content-border);
+  background: var(--fastmd-background);
+  box-shadow: 0 6px 16px color-mix(in srgb, #000000 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.zoom-toast.is-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .find-widget {
@@ -196,6 +237,7 @@ select {
   min-height: calc(100vh - 46px);
   margin: 0 auto;
   padding: 36px 24px 120px;
+  font-size: calc(15px * var(--fastmd-zoom));
 }
 
 .document-block {
@@ -282,12 +324,12 @@ h6 {
   letter-spacing: 0;
 }
 
-h1 { font-size: 2rem; }
-h2 { font-size: 1.6rem; }
-h3 { font-size: 1.3rem; }
+h1 { font-size: 2em; }
+h2 { font-size: 1.6em; }
+h3 { font-size: 1.3em; }
 h4,
 h5,
-h6 { font-size: 1.08rem; }
+h6 { font-size: 1.08em; }
 
 blockquote {
   margin: 0;
@@ -306,7 +348,7 @@ blockquote {
   border-left: 1px solid var(--fastmd-content-border);
   background: var(--fastmd-content-surface);
   font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 13px;
+  font-size: 0.87em;
 }
 
 .block-label {
@@ -314,7 +356,7 @@ blockquote {
   margin-bottom: 6px;
   color: var(--vscode-descriptionForeground);
   font-family: var(--vscode-font-family, "Noto Sans JP", sans-serif);
-  font-size: 11px;
+  font-size: 0.73em;
 }
 
 .editable-list li {
@@ -372,7 +414,7 @@ blockquote {
   color: var(--fastmd-foreground);
   background: transparent;
   font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 13px;
+  font-size: 0.87em;
   line-height: var(--fastmd-line-height);
   tab-size: 2;
 }
@@ -422,10 +464,21 @@ blockquote {
   overflow-x: auto;
 }
 
+.table-scroll[data-fit="true"] {
+  overflow-x: visible;
+}
+
 .table-shell table {
-  width: 100%;
-  min-width: 420px;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
+  table-layout: auto;
+}
+
+.table-scroll[data-fit="true"] table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
 }
 
 .table-shell th,
@@ -437,8 +490,36 @@ blockquote {
   text-align: left;
 }
 
+.table-scroll[data-fit="true"] th,
+.table-scroll[data-fit="true"] td {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .table-shell th {
+  position: relative;
   background: color-mix(in srgb, var(--fastmd-foreground) 8%, var(--fastmd-background));
+}
+
+.column-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 4;
+  width: 7px;
+  cursor: col-resize;
+  user-select: none;
+}
+
+.table-scroll[data-fit="false"] .column-resizer {
+  display: none;
+}
+
+.column-resizer:hover,
+.column-resizer.is-dragging {
+  background: color-mix(in srgb, var(--vscode-focusBorder) 40%, transparent);
 }
 
 .table-shell .align-left { text-align: left; }

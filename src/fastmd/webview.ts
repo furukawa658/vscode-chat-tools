@@ -1,5 +1,6 @@
 import { findTextMatches, TextMatch } from "./search";
-import { buildMermaidThemeVariables, parseDocumentSettings } from "./theme";
+import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
+import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "./theme";
 
 type Alignment = "none" | "left" | "center" | "right";
 type MermaidApi = (typeof import("mermaid"))["default"];
@@ -23,6 +24,8 @@ interface VsCodeApi {
 interface FastmdInitialState {
   revision: number;
   blocks: Block[];
+  zoom: number;
+  tableLayouts: Record<string, TableLayoutState>;
 }
 
 type FastmdBootstrap = typeof globalThis & {
@@ -41,6 +44,7 @@ let blocks: Block[] = [];
 let revision = 0;
 let updateTimer: number | undefined;
 let dragIndex: number | undefined;
+let cancelTableResize: (() => void) | undefined;
 let diagramCounter = 0;
 let mermaidRenderVersion = 0;
 let mermaidPromise: Promise<MermaidApi> | undefined;
@@ -49,6 +53,10 @@ let searchQuery = "";
 let activeSearchIndex = -1;
 let searchMatches: TextMatch[] = [];
 let searchTargets: Array<Text | HTMLInputElement | HTMLTextAreaElement> = [];
+let savedZoom = 1;
+let activeZoom = 1;
+let zoomToastTimer: number | undefined;
+let tableLayouts: Record<string, TableLayoutState> = {};
 
 function loadMermaid(): Promise<MermaidApi> {
   return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => mermaid);
@@ -64,7 +72,30 @@ function applyDocumentSettings(): ReturnType<typeof parseDocumentSettings> {
   root.style.setProperty("--fastmd-background", settings.backgroundColor);
   root.style.setProperty("--fastmd-foreground", settings.foregroundColor);
   root.style.setProperty("--fastmd-line-height", String(settings.lineHeight));
+  activeZoom = settings.zoom ?? savedZoom;
+  root.style.setProperty("--fastmd-zoom", String(activeZoom));
   return settings;
+}
+
+function setZoom(nextZoom: number, persist = true): void {
+  const normalized = normalizeZoom(nextZoom);
+  if (normalized === undefined) return;
+  activeZoom = normalized;
+  if (persist && parseDocumentSettings(frontMatterText()).zoom === undefined) {
+    savedZoom = normalized;
+    vscode.postMessage({ type: "saveZoom", zoom: normalized });
+  }
+  document.documentElement.style.setProperty("--fastmd-zoom", String(normalized));
+  const label = `${Math.round(normalized * 100)}%`;
+  const indicator = app.querySelector<HTMLElement>("[data-zoom-label]");
+  if (indicator) indicator.textContent = label;
+  const toast = app.querySelector<HTMLElement>("[data-zoom-toast]");
+  if (toast) {
+    toast.textContent = label;
+    toast.classList.add("is-visible");
+    if (zoomToastTimer !== undefined) window.clearTimeout(zoomToastTimer);
+    zoomToastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 1500);
+  }
 }
 
 function escapeHtml(value: string): string {
@@ -276,23 +307,42 @@ function codeHtml(block: Block, index: number): string {
   </div>`;
 }
 
-function tableHtml(block: Block): string {
+function tableLayout(index: number, columnCount: number): TableLayoutState {
+  return tableLayouts[String(index)] = normalizeTableLayout(tableLayouts[String(index)], columnCount);
+}
+
+function saveTableLayout(index: number, layout: TableLayoutState, columnCount: number): void {
+  tableLayouts[String(index)] = normalizeTableLayout(layout, columnCount);
+  vscode.postMessage({ type: "saveTableLayout", tableIndex: index, columnCount, layout: tableLayouts[String(index)] });
+}
+
+function resetTableLayout(index: number, columnCount: number): void {
+  saveTableLayout(index, { fit: true, columnWidths: equalColumnWidths(columnCount) }, columnCount);
+}
+
+function tableHtml(block: Block, index: number): string {
   const rows = block.rows ?? [["Column"]];
   const columnCount = Math.max(1, ...rows.map((row) => row.length));
-  const alignments = Array.from({ length: columnCount }, (_, index) => block.alignments?.[index] ?? "none");
+  const alignments = Array.from({ length: columnCount }, (_, columnIndex) => block.alignments?.[columnIndex] ?? "none");
+  const layout = tableLayout(index, columnCount);
+  const columns = `<colgroup>${layout.columnWidths.map((width) => `<col style="width:${width}%">`).join("")}</colgroup>`;
   const rowHtml = (row: string[], rowIndex: number) => `<tr>${Array.from({ length: columnCount }, (_, columnIndex) => {
     const tag = rowIndex === 0 ? "th" : "td";
     const alignmentClass = `align-${alignments[columnIndex]}`;
-    return `<${tag} class="${alignmentClass}" contenteditable="plaintext-only" data-row="${rowIndex}" data-column="${columnIndex}" spellcheck="true">${escapeHtml(row[columnIndex] ?? "")}</${tag}>`;
+    const resizer = tag === "th" && columnIndex < columnCount - 1
+      ? `<span class="column-resizer" data-column-resizer="${columnIndex}" contenteditable="false" title="Drag to resize column. Double-click to reset." aria-label="Resize column ${columnIndex + 1}"></span>`
+      : "";
+    return `<${tag} class="${alignmentClass}" contenteditable="plaintext-only" data-row="${rowIndex}" data-column="${columnIndex}" spellcheck="true">${escapeHtml(row[columnIndex] ?? "")}${resizer}</${tag}>`;
   }).join("")}</tr>`;
   return `<div class="table-shell">
     <div class="table-actions">
+      <button class="small-button" data-action="toggle-table-fit" title="Toggle Fit and Scroll modes">${layout.fit ? "↔ Fit" : "⇄ Scroll"}</button>
       <button class="small-button" data-action="add-row">+ Row</button>
       <button class="small-button" data-action="add-column">+ Column</button>
       <button class="small-button" data-action="remove-row" ${rows.length <= 2 ? "disabled" : ""}>− Row</button>
       <button class="small-button" data-action="remove-column" ${columnCount <= 1 ? "disabled" : ""}>− Column</button>
     </div>
-    <div class="table-scroll"><table>${rows.map(rowHtml).join("")}</table></div>
+    <div class="table-scroll" data-fit="${layout.fit}"><table>${columns}${rows.map(rowHtml).join("")}</table></div>
     <div class="alignment-row">${alignments.map((alignment, columnIndex) => `<label>Col ${columnIndex + 1}<select data-alignment="${columnIndex}" aria-label="Column ${columnIndex + 1} alignment">${["none", "left", "center", "right"].map((value) => `<option value="${value}" ${alignment === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>`).join("")}</div>
   </div>`;
 }
@@ -306,7 +356,7 @@ function blockBody(block: Block, index: number): string {
     case "bulletList":
     case "numberedList": return listHtml(block, index);
     case "code": return codeHtml(block, index);
-    case "table": return tableHtml(block);
+    case "table": return tableHtml(block, index);
     case "rule": return `<hr class="document-rule">`;
     default: return editableHtml(block, index);
   }
@@ -395,9 +445,13 @@ function render(): void {
       <span class="toolbar-divider"></span>
       <button class="icon-button" data-host-action="undo" title="Undo" aria-label="Undo">↶</button>
       <button class="icon-button" data-host-action="redo" title="Redo" aria-label="Redo">↷</button>
+      <button class="icon-button" data-zoom-action="out" title="Zoom out" aria-label="Zoom out">−</button>
+      <button class="zoom-label" data-zoom-action="reset" data-zoom-label title="Reset zoom" aria-label="Reset zoom">${Math.round(activeZoom * 100)}%</button>
+      <button class="icon-button" data-zoom-action="in" title="Zoom in" aria-label="Zoom in">+</button>
       <button class="small-button" data-search-action="open" title="Find in document (Ctrl+F)">Find</button>
       <button class="primary-button" data-host-action="add">+ Add block</button>
     </div>
+    <button class="zoom-toast" data-zoom-toast data-zoom-action="reset" title="Reset zoom" aria-label="Reset zoom"></button>
     <div class="find-widget" role="search" ${searchOpen ? "" : "hidden"}>
       <input data-search-input type="search" value="${escapeHtml(searchQuery)}" aria-label="Find in document" placeholder="Find in document">
       <span class="find-count" data-search-count>No results</span>
@@ -421,6 +475,7 @@ function queueUpdate(): void {
   }
   if (updateTimer !== undefined) window.clearTimeout(updateTimer);
   updateTimer = window.setTimeout(() => {
+    updateTimer = undefined;
     vscode.postMessage({ type: "update", revision, blocks });
   }, 160);
   vscode.setState({ blocks, revision });
@@ -520,6 +575,23 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      setZoom(activeZoom + 0.1);
+      return;
+    }
+    if (event.key === "-") {
+      event.preventDefault();
+      setZoom(activeZoom - 0.1);
+      return;
+    }
+    if (event.key === "0") {
+      event.preventDefault();
+      setZoom(1);
+      return;
+    }
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
     event.preventDefault();
     openSearch();
@@ -568,6 +640,12 @@ app.addEventListener("keydown", (event) => {
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target.dataset.zoomAction) {
+    if (target.dataset.zoomAction === "out") setZoom(activeZoom - 0.1);
+    if (target.dataset.zoomAction === "in") setZoom(activeZoom + 0.1);
+    if (target.dataset.zoomAction === "reset") setZoom(1);
+    return;
+  }
   if (target.dataset.searchAction) {
     if (target.dataset.searchAction === "open") openSearch();
     if (target.dataset.searchAction === "previous") moveSearch(-1);
@@ -588,6 +666,13 @@ app.addEventListener("click", (event) => {
   const owner = blockFromElement(target);
   if (!owner) return;
   const action = target.dataset.action;
+  if (action === "toggle-table-fit" && owner.block.type === "table") {
+    const columnCount = Math.max(1, ...((owner.block.rows ?? []).map((row) => row.length)));
+    const layout = tableLayout(owner.index, columnCount);
+    saveTableLayout(owner.index, { ...layout, fit: !layout.fit }, columnCount);
+    render();
+    return;
+  }
   if (action === "add-after") addBlock(owner.index);
   if (action === "delete") {
     blocks.splice(owner.index, 1);
@@ -618,16 +703,71 @@ app.addEventListener("click", (event) => {
   if (action === "add-column" && owner.block.type === "table") {
     owner.block.rows?.forEach((row) => row.push(""));
     owner.block.alignments?.push("none");
+    resetTableLayout(owner.index, owner.block.rows?.[0]?.length ?? 1);
     render();
     queueUpdate();
   }
   if (action === "remove-column" && owner.block.type === "table" && (owner.block.rows?.[0]?.length ?? 0) > 1) {
     owner.block.rows?.forEach((row) => row.pop());
     owner.block.alignments?.pop();
+    resetTableLayout(owner.index, owner.block.rows?.[0]?.length ?? 1);
     render();
     queueUpdate();
   }
 });
+
+app.addEventListener("pointerdown", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches("[data-column-resizer]")) return;
+  const owner = blockFromElement(target);
+  const table = target.closest<HTMLTableElement>("table");
+  if (!owner || !table || owner.block.type !== "table") return;
+  event.preventDefault();
+  event.stopPropagation();
+  const columnIndex = Number(target.dataset.columnResizer);
+  const columnCount = Math.max(1, ...((owner.block.rows ?? []).map((row) => row.length)));
+  const layout = tableLayout(owner.index, columnCount);
+  const startX = event.clientX;
+  const tableWidth = table.getBoundingClientRect().width;
+  let resizedWidths = [...layout.columnWidths];
+  target.classList.add("is-dragging");
+  const onMove = (moveEvent: PointerEvent) => {
+    resizedWidths = resizeColumnPair(layout.columnWidths, columnIndex, ((moveEvent.clientX - startX) / tableWidth) * 100);
+    table.querySelectorAll<HTMLElement>("col").forEach((column, index) => {
+      column.style.width = `${resizedWidths[index]}%`;
+    });
+  };
+  const finishResize = (persist: boolean) => {
+    target.classList.remove("is-dragging");
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", completeResize);
+    window.removeEventListener("pointercancel", abortResize);
+    cancelTableResize = undefined;
+    if (persist) saveTableLayout(owner.index, { ...layout, columnWidths: resizedWidths }, columnCount);
+  };
+  const completeResize = () => finishResize(true);
+  const abortResize = () => finishResize(false);
+  cancelTableResize = abortResize;
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", completeResize, { once: true });
+  window.addEventListener("pointercancel", abortResize, { once: true });
+});
+
+app.addEventListener("dblclick", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches("[data-column-resizer]")) return;
+  const owner = blockFromElement(target);
+  if (!owner || owner.block.type !== "table") return;
+  event.preventDefault();
+  resetTableLayout(owner.index, Math.max(1, ...((owner.block.rows ?? []).map((row) => row.length))));
+  render();
+});
+
+app.addEventListener("wheel", (event) => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  setZoom(activeZoom + (event.deltaY < 0 ? 0.05 : -0.05));
+}, { passive: false });
 
 app.addEventListener("dragstart", (event) => {
   const owner = event.target instanceof HTMLElement ? blockFromElement(event.target) : undefined;
@@ -658,6 +798,8 @@ window.addEventListener("message", (event) => {
     detail?: string;
     blockIndex?: number;
     text?: string;
+    zoom?: number;
+    tableLayouts?: Record<string, TableLayoutState>;
   };
   if (message.type === "benchmarkEdit") {
     const blockElement = app.querySelectorAll<HTMLElement>(".document-block")[message.blockIndex ?? -1];
@@ -672,8 +814,18 @@ window.addEventListener("message", (event) => {
     return;
   }
   if (message.type === "initialize" || message.type === "documentChanged") {
+    if (message.type === "documentChanged") {
+      if (updateTimer !== undefined) {
+        window.clearTimeout(updateTimer);
+        updateTimer = undefined;
+      }
+      cancelTableResize?.();
+      dragIndex = undefined;
+    }
     blocks = Array.isArray(message.blocks) ? message.blocks : [];
     revision = message.revision ?? 0;
+    savedZoom = normalizeZoom(message.zoom ?? 1) ?? 1;
+    tableLayouts = message.tableLayouts && typeof message.tableLayouts === "object" ? message.tableLayouts : {};
     const started = performance.now();
     render();
     vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });
@@ -702,6 +854,8 @@ if (initialError) {
 } else if (initialState) {
   blocks = Array.isArray(initialState.blocks) ? initialState.blocks : [];
   revision = initialState.revision ?? 0;
+  savedZoom = normalizeZoom(initialState.zoom) ?? 1;
+  tableLayouts = initialState.tableLayouts ?? {};
   const started = performance.now();
   render();
   vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });

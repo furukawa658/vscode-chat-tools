@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { findTextMatches } from "../src/fastmd/search";
-import { buildMermaidThemeVariables, parseDocumentSettings } from "../src/fastmd/theme";
+import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
+import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
 
 let corePromise: Promise<FastmdCore> | undefined;
@@ -25,6 +26,7 @@ test("Fastmd applies document appearance and Mermaid colors from front matter", 
     "  background: '#f8fafc'",
     "  foreground: '#172033'",
     "  line-height: 1.25",
+    "  zoom: 1.15",
     "mermaid:",
     "  theme: forest",
     "  themeVariables:",
@@ -34,6 +36,7 @@ test("Fastmd applies document appearance and Mermaid colors from front matter", 
     backgroundColor: "#f8fafc",
     foregroundColor: "#172033",
     lineHeight: 1.25,
+    zoom: 1.15,
     mermaidTheme: "forest",
     mermaidThemeVariables: {
       primaryColor: "#fde68a",
@@ -47,6 +50,7 @@ test("Fastmd ignores unsafe or out-of-range front matter values", () => {
     "background: 'url(https://example.com/track.png)'",
     "foreground: 'red; display: none'",
     "line-height: 12",
+    "zoom: 8",
     "mermaid:",
     "  theme: unknown",
     "  themeVariables:",
@@ -55,8 +59,25 @@ test("Fastmd ignores unsafe or out-of-range front matter values", () => {
   expect(settings.backgroundColor).toBe("#ffffff");
   expect(settings.foregroundColor).toBe("#1f2328");
   expect(settings.lineHeight).toBe(1.4);
+  expect(settings.zoom).toBeUndefined();
   expect(settings.mermaidTheme).toBeUndefined();
   expect(settings.mermaidThemeVariables).toEqual({});
+});
+
+test("Fastmd clamps zoom changes to supported bounds", () => {
+  expect(normalizeZoom(0.49)).toBeUndefined();
+  expect(normalizeZoom(0.5)).toBe(0.5);
+  expect(normalizeZoom(1.236)).toBe(1.24);
+  expect(normalizeZoom(2.5)).toBe(2.5);
+  expect(normalizeZoom(2.51)).toBeUndefined();
+});
+
+test("Fastmd keeps table widths valid when layouts are restored and resized", () => {
+  expect(equalColumnWidths(3)).toEqual([33.33, 33.33, 33.34]);
+  expect(normalizeTableLayout({ fit: false, columnWidths: [25, 75] }, 2)).toEqual({ fit: false, columnWidths: [25, 75] });
+  expect(normalizeTableLayout({ fit: false, columnWidths: [25, 75] }, 3)).toEqual({ fit: true, columnWidths: [33.33, 33.33, 33.34] });
+  expect(resizeColumnPair([25, 30, 45], 0, 10)).toEqual([35, 20, 45]);
+  expect(resizeColumnPair([25, 30, 45], 0, 100)).toEqual([50, 5, 45]);
 });
 
 test("Fastmd finds case-insensitive text matches across rendered text nodes", () => {
