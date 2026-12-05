@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
+import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
 import { findTextMatches } from "../src/fastmd/search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
 import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
@@ -79,6 +80,23 @@ test("Fastmd keeps table widths valid when layouts are restored and resized", ()
   expect(normalizeTableLayout({ fit: false, columnWidths: [25, 75] }, 3)).toEqual({ fit: true, columnWidths: [33.33, 33.33, 33.34] });
   expect(resizeColumnPair([25, 30, 45], 0, 10)).toEqual([35, 20, 45]);
   expect(resizeColumnPair([25, 30, 45], 0, 100)).toEqual([50, 5, 45]);
+});
+
+test("Fastmd computes heading sections and safely fits Mermaid labels", () => {
+  const blocks = [
+    { type: "heading", level: 1, text: "A" },
+    { type: "paragraph", text: "A body" },
+    { type: "heading", level: 2, text: "A child" },
+    { type: "paragraph", text: "Child body" },
+    { type: "heading", level: 1, text: "B" },
+  ];
+  expect(sectionRange(blocks, 0)).toEqual([0, 3]);
+  expect([...sectionHiddenIndexes(blocks, new Set([2]))]).toEqual([3]);
+  expect([...activeSectionIndexes(blocks, 2)]).toEqual([2, 3]);
+  const fitted = autoFitMermaid("flowchart TD\n  A[承認待ち業務の詳細確認] --> B[完了]\n  B --> C[終端]");
+  expect(fitted).toContain('A["承認待ち業務の詳細確認"]');
+  expect(autoFitMermaid("flowchart TD\nA[一] --> B[二]\nB --> C[三]\nC --> D[四]\nD --> E[五]\nE --> F[六]\nF --> G[七]"))
+    .toContain("flowchart LR");
 });
 
 test("Fastmd normalizes clipboard tables and supported image files", () => {
