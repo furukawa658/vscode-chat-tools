@@ -38,7 +38,9 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 
 - **Block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter
 - **Inline formatting**: edit bold, italic, strikethrough, and inline code directly
-- **Tables without syntax wrestling**: add or remove rows and columns and adjust alignment
+- **Tables without syntax wrestling**: add or remove rows and columns, adjust alignment, and switch between Fit and Scroll layouts
+- **Resizable table columns**: drag adjacent column boundaries or double-click a boundary to reset widths without changing Markdown
+- **Document zoom**: use `Ctrl/Cmd+Plus`, `Minus`, `0`, or `Ctrl/Cmd+mouse wheel` to scale document content without zooming VS Code
 - **Code-friendly blocks**: preserve language labels and natural Tab indentation
 - **Find in document**: search with `Ctrl/Cmd+F` and move through highlighted matches
 - **Live Mermaid diagrams**: preview diagrams with strict rendering settings
@@ -73,6 +75,7 @@ fastmd:
   background: "#ffffff"
   foreground: "#1f2328"
   line-height: 1.35
+  zoom: 1.15
 mermaid:
   theme: forest
   themeVariables:
@@ -82,6 +85,8 @@ mermaid:
 ```
 
 Fastmd applies the document background to code, table, front matter, search, and Mermaid preview surfaces. Mermaid directives inside an individual diagram take precedence over the document-level Mermaid defaults.
+
+`fastmd.zoom` accepts values from `0.5` to `2.5`. When it is omitted, Fastmd remembers the last zoom level in VS Code workspace state. Table Fit/Scroll mode and column ratios are also stored in workspace state and never modify the Markdown file. Adding or removing table columns resets saved ratios to equal widths.
 
 ## Performance example
 
@@ -109,7 +114,7 @@ python scripts/generate-fastmd-benchmark-gif.py --default-ready 99.7825 --fastmd
 
 ## Privacy and security
 
-- **Local document processing processing**: document contents never leave your machine
+- **Local document processing**: document contents never leave your machine
 - **Strict Mermaid sandboxing**: Mermaid runs in `strict` mode inside a Webview governed by a restrictive Content Security Policy
 
 ## Build from source

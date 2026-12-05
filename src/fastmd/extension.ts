@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
+import { normalizeTableLayout, TableLayoutState } from "./table-layout";
+import { normalizeZoom } from "./theme";
 import { FastmdBlock, FastmdCore } from "./wasm";
 
 interface FastmdRenderMetrics {
@@ -15,6 +17,8 @@ interface CachedBlocks {
 interface FastmdInitialState {
   revision: number;
   blocks: FastmdBlock[];
+  zoom: number;
+  tableLayouts: Record<string, TableLayoutState>;
 }
 
 interface FastmdState {
@@ -30,7 +34,12 @@ interface FastmdState {
 
 class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
   readonly viewType = "fastmd.editor";
+  private static readonly zoomStateKey = "fastmd.defaultZoom";
   private core: FastmdCore | undefined;
+
+  private tableStateKey(document: vscode.TextDocument): string {
+    return `fastmd.tableLayouts:${document.uri.toString()}`;
+  }
   private readonly corePromise: Promise<FastmdCore>;
   private readonly states = new Map<string, FastmdState>();
   private readonly blockCache = new Map<string, CachedBlocks>();
@@ -81,7 +90,29 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
 
   private async handleMessage(document: vscode.TextDocument, state: FastmdState, raw: unknown): Promise<void> {
     if (!raw || typeof raw !== "object") return;
-    const message = raw as { type?: string; blocks?: FastmdBlock[]; revision?: number; renderMilliseconds?: number };
+    const message = raw as {
+      type?: string;
+      blocks?: FastmdBlock[];
+      revision?: number;
+      renderMilliseconds?: number;
+      zoom?: number;
+      tableIndex?: number;
+      columnCount?: number;
+      layout?: TableLayoutState;
+    };
+    if (message.type === "saveZoom") {
+      const zoom = normalizeZoom(message.zoom ?? Number.NaN);
+      if (zoom !== undefined) await this.context.workspaceState.update(FastmdEditorProvider.zoomStateKey, zoom);
+      return;
+    }
+    if (message.type === "saveTableLayout") {
+      if (!Number.isInteger(message.tableIndex) || !Number.isInteger(message.columnCount) || !message.layout) return;
+      const key = this.tableStateKey(document);
+      const layouts = this.context.workspaceState.get<Record<string, TableLayoutState>>(key, {});
+      layouts[String(message.tableIndex)] = normalizeTableLayout(message.layout, message.columnCount!);
+      await this.context.workspaceState.update(key, layouts);
+      return;
+    }
     if (message.type === "ready") {
       try {
         this.core ??= await this.corePromise;
@@ -144,7 +175,14 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
   private async createInitialState(document: vscode.TextDocument, state: FastmdState): Promise<FastmdInitialState> {
     this.core ??= await this.corePromise;
     const blocks = this.getBlocks(document, state);
-    return { revision: document.version, blocks };
+    const savedZoom = this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1);
+    const tableLayouts = this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {});
+    return {
+      revision: document.version,
+      blocks,
+      zoom: normalizeZoom(savedZoom) ?? 1,
+      tableLayouts,
+    };
   }
 
   private getBlocks(document: vscode.TextDocument, state: FastmdState): FastmdBlock[] {
@@ -168,6 +206,8 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       type,
       revision: document.version,
       blocks: this.getBlocks(document, state),
+      zoom: normalizeZoom(this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1)) ?? 1,
+      tableLayouts: this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {}),
     });
   }
 

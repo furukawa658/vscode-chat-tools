@@ -4,6 +4,7 @@ export interface DocumentSettings {
   backgroundColor: string;
   foregroundColor: string;
   lineHeight: number;
+  zoom?: number;
   mermaidTheme?: MermaidTheme;
   mermaidThemeVariables: Record<string, string>;
 }
@@ -28,6 +29,16 @@ function cleanValue(value: string): string {
 function parseLineHeight(value: string): number | undefined {
   const parsed = Number(cleanValue(value));
   return Number.isFinite(parsed) && parsed >= 1 && parsed <= 2.5 ? parsed : undefined;
+}
+
+export function normalizeZoom(value: number): number | undefined {
+  return Number.isFinite(value) && value >= 0.5 && value <= 2.5
+    ? Math.round(value * 100) / 100
+    : undefined;
+}
+
+function parseZoom(value: string): number | undefined {
+  return normalizeZoom(Number(cleanValue(value)));
 }
 
 function parseColor(value: string): string | undefined {
@@ -79,6 +90,8 @@ export function parseDocumentSettings(frontMatter?: string): DocumentSettings {
         result.foregroundColor = parseColor(value) ?? result.foregroundColor;
       } else if (settingKey === "line-height" || settingKey === "lineheight") {
         result.lineHeight = parseLineHeight(value) ?? result.lineHeight;
+      } else if (settingKey === "zoom") {
+        result.zoom = parseZoom(value) ?? result.zoom;
       }
     }
 
