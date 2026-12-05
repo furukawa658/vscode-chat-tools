@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
 import { computeLineHunks, externalBlockChanges, hunkOverlapsBlock } from "../src/fastmd/git-diff";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
+import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
 import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
@@ -98,6 +99,20 @@ test("Fastmd computes heading sections and safely fits Mermaid labels", () => {
   expect(fitted).toContain('A["承認待ち業務の詳細確認"]');
   expect(autoFitMermaid("flowchart TD\nA[一] --> B[二]\nB --> C[三]\nC --> D[四]\nD --> E[五]\nE --> F[六]\nF --> G[七]"))
     .toContain("flowchart LR");
+});
+
+test("Fastmd parses local code references and presentation slides", () => {
+  expect(parseLocalCodeReference("./src/app.ts#L10-L25")).toEqual({ relativePath: "./src/app.ts", startLine: 10, endLine: 25 });
+  expect(parseLocalCodeReference("https://example.com/app.ts")).toBeUndefined();
+  expect(buildSlideIndexes([
+    { type: "heading", level: 1 },
+    { type: "paragraph" },
+    { type: "rule" },
+    { type: "heading", level: 2 },
+    { type: "paragraph" },
+  ])).toEqual([0, 0, -1, 1, 1]);
+  expect(sanitizeMermaidOutput("```mermaid\nflowchart TD\nA --> B\n```"))
+    .toBe("flowchart TD\nA --> B");
 });
 
 test("Fastmd maps Git hunks and external edits to blocks", () => {

@@ -234,6 +234,7 @@ select {
 
 .icon-button:hover,
 .small-button:hover,
+.small-button.is-active,
 .add-inline:hover {
   background: var(--vscode-toolbar-hoverBackground);
 }
@@ -493,6 +494,70 @@ blockquote {
   max-height: 70vh;
   margin: 4px auto;
   object-fit: contain;
+}
+
+.image-convert {
+  display: block;
+  margin: 6px 0 0 auto;
+}
+
+.code-peek {
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--vscode-peekView-border, var(--fastmd-content-border));
+  border-radius: 5px;
+  background: var(--fastmd-content-surface);
+}
+
+.code-peek-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+}
+
+.code-peek pre {
+  max-height: 260px;
+  margin: 0;
+  overflow: auto;
+  padding: 10px;
+  border-top: 1px solid var(--fastmd-content-border);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.82em;
+  white-space: pre-wrap;
+}
+
+.document-canvas.slide-mode {
+  width: min(1040px, calc(100% - 32px));
+  min-height: calc(100vh - 92px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.document-canvas.slide-mode .document-block {
+  width: 100%;
+}
+
+.slide-hud {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--fastmd-content-border);
+  border-radius: 5px;
+  color: var(--fastmd-foreground);
+  background: var(--fastmd-background);
+  box-shadow: 0 6px 16px color-mix(in srgb, #000000 18%, transparent);
+  font-size: 12px;
 }
 
 .code-shell,

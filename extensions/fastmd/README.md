@@ -16,7 +16,7 @@ For writers and developers who want visual block editing without replacing norma
 
 - Requires VS Code 1.105.0 or later. The extension is UI-hosted and does not support untrusted workspaces.
 - Commands: **Fastmd: Open Markdown Visually** and **Fastmd: Open Markdown Source**. It contributes no settings.
-- Markdown is parsed and serialized locally through the bundled WebAssembly core; document content is not sent to a remote service by Fastmd.
+- Markdown is parsed and serialized locally through the bundled WebAssembly core. Fastmd does not call a remote service by default. The optional **Convert to Mermaid** action sends the selected image to the language model already configured in VS Code, only after the user explicitly requests conversion.
 - Mermaid runs in a restricted Webview. The first visual edit may normalize equivalent Markdown, and unsupported syntax may not have a dedicated visual control.
 - [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
@@ -49,7 +49,10 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Long document navigation**: fold heading sections, focus the active section, and jump through the live outline minimap
 - **Review external edits in place**: accept or undo blocks changed by AI tools or another editor without leaving Fastmd
 - **Block-level Git review**: inspect a changed-block gutter and revert its current HEAD diff range without running a Git command
+- **Inline local code peek**: Alt+click a relative code link, including `#L10-L25`, to preview the lines and diagnostics beside the paragraph
+- **Slide presentation**: use `---` and H2 headings as slide boundaries, then navigate with arrow keys or the on-screen controls
 - **Live Mermaid diagrams**: edit source and preview together, then use Auto-Fit for long labels and wide diagrams
+- **Optional image-to-Mermaid conversion**: when a multimodal VS Code language model is available, explicitly convert a pasted diagram image
 - **Fast reordering**: drag blocks or use the built-in move controls
 
 ### Built for real Markdown and Git workflows
@@ -57,7 +60,7 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Always Markdown**: VS Code's `TextDocument` remains the source of truth
 - **Native VS Code integration**: save, Undo, Redo, and dirty-state tracking stay connected
 - **Rust + WebAssembly core**: parse and serialize Markdown locally in a compact runtime
-- **Local and private**: document content never leaves your machine
+- **Local-first by default**: document editing stays on the machine; the optional image conversion action uses the VS Code language model only when requested
 
 Use Fastmd for READMEs, technical documentation, design notes, release notes, meeting records, and developer guides.
 
@@ -120,7 +123,7 @@ python scripts/generate-fastmd-benchmark-gif.py --default-ready 99.7825 --fastmd
 
 ## Privacy and security
 
-- **Local document processing**: document contents never leave your machine
+- **Local document processing by default**: Fastmd keeps editing local; only an explicitly requested image-to-Mermaid action uses the selected VS Code language model
 - **Strict Mermaid sandboxing**: Mermaid runs in `strict` mode inside a Webview governed by a restrictive Content Security Policy
 
 ## Build from source

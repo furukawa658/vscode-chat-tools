@@ -1,6 +1,7 @@
 import { normalizeHtmlTable, parseTsvTable, TableClipboardData } from "./clipboard";
 import { ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./navigation";
+import { buildSlideIndexes } from "./output";
 import { findTextMatches, TextMatch } from "./search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "./theme";
@@ -70,6 +71,11 @@ let hiddenBlockIndexes = new Set<number>();
 let focusedBlockIndexes = new Set<number>();
 let gitHunks: LineHunk[] = [];
 let externalChanges = new Map<number, Block | undefined>();
+let convertibleImagePaths = new Set<string>();
+let slideMode = false;
+let activeSlide = 0;
+let slideIndexes: number[] = [];
+let codePeeks = new Map<number, { filePath: string; startLine: number; endLine: number; code: string; diagnosticCount: number }>();
 let slashBlockIndex = -1;
 let slashQuery = "";
 let slashSelection = 0;
@@ -233,7 +239,15 @@ function closeSearch(): void {
 
 function renderInline(markdown: string): string {
   return escapeHtml(markdown)
-    .replace(/!\[((?:\\.|[^\]])*)\]\(([^)\s]+)\)/g, '<span class="image-block"><img data-markdown-image data-image-src="$2" data-image-alt="$1" alt="$1"></span>')
+    .replace(/!\[((?:\\.|[^\]])*)\]\(([^)\s]+)\)/g, (_match, alt: string, path: string) => {
+      const convert = convertibleImagePaths.has(path)
+        ? `<button class="small-button image-convert" data-action="convert-image" data-image-path="${path}" type="button">Convert to Mermaid</button>`
+        : "";
+      return `<span class="image-block"><img data-markdown-image data-image-src="${path}" data-image-alt="${alt}" alt="${alt}">${convert}</span>`;
+    })
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, href: string) => /^https?:\/\//i.test(href)
+      ? `<a href="#" data-external-link="${href}">${label}</a>`
+      : `<a href="#" data-markdown-link="${href}">${label}</a>`)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/__(.+?)__/g, "<strong>$1</strong>")
     .replace(/~~(.+?)~~/g, "<del>$1</del>")
@@ -249,6 +263,9 @@ function inlineToMarkdown(element: Node): string {
   if (element.classList.contains("image-block")) {
     const image = element.querySelector<HTMLImageElement>("[data-markdown-image]");
     return image ? `![${image.dataset.imageAlt ?? image.alt}](${image.dataset.imageSrc ?? ""})` : "";
+  }
+  if (element.matches("a[data-markdown-link], a[data-external-link]")) {
+    return `[${element.textContent ?? ""}](${element.dataset.markdownLink ?? element.dataset.externalLink ?? ""})`;
   }
   const tag = element.tagName.toLowerCase();
   if (tag === "br") return "\n";
@@ -398,7 +415,7 @@ function blockBody(block: Block, index: number): string {
 }
 
 function blockHtml(block: Block, index: number): string {
-  const hidden = hiddenBlockIndexes.has(index);
+  const hidden = hiddenBlockIndexes.has(index) || (slideMode && slideIndexes[index] !== activeSlide);
   const outsideFocus = focusMode && focusedBlockIndexes.size > 0 && !focusedBlockIndexes.has(index);
   const changedExternally = externalChanges.has(index);
   const gitChanged = gitHunks.some((hunk) => hunkOverlapsBlock(hunk, block));
@@ -407,6 +424,7 @@ function blockHtml(block: Block, index: number): string {
     ${changedExternally ? `<div class="external-review-bar"><span>External update</span><button class="small-button" data-action="accept-external">Accept</button><button class="small-button" data-action="undo-external">Undo</button></div>` : ""}
     <div class="block-controls" data-controls-placeholder></div>
     <div class="block-body">${blockBody(block, index)}</div>
+    ${codePeeks.has(index) ? `<div class="code-peek"><div class="code-peek-header"><span>${escapeHtml(codePeeks.get(index)!.filePath)} L${codePeeks.get(index)!.startLine}-L${codePeeks.get(index)!.endLine}</span><span>${codePeeks.get(index)!.diagnosticCount} diagnostics</span><button class="icon-button" data-action="close-code-peek" aria-label="Close code preview">×</button></div><pre>${escapeHtml(codePeeks.get(index)!.code)}</pre></div>` : ""}
     <button class="add-inline" data-action="add-after" title="Add block after" aria-label="Add block after">+</button>
   </section>`;
 }
@@ -479,6 +497,8 @@ function render(): void {
   applyDocumentSettings();
   hiddenBlockIndexes = sectionHiddenIndexes(blocks, collapsedSections);
   focusedBlockIndexes = focusMode ? activeSectionIndexes(blocks, focusAnchorIndex) : new Set();
+  slideIndexes = buildSlideIndexes(blocks);
+  activeSlide = Math.min(activeSlide, Math.max(0, ...slideIndexes.filter((index) => index >= 0)));
   const outlineItems = blocks.map((block, index) => ({ block, index }))
     .filter(({ block }) => block.type === "heading" && (block.level ?? 1) <= 3);
   app.innerHTML = `<header class="editor-toolbar">
@@ -495,6 +515,7 @@ function render(): void {
       <button class="icon-button" data-zoom-action="in" title="Zoom in" aria-label="Zoom in">+</button>
       <button class="small-button" data-search-action="open" title="Find in document (Ctrl+F)">Find</button>
       <button class="small-button${focusMode ? " is-active" : ""}" data-view-action="focus" title="Toggle focus mode">Focus</button>
+      <button class="small-button${slideMode ? " is-active" : ""}" data-view-action="present" title="Present document">Present</button>
       <button class="primary-button" data-host-action="add">+ Add block</button>
     </div>
     <button class="zoom-toast" data-zoom-toast data-zoom-action="reset" title="Reset zoom" aria-label="Reset zoom"></button>
@@ -506,10 +527,11 @@ function render(): void {
       <button class="icon-button" data-search-action="close" title="Close search" aria-label="Close search">×</button>
     </div>
   </header>
-  <main class="document-canvas" aria-label="Markdown document">
+  <main class="document-canvas${slideMode ? " slide-mode" : ""}" aria-label="Markdown document">
     ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
   </main>
-  ${outlineItems.length >= 2 ? `<nav class="outline-minimap" aria-label="Document outline">${outlineItems.map(({ block, index }) => `<button class="outline-item level-${block.level ?? 1}" data-outline-index="${index}" title="${escapeHtml(block.text ?? "")}"><span></span><strong>${escapeHtml(block.text ?? "")}</strong></button>`).join("")}</nav>` : ""}`;
+  ${slideMode ? `<div class="slide-hud"><button class="icon-button" data-slide-action="previous" aria-label="Previous slide">←</button><span>${activeSlide + 1} / ${Math.max(1, slideIndexes.filter((index) => index >= 0).reduce((maximum, index) => Math.max(maximum, index + 1), 0))}</span><button class="icon-button" data-slide-action="next" aria-label="Next slide">→</button><button class="small-button" data-slide-action="exit">Exit</button></div>` : ""}
+  ${outlineItems.length >= 2 && !slideMode ? `<nav class="outline-minimap" aria-label="Document outline">${outlineItems.map(({ block, index }) => `<button class="outline-item level-${block.level ?? 1}" data-outline-index="${index}" title="${escapeHtml(block.text ?? "")}"><span></span><strong>${escapeHtml(block.text ?? "")}</strong></button>`).join("")}</nav>` : ""}`;
   refreshSearch();
   resolveLocalImages();
   void renderMermaidPreviews();
@@ -672,6 +694,7 @@ app.addEventListener("input", (event) => {
   }
   const owner = blockFromElement(target);
   if (!owner) return;
+  codePeeks.delete(owner.index);
   const { block } = owner;
   if (target.matches("[data-block-input='inline']")) {
     block.text = inlineToMarkdown(target).replace(/\n$/, "");
@@ -718,6 +741,26 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("keydown", (event) => {
+  if (slideMode) {
+    if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+      event.preventDefault();
+      activeSlide = Math.min(activeSlide + 1, Math.max(0, ...slideIndexes.filter((index) => index >= 0)));
+      render();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "PageUp") {
+      event.preventDefault();
+      activeSlide = Math.max(0, activeSlide - 1);
+      render();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      slideMode = false;
+      render();
+      return;
+    }
+  }
   if (!slashMenu.hidden) {
     const itemCount = filteredSlashItems().length;
     if (itemCount === 0) {
@@ -854,6 +897,35 @@ app.addEventListener("paste", (event) => {
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  const externalLink = target.closest<HTMLElement>("[data-external-link]");
+  if (externalLink) {
+    event.preventDefault();
+    vscode.postMessage({ type: "openExternalLink", relativePath: externalLink.dataset.externalLink });
+    return;
+  }
+  const localLink = target.closest<HTMLElement>("[data-markdown-link]");
+  if (localLink) {
+    event.preventDefault();
+    if (event.altKey) {
+      const owner = blockFromElement(localLink);
+      if (owner) vscode.postMessage({ type: "peekCode", blockIndex: owner.index, relativePath: localLink.dataset.markdownLink });
+    }
+    return;
+  }
+  if (target.dataset.slideAction) {
+    const lastSlide = Math.max(0, ...slideIndexes.filter((index) => index >= 0));
+    if (target.dataset.slideAction === "previous") activeSlide = Math.max(0, activeSlide - 1);
+    if (target.dataset.slideAction === "next") activeSlide = Math.min(lastSlide, activeSlide + 1);
+    if (target.dataset.slideAction === "exit") slideMode = false;
+    render();
+    return;
+  }
+  if (target.dataset.viewAction === "present") {
+    slideMode = !slideMode;
+    activeSlide = 0;
+    render();
+    return;
+  }
   if (target.dataset.viewAction === "focus") {
     focusMode = !focusMode;
     if (focusMode && focusAnchorIndex < 0) focusAnchorIndex = 0;
@@ -886,6 +958,20 @@ app.addEventListener("click", (event) => {
   const owner = blockFromElement(target);
   if (!owner) return;
   const action = target.dataset.action;
+  if (action === "close-code-peek") {
+    codePeeks.delete(owner.index);
+    render();
+    return;
+  }
+  if (action === "convert-image") {
+    const image = owner.block.text?.match(/!\[[^\]]*\]\(([^)]+)\)/);
+    const relativePath = target.dataset.imagePath ?? image?.[1];
+    if (!relativePath) return;
+    target.setAttribute("disabled", "true");
+    target.textContent = "Converting...";
+    vscode.postMessage({ type: "convertImageToMermaid", blockIndex: owner.index, relativePath });
+    return;
+  }
   if (action === "accept-external") {
     externalChanges.delete(owner.index);
     render();
@@ -1054,11 +1140,45 @@ window.addEventListener("message", (event) => {
     webviewUri?: string;
     externalChanges?: ExternalBlockChange[];
     gitHunks?: LineHunk[];
+    canConvertMermaid?: boolean;
+    mermaidCode?: string;
+    filePath?: string;
+    startLine?: number;
+    endLine?: number;
+    code?: string;
+    diagnosticCount?: number;
   };
   if (message.type === "imageSaved" && message.relativePath) {
+    if (message.canConvertMermaid) convertibleImagePaths.add(message.relativePath);
     blocks.splice((message.blockIndex ?? blocks.length - 1) + 1, 0, { type: "paragraph", text: `![image](${message.relativePath})` });
     render();
     queueUpdate();
+    return;
+  }
+  if (message.type === "mermaidConverted" && Number.isInteger(message.blockIndex) && message.mermaidCode) {
+    blocks[message.blockIndex!] = { type: "code", language: "mermaid", text: message.mermaidCode };
+    render();
+    queueUpdate();
+    return;
+  }
+  if (message.type === "mermaidConvertFailed") {
+    const button = app.querySelectorAll<HTMLElement>(".document-block")[message.blockIndex ?? -1]?.querySelector<HTMLButtonElement>("[data-action='convert-image']");
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Convert to Mermaid";
+      button.title = message.detail ?? "Mermaid conversion failed.";
+    }
+    return;
+  }
+  if (message.type === "codePeekResult" && Number.isInteger(message.blockIndex) && message.filePath && message.code !== undefined) {
+    codePeeks.set(message.blockIndex!, {
+      filePath: message.filePath,
+      startLine: message.startLine ?? 1,
+      endLine: message.endLine ?? message.startLine ?? 1,
+      code: message.code,
+      diagnosticCount: message.diagnosticCount ?? 0,
+    });
+    render();
     return;
   }
   if (message.type === "imageResolved" && message.relativePath && message.webviewUri) {
@@ -1089,6 +1209,7 @@ window.addEventListener("message", (event) => {
       dragIndex = undefined;
       collapsedSections.clear();
       focusAnchorIndex = -1;
+      codePeeks.clear();
     }
     blocks = Array.isArray(message.blocks) ? message.blocks : [];
     revision = message.revision ?? 0;
@@ -1111,6 +1232,7 @@ window.addEventListener("message", (event) => {
     if (Array.isArray(message.blocks)) blocks = message.blocks;
     gitHunks = Array.isArray(message.gitHunks) ? message.gitHunks : gitHunks;
     externalChanges.clear();
+    codePeeks.clear();
     render();
     const state = app.querySelector<HTMLElement>("#save-state");
     if (state) {
