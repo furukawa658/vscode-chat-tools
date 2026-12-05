@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
+import { computeLineHunks, externalBlockChanges, hunkOverlapsBlock } from "../src/fastmd/git-diff";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
 import { findTextMatches } from "../src/fastmd/search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
@@ -99,6 +100,23 @@ test("Fastmd computes heading sections and safely fits Mermaid labels", () => {
     .toContain("flowchart LR");
 });
 
+test("Fastmd maps Git hunks and external edits to blocks", () => {
+  const hunks = computeLineHunks("# A\n\nold\n", "# A\n\nnew\nextra\n");
+  expect(hunks).toEqual([{
+    startLine: 2,
+    endLine: 3,
+    headStartLine: 2,
+    headEndLine: 2,
+    type: "modified",
+    originalText: "old",
+  }]);
+  expect(hunkOverlapsBlock(hunks[0], { type: "paragraph", startLine: 2, endLine: 3 })).toBe(true);
+  expect(externalBlockChanges(
+    [{ type: "paragraph", text: "old", startLine: 2, endLine: 2 }],
+    [{ type: "paragraph", text: "new", startLine: 2, endLine: 2 }],
+  )).toEqual([{ index: 0, previousBlock: { type: "paragraph", text: "old", startLine: 2, endLine: 2 } }]);
+});
+
 test("Fastmd normalizes clipboard tables and supported image files", () => {
   expect(parseTsvTable("Name\tValue\nAlpha\t3\nBeta\t5")).toEqual({
     headers: ["Name", "Value"],
@@ -145,6 +163,12 @@ test("Fastmd WASM parses supported Markdown blocks", async () => {
   expect(blocks.map((block) => block.type)).toEqual(["heading", "paragraph", "code", "table"]);
   expect(blocks[2]).toMatchObject({ language: "mermaid" });
   expect(blocks[3]).toMatchObject({ alignments: ["none", "right"] });
+  expect(blocks.map((block) => [block.startLine, block.endLine])).toEqual([
+    [0, 0],
+    [2, 2],
+    [4, 7],
+    [9, 11],
+  ]);
 });
 
 test("Fastmd WASM serializes visual block edits to canonical Markdown", async () => {

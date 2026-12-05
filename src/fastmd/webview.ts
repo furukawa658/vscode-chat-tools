@@ -1,4 +1,5 @@
 import { normalizeHtmlTable, parseTsvTable, TableClipboardData } from "./clipboard";
+import { ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./navigation";
 import { findTextMatches, TextMatch } from "./search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
@@ -15,6 +16,8 @@ interface Block {
   items?: string[];
   alignments?: Alignment[];
   rows?: string[][];
+  startLine?: number;
+  endLine?: number;
 }
 
 interface VsCodeApi {
@@ -28,6 +31,7 @@ interface FastmdInitialState {
   blocks: Block[];
   zoom: number;
   tableLayouts: Record<string, TableLayoutState>;
+  gitHunks: LineHunk[];
 }
 
 type FastmdBootstrap = typeof globalThis & {
@@ -64,6 +68,8 @@ let focusMode = false;
 let focusAnchorIndex = -1;
 let hiddenBlockIndexes = new Set<number>();
 let focusedBlockIndexes = new Set<number>();
+let gitHunks: LineHunk[] = [];
+let externalChanges = new Map<number, Block | undefined>();
 let slashBlockIndex = -1;
 let slashQuery = "";
 let slashSelection = 0;
@@ -394,7 +400,11 @@ function blockBody(block: Block, index: number): string {
 function blockHtml(block: Block, index: number): string {
   const hidden = hiddenBlockIndexes.has(index);
   const outsideFocus = focusMode && focusedBlockIndexes.size > 0 && !focusedBlockIndexes.has(index);
-  return `<section class="document-block${outsideFocus ? " is-outside-focus" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
+  const changedExternally = externalChanges.has(index);
+  const gitChanged = gitHunks.some((hunk) => hunkOverlapsBlock(hunk, block));
+  return `<section class="document-block${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
+    ${gitChanged ? `<button class="git-gutter" data-action="revert-git" title="Revert Git changes in this block" aria-label="Revert Git changes in this block"></button>` : ""}
+    ${changedExternally ? `<div class="external-review-bar"><span>External update</span><button class="small-button" data-action="accept-external">Accept</button><button class="small-button" data-action="undo-external">Undo</button></div>` : ""}
     <div class="block-controls" data-controls-placeholder></div>
     <div class="block-body">${blockBody(block, index)}</div>
     <button class="add-inline" data-action="add-after" title="Add block after" aria-label="Add block after">+</button>
@@ -876,6 +886,24 @@ app.addEventListener("click", (event) => {
   const owner = blockFromElement(target);
   if (!owner) return;
   const action = target.dataset.action;
+  if (action === "accept-external") {
+    externalChanges.delete(owner.index);
+    render();
+    return;
+  }
+  if (action === "undo-external") {
+    const previous = externalChanges.get(owner.index);
+    if (previous) blocks[owner.index] = previous;
+    else blocks.splice(owner.index, 1);
+    externalChanges.delete(owner.index);
+    render();
+    queueUpdate();
+    return;
+  }
+  if (action === "revert-git") {
+    vscode.postMessage({ type: "revertGitBlock", blockIndex: owner.index, revision });
+    return;
+  }
   if (action === "toggle-section" && owner.block.type === "heading") {
     if (collapsedSections.has(owner.index)) collapsedSections.delete(owner.index);
     else collapsedSections.add(owner.index);
@@ -1024,6 +1052,8 @@ window.addEventListener("message", (event) => {
     tableLayouts?: Record<string, TableLayoutState>;
     relativePath?: string;
     webviewUri?: string;
+    externalChanges?: ExternalBlockChange[];
+    gitHunks?: LineHunk[];
   };
   if (message.type === "imageSaved" && message.relativePath) {
     blocks.splice((message.blockIndex ?? blocks.length - 1) + 1, 0, { type: "paragraph", text: `![image](${message.relativePath})` });
@@ -1049,7 +1079,7 @@ window.addEventListener("message", (event) => {
     app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not update the document.</strong><p>${escapeHtml(message.detail ?? "Unknown error")}</p></div>`;
     return;
   }
-  if (message.type === "initialize" || message.type === "documentChanged") {
+  if (message.type === "initialize" || message.type === "documentChanged" || message.type === "gitReverted") {
     if (message.type === "documentChanged") {
       if (updateTimer !== undefined) {
         window.clearTimeout(updateTimer);
@@ -1064,6 +1094,8 @@ window.addEventListener("message", (event) => {
     revision = message.revision ?? 0;
     savedZoom = normalizeZoom(message.zoom ?? 1) ?? 1;
     tableLayouts = message.tableLayouts && typeof message.tableLayouts === "object" ? message.tableLayouts : {};
+    gitHunks = Array.isArray(message.gitHunks) ? message.gitHunks : [];
+    externalChanges = new Map((message.externalChanges ?? []).map((change) => [change.index, change.previousBlock as Block | undefined]));
     const started = performance.now();
     render();
     vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });
@@ -1076,6 +1108,10 @@ window.addEventListener("message", (event) => {
   }
   if (message.type === "applied") {
     revision = message.revision ?? revision;
+    if (Array.isArray(message.blocks)) blocks = message.blocks;
+    gitHunks = Array.isArray(message.gitHunks) ? message.gitHunks : gitHunks;
+    externalChanges.clear();
+    render();
     const state = app.querySelector<HTMLElement>("#save-state");
     if (state) {
       state.textContent = "Synced";
@@ -1094,6 +1130,7 @@ if (initialError) {
   revision = initialState.revision ?? 0;
   savedZoom = normalizeZoom(initialState.zoom) ?? 1;
   tableLayouts = initialState.tableLayouts ?? {};
+  gitHunks = initialState.gitHunks ?? [];
   const started = performance.now();
   render();
   vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });

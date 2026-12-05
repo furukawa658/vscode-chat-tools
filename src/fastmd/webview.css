@@ -298,6 +298,51 @@ select {
   opacity: 0.32;
 }
 
+.document-block.has-external-change {
+  outline: 1px solid var(--vscode-editorGutter-addedBackground, #2ea043);
+  outline-offset: -1px;
+}
+
+.external-review-bar {
+  position: absolute;
+  top: -14px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 5px;
+  border: 1px solid var(--fastmd-content-border);
+  border-radius: 4px;
+  color: var(--fastmd-foreground);
+  background: var(--fastmd-background);
+  font-size: 11px;
+}
+
+.external-review-bar .small-button {
+  min-height: 22px;
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+.git-gutter {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: -3px;
+  z-index: 3;
+  width: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--vscode-editorGutter-modifiedBackground, #0078d4);
+  cursor: pointer;
+}
+
+.git-gutter:hover {
+  width: 7px;
+}
+
 .heading-shell {
   display: flex;
   align-items: flex-start;

@@ -3,20 +3,77 @@ use std::alloc::{Layout, alloc, dealloc, handle_alloc_error};
 use std::slice;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Block {
-    FrontMatter { text: String },
-    Heading { level: u8, text: String },
-    Paragraph { text: String },
-    BulletList { items: Vec<String> },
-    NumberedList { items: Vec<String> },
-    Quote { text: String },
-    Code { language: String, text: String },
+    FrontMatter {
+        text: String,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
+    Heading {
+        level: u8,
+        text: String,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
+    Paragraph {
+        text: String,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
+    BulletList {
+        items: Vec<String>,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
+    NumberedList {
+        items: Vec<String>,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
+    Quote {
+        text: String,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
+    Code {
+        language: String,
+        text: String,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
     Table {
         alignments: Vec<String>,
         rows: Vec<Vec<String>>,
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
     },
-    Rule,
+    Rule {
+        #[serde(default)]
+        start_line: usize,
+        #[serde(default)]
+        end_line: usize,
+    },
 }
 
 pub fn parse_markdown(markdown: &str) -> Vec<Block> {
@@ -25,9 +82,17 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
     let mut index = 0;
 
     if lines.first().is_some_and(|line| line.trim() == "---") {
-        if let Some(closing) = lines.iter().enumerate().skip(1).find(|(_, line)| line.trim() == "---").map(|(index, _)| index) {
+        if let Some(closing) = lines
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find(|(_, line)| line.trim() == "---")
+            .map(|(index, _)| index)
+        {
             blocks.push(Block::FrontMatter {
                 text: lines[1..closing].join("\n"),
+                start_line: 0,
+                end_line: closing,
             });
             index = closing + 1;
         }
@@ -40,9 +105,14 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
         }
 
         let line = lines[index].trim_end();
+        let start_line = index;
         if line.trim_start().starts_with("```") || line.trim_start().starts_with("~~~") {
             let marker = line.trim_start();
-            let fence = if marker.starts_with("```") { "```" } else { "~~~" };
+            let fence = if marker.starts_with("```") {
+                "```"
+            } else {
+                "~~~"
+            };
             let language = marker[fence.len()..].trim().to_string();
             index += 1;
             let mut body = Vec::new();
@@ -56,6 +126,8 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
             blocks.push(Block::Code {
                 language,
                 text: body.join("\n"),
+                start_line,
+                end_line: index.saturating_sub(1),
             });
             continue;
         }
@@ -64,13 +136,18 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
             blocks.push(Block::Heading {
                 level,
                 text: text.to_string(),
+                start_line,
+                end_line: start_line,
             });
             index += 1;
             continue;
         }
 
         if is_rule(line) {
-            blocks.push(Block::Rule);
+            blocks.push(Block::Rule {
+                start_line,
+                end_line: start_line,
+            });
             index += 1;
             continue;
         }
@@ -80,28 +157,44 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
             let alignments = rows[1].iter().map(|cell| parse_alignment(cell)).collect();
             let mut table_rows = vec![rows[0].clone()];
             index += 2;
-            while index < lines.len() && !lines[index].trim().is_empty() && lines[index].contains('|') {
+            while index < lines.len()
+                && !lines[index].trim().is_empty()
+                && lines[index].contains('|')
+            {
                 table_rows.push(split_table_row(lines[index]));
                 index += 1;
             }
             blocks.push(Block::Table {
                 alignments,
                 rows: table_rows,
+                start_line,
+                end_line: index.saturating_sub(1),
             });
             continue;
         }
 
-        if line.trim_start().starts_with("- ") || line.trim_start().starts_with("* ") || line.trim_start().starts_with("+ ") {
+        if line.trim_start().starts_with("- ")
+            || line.trim_start().starts_with("* ")
+            || line.trim_start().starts_with("+ ")
+        {
             let mut items = Vec::new();
             while index < lines.len() {
                 let current = lines[index].trim_start();
-                if current.len() < 2 || !["- ", "* ", "+ "].iter().any(|prefix| current.starts_with(prefix)) {
+                if current.len() < 2
+                    || !["- ", "* ", "+ "]
+                        .iter()
+                        .any(|prefix| current.starts_with(prefix))
+                {
                     break;
                 }
                 items.push(current[2..].to_string());
                 index += 1;
             }
-            blocks.push(Block::BulletList { items });
+            blocks.push(Block::BulletList {
+                items,
+                start_line,
+                end_line: index.saturating_sub(1),
+            });
             continue;
         }
 
@@ -116,7 +209,11 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
                     break;
                 }
             }
-            blocks.push(Block::NumberedList { items });
+            blocks.push(Block::NumberedList {
+                items,
+                start_line,
+                end_line: index.saturating_sub(1),
+            });
             continue;
         }
 
@@ -130,7 +227,11 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
                 quote.push(current[2..].to_string());
                 index += 1;
             }
-            blocks.push(Block::Quote { text: quote.join("\n") });
+            blocks.push(Block::Quote {
+                text: quote.join("\n"),
+                start_line,
+                end_line: index.saturating_sub(1),
+            });
             continue;
         }
 
@@ -142,6 +243,8 @@ pub fn parse_markdown(markdown: &str) -> Vec<Block> {
         }
         blocks.push(Block::Paragraph {
             text: paragraph.join("\n"),
+            start_line,
+            end_line: index.saturating_sub(1),
         });
     }
 
@@ -152,15 +255,32 @@ pub fn serialize_markdown(blocks: &[Block]) -> String {
     let mut output = Vec::new();
     for block in blocks {
         let rendered = match block {
-            Block::FrontMatter { text } => format!("---\n{text}\n---"),
-            Block::Heading { level, text } => format!("{} {}", "#".repeat((*level).clamp(1, 6) as usize), text),
-            Block::Paragraph { text } => text.clone(),
-            Block::BulletList { items } => items.iter().map(|item| format!("- {item}")).collect::<Vec<_>>().join("\n"),
-            Block::NumberedList { items } => items.iter().enumerate().map(|(index, item)| format!("{}. {item}", index + 1)).collect::<Vec<_>>().join("\n"),
-            Block::Quote { text } => text.lines().map(|line| format!("> {line}")).collect::<Vec<_>>().join("\n"),
-            Block::Code { language, text } => format!("```{}\n{}\n```", language, text),
-            Block::Table { alignments, rows } => serialize_table(alignments, rows),
-            Block::Rule => "---".to_string(),
+            Block::FrontMatter { text, .. } => format!("---\n{text}\n---"),
+            Block::Heading { level, text, .. } => {
+                format!("{} {}", "#".repeat((*level).clamp(1, 6) as usize), text)
+            }
+            Block::Paragraph { text, .. } => text.clone(),
+            Block::BulletList { items, .. } => items
+                .iter()
+                .map(|item| format!("- {item}"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Block::NumberedList { items, .. } => items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| format!("{}. {item}", index + 1))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Block::Quote { text, .. } => text
+                .lines()
+                .map(|line| format!("> {line}"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Block::Code { language, text, .. } => format!("```{}\n{}\n```", language, text),
+            Block::Table {
+                alignments, rows, ..
+            } => serialize_table(alignments, rows),
+            Block::Rule { .. } => "---".to_string(),
         };
         output.push(rendered);
     }
@@ -178,8 +298,14 @@ fn parse_heading(line: &str) -> Option<(u8, &str)> {
 }
 
 fn is_rule(line: &str) -> bool {
-    let compact: String = line.chars().filter(|character| !character.is_whitespace()).collect();
-    compact.len() >= 3 && [('-',), ('*',), ('_',)].iter().any(|(character,)| compact.chars().all(|value| value == *character))
+    let compact: String = line
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect();
+    compact.len() >= 3
+        && [('-',), ('*',), ('_',)]
+            .iter()
+            .any(|(character,)| compact.chars().all(|value| value == *character))
 }
 
 fn starts_paragraph(line: &str) -> bool {
@@ -201,7 +327,10 @@ fn starts_paragraph(line: &str) -> bool {
 fn parse_numbered_item(line: &str) -> Option<&str> {
     let line = line.trim_start();
     let marker_end = line.find(". ")?;
-    line[..marker_end].chars().all(|character| character.is_ascii_digit()).then_some(&line[marker_end + 2..])
+    line[..marker_end]
+        .chars()
+        .all(|character| character.is_ascii_digit())
+        .then_some(&line[marker_end + 2..])
 }
 
 fn split_table_row(line: &str) -> Vec<String> {
@@ -236,10 +365,11 @@ fn split_table_row(line: &str) -> Vec<String> {
 
 fn is_table_delimiter(line: &str) -> bool {
     let cells = split_table_row(line);
-    !cells.is_empty() && cells.iter().all(|cell| {
-        let value = cell.trim_matches(':').trim();
-        value.len() >= 3 && value.chars().all(|character| character == '-')
-    })
+    !cells.is_empty()
+        && cells.iter().all(|cell| {
+            let value = cell.trim_matches(':').trim();
+            value.len() >= 3 && value.chars().all(|character| character == '-')
+        })
 }
 
 fn parse_alignment(cell: &str) -> String {
@@ -257,7 +387,10 @@ fn serialize_table(alignments: &[String], rows: &[Vec<String>]) -> String {
     if column_count == 0 {
         return String::new();
     }
-    let header = rows.first().cloned().unwrap_or_else(|| vec![String::new(); column_count]);
+    let header = rows
+        .first()
+        .cloned()
+        .unwrap_or_else(|| vec![String::new(); column_count]);
     let delimiter: Vec<String> = (0..column_count)
         .map(|index| match alignments.get(index).map(String::as_str) {
             Some("left") => ":---".to_string(),
@@ -266,7 +399,10 @@ fn serialize_table(alignments: &[String], rows: &[Vec<String>]) -> String {
             _ => "---".to_string(),
         })
         .collect();
-    let mut lines = vec![serialize_table_row(&header), serialize_table_row(&delimiter)];
+    let mut lines = vec![
+        serialize_table_row(&header),
+        serialize_table_row(&delimiter),
+    ];
     for row in rows.iter().skip(1) {
         lines.push(serialize_table_row(row));
     }
@@ -274,7 +410,14 @@ fn serialize_table(alignments: &[String], rows: &[Vec<String>]) -> String {
 }
 
 fn serialize_table_row(cells: &[String]) -> String {
-    format!("| {} |", cells.iter().map(|cell| cell.replace('|', "\\|")).collect::<Vec<_>>().join(" | "))
+    format!(
+        "| {} |",
+        cells
+            .iter()
+            .map(|cell| cell.replace('|', "\\|"))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    )
 }
 
 unsafe fn read_bytes<'a>(pointer: *const u8, length: usize) -> &'a [u8] {
@@ -345,7 +488,14 @@ mod tests {
     fn preserves_yaml_front_matter() {
         let source = "---\ntitle: Fastmd\ntags: [markdown, rust]\n---\n\n# Fastmd\n";
         let blocks = parse_markdown(source);
-        assert_eq!(blocks.first(), Some(&Block::FrontMatter { text: "title: Fastmd\ntags: [markdown, rust]".into() }));
+        assert_eq!(
+            blocks.first(),
+            Some(&Block::FrontMatter {
+                text: "title: Fastmd\ntags: [markdown, rust]".into(),
+                start_line: 0,
+                end_line: 3,
+            })
+        );
         assert_eq!(parse_markdown(&serialize_markdown(&blocks)), blocks);
     }
 
@@ -357,6 +507,8 @@ mod tests {
             vec![Block::Table {
                 alignments: vec!["none".into(), "center".into()],
                 rows: vec![vec!["A".into(), "B".into()], vec!["1".into(), "2".into()]],
+                start_line: 0,
+                end_line: 2,
             }]
         );
     }

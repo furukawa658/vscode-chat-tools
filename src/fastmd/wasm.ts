@@ -11,6 +11,8 @@ interface FastmdExports extends WebAssembly.Exports {
 
 export interface FastmdBlock {
   type: string;
+  startLine?: number;
+  endLine?: number;
   [key: string]: unknown;
 }
 
