@@ -136,6 +136,45 @@ select {
   pointer-events: auto;
 }
 
+.slash-menu {
+  position: fixed;
+  z-index: 30;
+  width: min(280px, calc(100vw - 24px));
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--fastmd-content-border);
+  border-radius: 5px;
+  background: var(--fastmd-background);
+  box-shadow: 0 8px 18px color-mix(in srgb, #000000 22%, transparent);
+}
+
+.slash-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 3px;
+  color: var(--fastmd-foreground);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.slash-item span {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+}
+
+.slash-item.is-selected,
+.slash-item:hover {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
 .find-widget {
   position: absolute;
   top: calc(100% + 6px);
@@ -370,6 +409,19 @@ blockquote {
   background: var(--vscode-textCodeBlock-background);
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 0.9em;
+}
+
+.image-block {
+  display: block;
+  max-width: 100%;
+}
+
+.image-block img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 4px auto;
+  object-fit: contain;
 }
 
 .code-shell,

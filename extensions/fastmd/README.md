@@ -41,6 +41,9 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Tables without syntax wrestling**: add or remove rows and columns, adjust alignment, and switch between Fit and Scroll layouts
 - **Resizable table columns**: drag adjacent column boundaries or double-click a boundary to reset widths without changing Markdown
 - **Document zoom**: use `Ctrl/Cmd+Plus`, `Minus`, `0`, or `Ctrl/Cmd+mouse wheel` to scale document content without zooming VS Code
+- **Fast insertion**: type `/h1`, `/code`, `/table`, or `/mermaid` in an empty paragraph and select a block command
+- **Smart table paste**: paste HTML tables or tab-separated spreadsheet data as editable Markdown tables
+- **Local image paste**: paste PNG, JPEG, WebP, or GIF images into an `assets` folder and preview the relative Markdown image in place
 - **Code-friendly blocks**: preserve language labels and natural Tab indentation
 - **Find in document**: search with `Ctrl/Cmd+F` and move through highlighted matches
 - **Live Mermaid diagrams**: preview diagrams with strict rendering settings

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
 import { findTextMatches } from "../src/fastmd/search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
 import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
@@ -78,6 +79,22 @@ test("Fastmd keeps table widths valid when layouts are restored and resized", ()
   expect(normalizeTableLayout({ fit: false, columnWidths: [25, 75] }, 3)).toEqual({ fit: true, columnWidths: [33.33, 33.33, 33.34] });
   expect(resizeColumnPair([25, 30, 45], 0, 10)).toEqual([35, 20, 45]);
   expect(resizeColumnPair([25, 30, 45], 0, 100)).toEqual([50, 5, 45]);
+});
+
+test("Fastmd normalizes clipboard tables and supported image files", () => {
+  expect(parseTsvTable("Name\tValue\nAlpha\t3\nBeta\t5")).toEqual({
+    headers: ["Name", "Value"],
+    rows: [["Alpha", "3"], ["Beta", "5"]],
+  });
+  expect(parseTsvTable("not\ta\table\nonly one row")).toBeUndefined();
+  expect(normalizeHtmlTable([["Name", "Value"], ["Alpha"], ["Beta", "2"]])).toEqual({
+    headers: ["Name", "Value"],
+    rows: [["Alpha", ""], ["Beta", "2"]],
+  });
+  expect(supportedImageExtension("image/png")).toBe("png");
+  expect(supportedImageExtension("image/svg+xml")).toBeUndefined();
+  expect(matchesImageSignature("image/png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])).toBe(true);
+  expect(matchesImageSignature("image/png", [0x4d, 0x5a])).toBe(false);
 });
 
 test("Fastmd finds case-insensitive text matches across rendered text nodes", () => {
