@@ -46,7 +46,8 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Local image paste**: paste PNG, JPEG, WebP, or GIF images into an `assets` folder and preview the relative Markdown image in place
 - **Code-friendly blocks**: preserve language labels and natural Tab indentation
 - **Find in document**: search with `Ctrl/Cmd+F` and move through highlighted matches
-- **Live Mermaid diagrams**: preview diagrams with strict rendering settings
+- **Long document navigation**: fold heading sections, focus the active section, and jump through the live outline minimap
+- **Live Mermaid diagrams**: edit source and preview together, then use Auto-Fit for long labels and wide diagrams
 - **Fast reordering**: drag blocks or use the built-in move controls
 
 ### Built for real Markdown and Git workflows

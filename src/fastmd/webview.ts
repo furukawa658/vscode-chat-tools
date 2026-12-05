@@ -1,4 +1,5 @@
 import { normalizeHtmlTable, parseTsvTable, TableClipboardData } from "./clipboard";
+import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./navigation";
 import { findTextMatches, TextMatch } from "./search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "./theme";
@@ -58,6 +59,11 @@ let savedZoom = 1;
 let activeZoom = 1;
 let zoomToastTimer: number | undefined;
 let tableLayouts: Record<string, TableLayoutState> = {};
+let collapsedSections = new Set<number>();
+let focusMode = false;
+let focusAnchorIndex = -1;
+let hiddenBlockIndexes = new Set<number>();
+let focusedBlockIndexes = new Set<number>();
 let slashBlockIndex = -1;
 let slashQuery = "";
 let slashSelection = 0;
@@ -314,6 +320,7 @@ function codeHtml(block: Block, index: number): string {
     <div class="code-header">
       <input class="language-input" data-code-language="${index}" value="${escapeHtml(language)}" aria-label="Code language" placeholder="language">
       <span class="code-kind">${language.toLowerCase() === "mermaid" ? "Diagram source" : "Code"}</span>
+      ${language.toLowerCase() === "mermaid" ? `<button class="small-button" data-action="auto-fit-mermaid" title="Fit Mermaid labels and direction">Auto-Fit</button>` : ""}
     </div>
     <textarea class="code-input" data-code-input="${index}" aria-label="Code block" spellcheck="false">${escapeHtml(block.text ?? "")}</textarea>
     ${language.toLowerCase() === "mermaid" ? `<div class="mermaid-preview" data-mermaid-index="${index}"><span class="preview-label">Mermaid preview</span></div>` : ""}
@@ -372,7 +379,7 @@ function tableHtml(block: Block, index: number): string {
 function blockBody(block: Block, index: number): string {
   switch (block.type) {
     case "frontMatter": return `<div class="front-matter"><span class="block-label">YAML front matter</span>${editableHtml(block, index)}</div>`;
-    case "heading":
+    case "heading": return `<div class="heading-shell"><button class="fold-button" data-action="toggle-section" title="Toggle section" aria-label="Toggle section">${collapsedSections.has(index) ? "▶" : "▼"}</button>${editableHtml(block, index)}</div>`;
     case "paragraph":
     case "quote": return block.type === "quote" ? `<blockquote>${editableHtml(block, index)}</blockquote>` : editableHtml(block, index);
     case "bulletList":
@@ -385,7 +392,9 @@ function blockBody(block: Block, index: number): string {
 }
 
 function blockHtml(block: Block, index: number): string {
-  return `<section class="document-block" data-index="${index}">
+  const hidden = hiddenBlockIndexes.has(index);
+  const outsideFocus = focusMode && focusedBlockIndexes.size > 0 && !focusedBlockIndexes.has(index);
+  return `<section class="document-block${outsideFocus ? " is-outside-focus" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
     <div class="block-controls" data-controls-placeholder></div>
     <div class="block-body">${blockBody(block, index)}</div>
     <button class="add-inline" data-action="add-after" title="Add block after" aria-label="Add block after">+</button>
@@ -458,6 +467,10 @@ async function renderMermaidPreviews(): Promise<void> {
 
 function render(): void {
   applyDocumentSettings();
+  hiddenBlockIndexes = sectionHiddenIndexes(blocks, collapsedSections);
+  focusedBlockIndexes = focusMode ? activeSectionIndexes(blocks, focusAnchorIndex) : new Set();
+  const outlineItems = blocks.map((block, index) => ({ block, index }))
+    .filter(({ block }) => block.type === "heading" && (block.level ?? 1) <= 3);
   app.innerHTML = `<header class="editor-toolbar">
     <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state" id="save-state">Synced</span></div>
     <div class="format-tools" role="toolbar" aria-label="Inline formatting">
@@ -471,6 +484,7 @@ function render(): void {
       <button class="zoom-label" data-zoom-action="reset" data-zoom-label title="Reset zoom" aria-label="Reset zoom">${Math.round(activeZoom * 100)}%</button>
       <button class="icon-button" data-zoom-action="in" title="Zoom in" aria-label="Zoom in">+</button>
       <button class="small-button" data-search-action="open" title="Find in document (Ctrl+F)">Find</button>
+      <button class="small-button${focusMode ? " is-active" : ""}" data-view-action="focus" title="Toggle focus mode">Focus</button>
       <button class="primary-button" data-host-action="add">+ Add block</button>
     </div>
     <button class="zoom-toast" data-zoom-toast data-zoom-action="reset" title="Reset zoom" aria-label="Reset zoom"></button>
@@ -484,7 +498,8 @@ function render(): void {
   </header>
   <main class="document-canvas" aria-label="Markdown document">
     ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
-  </main>`;
+  </main>
+  ${outlineItems.length >= 2 ? `<nav class="outline-minimap" aria-label="Document outline">${outlineItems.map(({ block, index }) => `<button class="outline-item level-${block.level ?? 1}" data-outline-index="${index}" title="${escapeHtml(block.text ?? "")}"><span></span><strong>${escapeHtml(block.text ?? "")}</strong></button>`).join("")}</nav>` : ""}`;
   refreshSearch();
   resolveLocalImages();
   void renderMermaidPreviews();
@@ -624,6 +639,15 @@ app.addEventListener("pointerover", (event) => {
 
 app.addEventListener("focusin", (event) => {
   if (event.target instanceof Element) hydrateBlockControls(event.target);
+  if (!(event.target instanceof HTMLElement) || !focusMode) return;
+  const owner = blockFromElement(event.target);
+  if (!owner) return;
+  focusAnchorIndex = owner.index;
+  focusedBlockIndexes = activeSectionIndexes(blocks, focusAnchorIndex);
+  app.querySelectorAll<HTMLElement>(".document-block").forEach((block) => {
+    const index = Number(block.dataset.index);
+    block.classList.toggle("is-outside-focus", focusedBlockIndexes.size > 0 && !focusedBlockIndexes.has(index));
+  });
 });
 
 app.addEventListener("input", (event) => {
@@ -770,6 +794,19 @@ app.addEventListener("keydown", (event) => {
   }
 });
 
+app.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-outline-index]") : null;
+  if (!target) return;
+  event.preventDefault();
+  const targetIndex = Number(target.dataset.outlineIndex);
+  for (const headingIndex of [...collapsedSections]) {
+    const hidden = activeSectionIndexes(blocks, headingIndex);
+    if (hidden.has(targetIndex)) collapsedSections.delete(headingIndex);
+  }
+  render();
+  requestAnimationFrame(() => app.querySelectorAll<HTMLElement>(".document-block")[targetIndex]?.scrollIntoView({ block: "start" }));
+});
+
 slashMenu.addEventListener("mousedown", (event) => {
   const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-slash-index]") : null;
   if (!target) return;
@@ -807,6 +844,12 @@ app.addEventListener("paste", (event) => {
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target.dataset.viewAction === "focus") {
+    focusMode = !focusMode;
+    if (focusMode && focusAnchorIndex < 0) focusAnchorIndex = 0;
+    render();
+    return;
+  }
   if (target.dataset.zoomAction) {
     if (target.dataset.zoomAction === "out") setZoom(activeZoom - 0.1);
     if (target.dataset.zoomAction === "in") setZoom(activeZoom + 0.1);
@@ -833,6 +876,18 @@ app.addEventListener("click", (event) => {
   const owner = blockFromElement(target);
   if (!owner) return;
   const action = target.dataset.action;
+  if (action === "toggle-section" && owner.block.type === "heading") {
+    if (collapsedSections.has(owner.index)) collapsedSections.delete(owner.index);
+    else collapsedSections.add(owner.index);
+    render();
+    return;
+  }
+  if (action === "auto-fit-mermaid" && owner.block.type === "code" && owner.block.language?.toLowerCase() === "mermaid") {
+    owner.block.text = autoFitMermaid(owner.block.text ?? "");
+    render();
+    queueUpdate();
+    return;
+  }
   if (action === "toggle-table-fit" && owner.block.type === "table") {
     const columnCount = Math.max(1, ...((owner.block.rows ?? []).map((row) => row.length)));
     const layout = tableLayout(owner.index, columnCount);
@@ -1002,6 +1057,8 @@ window.addEventListener("message", (event) => {
       }
       cancelTableResize?.();
       dragIndex = undefined;
+      collapsedSections.clear();
+      focusAnchorIndex = -1;
     }
     blocks = Array.isArray(message.blocks) ? message.blocks : [];
     revision = message.revision ?? 0;
