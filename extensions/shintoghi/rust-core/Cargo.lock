@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "shintoghi-core"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "blake3",
  "clap",
