@@ -856,13 +856,13 @@ blockquote {
 }
 
 ::highlight(fastmd-search) {
-  color: inherit;
-  background: var(--vscode-editor-findMatchHighlightBackground, #ffd86666);
+  color: #1f2328;
+  background: #ffe8a3;
 }
 
 ::highlight(fastmd-search-current) {
-  color: inherit;
-  background: var(--vscode-editor-findMatchBackground, #f2cc60);
+  color: #161b22;
+  background: #ffc857;
 }
 
 @media (max-width: 680px) {

@@ -157,7 +157,7 @@ test("Fastmd finds case-insensitive text matches across rendered text nodes", ()
   expect(findTextMatches(["a.b axb"], "a.b")).toEqual([{ textIndex: 0, start: 0, length: 3 }]);
 });
 
-test("Fastmd derives Mermaid colors from the document appearance", () => {
+test("Fastmd derives readable Mermaid colors from the document appearance", () => {
   const settings = parseDocumentSettings([
     "fastmd:",
     "  background: '#101820'",
@@ -169,7 +169,27 @@ test("Fastmd derives Mermaid colors from the document appearance", () => {
   expect(buildMermaidThemeVariables(settings)).toEqual({
     background: "#101820",
     primaryColor: "#ffcc00",
+    primaryTextColor: "#101820",
+    primaryBorderColor: "#6b7073",
+    secondaryColor: "#192128",
+    secondaryTextColor: "#f4f4f0",
+    tertiaryColor: "#151c24",
+    tertiaryTextColor: "#f4f4f0",
+    lineColor: "#a4a7a7",
+    textColor: "#f4f4f0",
+    nodeTextColor: "#101820",
+    clusterBkg: "#192128",
+    clusterBorder: "#6b7073",
+    edgeLabelBackground: "#101820",
   });
+});
+
+test("Fastmd keeps Mermaid borders visible for named document colors", () => {
+  const settings = parseDocumentSettings("background: white\nforeground: black");
+  const variables = buildMermaidThemeVariables(settings);
+  expect(variables.primaryColor).toBe("white");
+  expect(variables.primaryBorderColor).toBe("black");
+  expect(variables.primaryTextColor).toBe("black");
 });
 
 test("Fastmd WASM parses supported Markdown blocks", async () => {

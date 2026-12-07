@@ -46,9 +46,79 @@ function parseColor(value: string): string | undefined {
   return CSS_COLOR_PATTERN.test(parsed) ? parsed : undefined;
 }
 
+function parseHexColor(value: string): [number, number, number] | undefined {
+  const match = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!match) return undefined;
+  const expanded = match[1].length === 3
+    ? [...match[1]].map((character) => character + character).join("")
+    : match[1];
+  return [
+    Number.parseInt(expanded.slice(0, 2), 16),
+    Number.parseInt(expanded.slice(2, 4), 16),
+    Number.parseInt(expanded.slice(4, 6), 16),
+  ];
+}
+
+function mixDocumentColors(background: string, foreground: string, foregroundRatio: number): string {
+  const from = parseHexColor(background);
+  const to = parseHexColor(foreground);
+  if (!from || !to) return foregroundRatio >= 0.3 ? foreground : background;
+  return `#${from.map((channel, index) => Math.round(channel * (1 - foregroundRatio) + to[index] * foregroundRatio)
+    .toString(16)
+    .padStart(2, "0")).join("")}`;
+}
+
+function relativeLuminance(color: string): number | undefined {
+  const channels = parseHexColor(color);
+  if (!channels) return undefined;
+  const linear = channels.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+
+function contrastRatio(first: string, second: string): number | undefined {
+  const firstLuminance = relativeLuminance(first);
+  const secondLuminance = relativeLuminance(second);
+  if (firstLuminance === undefined || secondLuminance === undefined) return undefined;
+  const lighter = Math.max(firstLuminance, secondLuminance);
+  const darker = Math.min(firstLuminance, secondLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function readableTextColor(fill: string, foreground: string, background: string): string {
+  const foregroundContrast = contrastRatio(fill, foreground);
+  const backgroundContrast = contrastRatio(fill, background);
+  if (foregroundContrast === undefined || backgroundContrast === undefined) return foreground;
+  return foregroundContrast >= backgroundContrast ? foreground : background;
+}
+
 export function buildMermaidThemeVariables(settings: DocumentSettings): Record<string, string> {
+  const primaryColor = settings.mermaidThemeVariables.primaryColor
+    ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.08);
+  const secondaryColor = settings.mermaidThemeVariables.secondaryColor
+    ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.04);
+  const tertiaryColor = settings.mermaidThemeVariables.tertiaryColor
+    ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.02);
+  const primaryTextColor = settings.mermaidThemeVariables.primaryTextColor
+    ?? readableTextColor(primaryColor, settings.foregroundColor, settings.backgroundColor);
+
   return {
     background: settings.backgroundColor,
+    primaryColor,
+    primaryTextColor,
+    primaryBorderColor: mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.4),
+    secondaryColor,
+    secondaryTextColor: readableTextColor(secondaryColor, settings.foregroundColor, settings.backgroundColor),
+    tertiaryColor,
+    tertiaryTextColor: readableTextColor(tertiaryColor, settings.foregroundColor, settings.backgroundColor),
+    lineColor: mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.65),
+    textColor: settings.foregroundColor,
+    nodeTextColor: primaryTextColor,
+    clusterBkg: secondaryColor,
+    clusterBorder: mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.4),
+    edgeLabelBackground: settings.backgroundColor,
     ...settings.mermaidThemeVariables,
   };
 }
