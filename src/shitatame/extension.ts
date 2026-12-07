@@ -201,7 +201,7 @@ export function activate(context: vscode.ExtensionContext) {
   const pendingUris = new Map<string, vscode.Uri>();
 
   if (!root) {
-    status.text = "$(book) Shitatame: No workspace";
+    status.text = "$(book) No workspace";
     status.show();
     context.subscriptions.push(status);
     return;
@@ -227,7 +227,7 @@ export function activate(context: vscode.ExtensionContext) {
       byFile.set(file, items);
     }
     for (const [file, items] of byFile) diagnostics.set(vscode.Uri.file(join(root, file)), items);
-    status.text = drifts.length === 0 ? "$(book) Shitatame: Synced" : `$(warning) Shitatame: ${drifts.length} drift${drifts.length === 1 ? "" : "s"}`;
+    status.text = drifts.length === 0 ? "$(book) Synced" : `$(warning) ${drifts.length} drift${drifts.length === 1 ? "" : "s"}`;
     status.tooltip = drifts.length === 0 ? "Basic design and code are synchronized" : drifts.map(formatDrift).join("\n");
     status.show();
   };
