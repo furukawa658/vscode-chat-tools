@@ -65,5 +65,5 @@ export function statusText(statuses: WorkspaceStatus[]): string {
     needsParentReview: total.needsParentReview + status.needsParentReview,
     escalated: total.escalated + status.escalated,
   }), { waitingPlanApproval: 0, waitingParent: 0, needsParentReview: 0, escalated: 0 });
-  return `$(git-compare) Makaseru P:${counts.waitingPlanApproval} Q:${counts.waitingParent} R:${counts.needsParentReview} E:${counts.escalated}`;
+  return `$(git-compare) P:${counts.waitingPlanApproval} Q:${counts.waitingParent} R:${counts.needsParentReview} E:${counts.escalated}`;
 }

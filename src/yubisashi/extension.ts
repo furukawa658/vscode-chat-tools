@@ -160,7 +160,7 @@ export function activate(context: vscode.ExtensionContext) {
     diagnostics.set(document.uri, [...coverage.values()].map((result) => boundaryDiagnostic(document, result)).filter((item): item is vscode.Diagnostic => item !== undefined));
     const open = [...cache.values()];
     const gaps = open.reduce((sum, item) => sum + [...item.coverage.values()].filter((result) => !result.complete).length, 0);
-    status.text = `$(target) Yubisashi: ${gaps} gaps`;
+    status.text = `$(target) ${gaps} gaps`;
     status.tooltip = "Scan TypeScript/Zod boundary coverage across the workspace";
     status.show();
   };
