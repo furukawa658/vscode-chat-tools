@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Shortened the status-bar text to icons and status counts.
+
 ## 0.3.3
 
 - Refresh Marketplace badges after the retired Shields endpoint.

@@ -9,7 +9,7 @@ function argumentValue(name: string, fallback: string): string {
 }
 
 const workspaceRoot = argumentValue("--workspace", process.cwd());
-const server = new McpServer({ name: "yubisashi-mcp", version: "0.2.11" });
+const server = new McpServer({ name: "yubisashi-mcp", version: "0.2.12" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
 server.registerTool("get_boundary_gaps", {
