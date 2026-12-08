@@ -1,7 +1,7 @@
 {
   "name": "shintoghi",
-  "displayName": "Shintoghi - Structural Hallucination Guard",
-  "description": "Detect structurally inconsistent AI-generated code by comparing each saved file with sibling files in the same folder.",
+  "displayName": "Shintoghi - AI Code Structural Guard",
+  "description": "Guard AI-generated code with sibling-aware structural analysis, a local Rust verdict, and an abstention-first loop guard.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -14,17 +14,23 @@
   },
   "categories": [
     "AI",
-    "Linters",
-    "Other"
+    "Linters"
   ],
   "keywords": [
+    "ai-code-review",
     "ai-coding",
-    "hallucination",
+    "structural-analysis",
+    "hallucination-detection",
+    "outlier-detection",
+    "code-quality",
+    "static-analysis",
     "linter",
+    "github-copilot",
+    "copilot-agent",
     "mcp",
-    "code-quality"
+    "rust"
   ],
-  "version": "0.1.10",
+  "version": "0.1.11",
   "activationEvents": [
     "onStartupFinished"
   ],
