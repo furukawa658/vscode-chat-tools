@@ -22,6 +22,7 @@ async function main() {
 
     process.env.SMOKE_TARGET = target;
     process.env.SMOKE_USER_DATA_DIR = userDataDir;
+    process.env.KAGI_SKIP_MCP_PROVIDER = target === "kagi" ? "1" : "0";
     console.log(`Testing ${target} in VS Code Extension Host`);
     await runTests({
       vscodeExecutablePath: executable,

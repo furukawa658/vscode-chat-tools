@@ -2,7 +2,7 @@
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.
 
-Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Shitatame, Chizu, JA Biz Lint, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Kagi, Shitatame, Chizu, JA Biz Lint, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -15,6 +15,7 @@ Japanese: [README.ja.md](README.ja.md)
 | Shintoghi | AI-generated code compiles but does not match neighboring project structure |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | [ZOD-X-RAY](extensions/zod-xray/README.md) | Scan TypeScript Zod schemas for AI-in-the-loop guardrails, repair candidates, fuzz cases, provider compilation, and dependency slices |
+| [Kagi](extensions/kagi/README.md) | An AI agent must inspect files containing credentials or PII without receiving the raw values |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
 | [Chizu MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, and guarded impact-aware changes |
 | [JA Biz Lint](extensions/ja-biz-lint/README.md) | Show local Japanese business-writing diagnostics and return repair guidance to VS Code or an MCP client |
