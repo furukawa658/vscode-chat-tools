@@ -2,107 +2,56 @@
 [![Repository](https://img.shields.io/badge/GitHub-repository-181717?logo=github)](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/ja-biz-lint)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-# JA Biz Lint - ビジネス日本語の読みやすさ診断
+# JA Biz Lint - ビジネス日本語の品質ゲート
 
-VS Codeで日本語ビジネス文書を読みやすくする人とAIエージェント向けの拡張機能である。読みづらさを具体的なルールで検出し、確定的に置換できる箇所をQuick Fixで修正する。
+日本語のビジネス文書を書くAIエージェント向けのMCP品質ゲートである。結果を `pass` か `reject` で返し、直すべき指摘を `blocking` に並べる。不合格の文書は保存せず、書き換えで数値・日付・ID・否定・条件が変わっていないかも検査する。
 
-Markdownとプレーンテキストを、同梱RustバイナリとLinderaの内蔵辞書でローカル解析する。解析のために文書本文を外部LLMへ送信しない。
+解析は同梱のRustバイナリとLinderaの埋め込み辞書でローカルに実行し、本文を外部サービスへ送らない。
 
 English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.md)
 
-## 診断ルール
+## MCPツール
 
-| ルール | 検出内容 | Quick Fix |
-| --- | --- | :---: |
-| BIZ-01 | 極端な長文、均一すぎる文長 | なし |
-| BIZ-02 | 「の」の連鎖、形式名詞の過多 | なし |
-| BIZ-03 | 同じ文末の反復、文末表現の偏り | なし |
-| BIZ-04 | 主語と述語の距離 | なし |
-| BIZ-05 | 抽象漢語、漢字の連続、語彙の反復 | なし |
-| BIZ-06 | 受動態の集中 | なし |
-| BIZ-07 | 二重敬語、「させていただく」の連続 | あり |
-| BIZ-08 | クッション言葉・曖昧表現の集中 | なし |
-| BIZ-09 | カタカナビジネス用語の過密 | なし |
-| BIZ-10 | 読点過多、主題「は」の重複 | なし |
-| BIZ-11 | 表記ゆれ、全角英数字 | あり |
+拡張機能は `JA Biz Lint MCP` サーバーを登録する。0.3.0以降、エディターの診断表示・コマンド・設定はない。
 
-JA Biz Lintは文章の改善候補を示す道具である。スコアは著者が人間かAIかを判定せず、自然さや事実性を証明しない。
+| ツール | 用途 |
+| --- | --- |
+| `lint_japanese` | `text` または `file_path` を検査し、`status`・`blocking`・`advisory`・`score`・`summary` を返す。 |
+| `write_japanese_document` | 語を変えずに太字の記法を直してから検査し、`pass` のときだけ保存する。 |
+| `verify_rewrite` | `original` と `rewritten` を比べ、意味に関わる差があれば `reject` を返す。表記だけの差は無視する。 |
 
-## はじめ方
+`lint_japanese` と `write_japanese_document` は、固有名詞や引用のための `allow`（`term` と空でない `reason`）と、原文から残した行を不合格にしないための `original` または `original_path` を受け付ける。
 
-1. 拡張機能をインストールする。
+## 合否の定義
 
-```bash
-code --install-extension ShunsukeF.ja-biz-lint
-```
+- `blocking` が1件でもあれば `reject` になる。対象は、AIらしい型（前置きの常套句、翻訳調、数の宣言、構成の予告、ダッシュ、絵文字、行末のコロン、中身のない文末の反復、対比の反復、太字ラベルの箇条書き）、使わない語、具体化されていないビッグワード、二重敬語（BIZ-07）、表記揺れ（BIZ-11）である。
+- `advisory` は合否に影響しない。BIZ-01〜BIZ-06、BIZ-08〜BIZ-10の読みやすさの信号と、弱い文体の信号を含む。
+- `score` は1,000字あたりの指摘数から求める0〜100の参考値である。合否は `score` ではなく `status` で判断する。
 
-2. 日本語のMarkdownまたはプレーンテキストを開く。
-3. ステータスバーのスコアと「問題」パネルの診断を確認する。
-4. 対応する波線で`Ctrl+.`（`Cmd+.`）を押すか、`JA Biz Lint: Fix All Auto-Fixable Issues in Document`を実行する。
+## 保存ゲートの設定
 
-## Quick Fixと部分無視
+| 環境変数 | 用途 |
+| --- | --- |
+| `JA_BIZ_LINT_ROOTS` | `write_japanese_document` が書き込めるフォルダー（OSのパス区切りで複数指定）。未設定ならカレントディレクトリ。書き込めるのは `.md` と `.txt` だけで、既存ファイルには `overwrite: true` が必要。 |
+| `JA_BIZ_LINT_LOG` | 保存ごとに1行を追記するJSONLファイル（任意）。 |
+| `JA_BIZ_LINT_VOCABULARY` | ビッグワードと使わない語の表を持つMarkdown（任意）。呼出しごとの `vocabulary_path` が優先する。 |
 
-二重敬語、選択した表記ゆれ、全角英数字には確定的なQuick Fixを返す。一括修正は文書末尾から置換し、UTF-16位置のずれを防ぐ。
+## 動作要件
 
-引用文や承認済み定型文は、次のコメントで除外できる。
-
-```markdown
-<!-- ja-biz-lint-disable-next-line BIZ-07 -->
-おっしゃられる通りです。
-
-<!-- ja-biz-lint-disable BIZ-09, BIZ-10 -->
-この区間ではカタカナ語密度と読点数を検査しない。
-<!-- ja-biz-lint-enable -->
-```
-
-## 文書プロファイル
-
-- `business`: 提案書、社外メール、報告書
-- `technical`: 仕様書、設計書、README
-- `casual`: 日報、チャット下書き
-
-文長、カタカナ語、読点数の閾値を切り替える。固有名詞は`ja-biz-lint.customDictionary`へ登録する。
-
-## AIエージェント連携
-
-MCP server definition provider経由で`lint_business_japanese`を登録する。入力は`text`またはUTF-8ファイルの絶対パス`file_path`に加え、`target_score`、`profile`、`disabled_rules`、`custom_dictionary`を任意で指定できる。
-
-出力には`naturalness_score`、`target_score`、`profile`、`status`、`needs_self_repair`、`auto_fixable_count`、`diagnostics`、`agent_instruction`を含む。確定的に置換できる診断はUTF-16列を持つ`fix`を返す。AIエージェントはfixを適用し、残る警告を直した後に再解析する。
-
-## 設定
-
-| 設定 | 既定値 | 用途 |
-| --- | --- | --- |
-| `ja-biz-lint.enabled` | `true` | 編集後の自動解析 |
-| `ja-biz-lint.debounceMs` | `400` | 編集後の待機時間 |
-| `ja-biz-lint.profile` | `business` | 文書種別の閾値 |
-| `ja-biz-lint.targetScore` | `80` | 達成目標を表示 |
-| `ja-biz-lint.disabledRules` | `[]` | 指定ルールを無効化 |
-| `ja-biz-lint.customDictionary` | `[]` | 固有用語を密度警告から除外 |
-
-## 動作要件とプライバシー
-
-- VS Code `1.105.0`以降
-- 日本語のMarkdownとプレーンテキスト
-- Windows x64、Linux x64/arm64、macOS x64/arm64
-- 内蔵バイナリを実行するため信頼済みワークスペースが必要
-
-コードフェンス、見出し、表、空行、水平線は解析対象外である。文書本文は標準入力を通じて同梱のローカルプロセスだけへ渡す。解析で外部LLMやサーバーへ文書を送信しない。MCPファイル解析はクライアントが指定した絶対パスを読む。
-
-## コマンド
-
-- `JA Biz Lint: Analyze Current Document`
-- `JA Biz Lint: Fix All Auto-Fixable Issues in Document`
+- MCPに対応したVS Code `1.105.0` 以降
+- Windows x64、Linux x64/arm64、macOS x64/arm64のプラットフォーム別パッケージ
+- 同梱のネイティブバイナリを実行するため、信頼済みワークスペース
 
 ## 制限
 
-- 日本語専用である
-- 統計的閾値はビジネス文書向けの目安であり、全ての文書の正解ではない
-- 短い文書では統計的な判断が安定しない場合がある
-- 法務文書や承認済み定型文は、修正後の内容を利用者が確認する
+- 日本語だけを対象とする
+- 規則はビジネス文書向けの経験則であり、普遍的な文体規則ではない
+- 法務文書、契約文書、承認済みの定型文に適用する前に結果を人が確認する
 
-## ライセンスと変更履歴
+## サポート
 
-変更履歴: [CHANGELOG.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/CHANGELOG.md)
+- [Issueを報告する](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [変更履歴](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/CHANGELOG.md)
+- [サードパーティー表示](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/THIRD_PARTY_NOTICES.md)
 
-[MIT](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+ライセンスは [MIT](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE) である。

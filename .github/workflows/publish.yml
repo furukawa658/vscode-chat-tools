@@ -15,6 +15,8 @@ on:
           - makaseru
           - shintoghi
           - yubisashi
+          - zod-xray
+          - kagi
           - shitatame
           - chizu
           - ja-biz-lint
@@ -221,7 +223,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu ja-biz-lint fastmd waza mem-presser block-move teraterm-mcp editor-pack pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi zod-xray kagi shitatame chizu ja-biz-lint fastmd waza mem-presser block-move teraterm-mcp editor-pack pack"
           else
             targets="$TARGET_EXTENSION"
           fi

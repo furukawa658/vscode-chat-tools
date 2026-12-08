@@ -2,7 +2,7 @@
 
 # Copilot Chat Power Pack
 
-Copilot Chatの補助拡張をまとめて導入したい利用者向けである。文脈引継ぎ、夜間監視、ルール化、委譲、レビュー、テスト、コードナビゲーション、日本語ビジネス文書の診断、Skill生成の9拡張を入れる。
+Copilot Chatの補助拡張をまとめて導入したい利用者向けである。文脈引継ぎ、夜間監視、ルール化、委譲、レビュー、テスト、Zodスキーマ診断、コードナビゲーション、日本語ビジネス文書の診断、Skill生成の10拡張を入れる。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.md)
 
@@ -11,7 +11,7 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 ## Quick start
 
 1. `ext install ShunsukeF.vscode-chat-tools-pack`でインストールし、必要ならVS Codeを再読み込みする。
-2. 信頼済みワークスペースを開き、同梱9拡張が有効になったことを確認する。
+2. 信頼済みワークスペースを開き、同梱10拡張が有効になったことを確認する。
 3. 各拡張のコマンドまたはビューを使い、設定・無効化を個別に行う。
 
 ## 要件、プライバシー、サポート
@@ -29,6 +29,7 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 | Makaseru MCP | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
 | Shintoghi | AI生成コードが通るが、同じフォルダーの実装構造から外れている疑いがある |
 | Yubisashi | TypeScriptとZodの境界値を式から算出し、対象テストのひな形を作る |
+| ZOD-X-RAY | Zodスキーマを診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |
 | Chizu MCP | コードベース全体を読む前に地図を返し、影響を確認して安全な変更を支援する |
 | JA Biz Lint | 日本語ビジネス文書の読みづらさをローカル診断し、MCPへ修正候補を返す |
 | Waza | 選んだ作業記録とGit差分から、検証済みのAgent Skillを作る |

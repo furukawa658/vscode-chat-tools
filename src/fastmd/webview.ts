@@ -4,7 +4,7 @@ import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./na
 import { buildSlideIndexes } from "./output";
 import { findTextMatches, TextMatch } from "./search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
-import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "./theme";
+import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
 
 type Alignment = "none" | "left" | "center" | "right";
 type MermaidApi = (typeof import("mermaid"))["default"];
@@ -94,9 +94,11 @@ function frontMatterText(): string | undefined {
 
 function applyDocumentSettings(): ReturnType<typeof parseDocumentSettings> {
   const settings = parseDocumentSettings(frontMatterText());
+  const theme = buildDocumentThemeVariables(settings);
   const root = document.documentElement;
-  root.style.setProperty("--fastmd-background", settings.backgroundColor);
-  root.style.setProperty("--fastmd-foreground", settings.foregroundColor);
+  root.style.setProperty("--fastmd-background", theme.background);
+  root.style.setProperty("--fastmd-foreground", theme.foreground);
+  root.style.setProperty("--fastmd-muted-foreground", theme.mutedForeground);
   root.style.setProperty("--fastmd-line-height", String(settings.lineHeight));
   activeZoom = settings.zoom ?? savedZoom;
   root.style.setProperty("--fastmd-zoom", String(activeZoom));
@@ -451,7 +453,7 @@ async function renderMermaidPreviews(): Promise<void> {
       startOnLoad: false,
       securityLevel: "strict",
       suppressErrorRendering: true,
-      theme: settings.mermaidTheme ?? "default",
+      theme: resolveMermaidTheme(settings),
       themeVariables: buildMermaidThemeVariables(settings),
     });
     for (const preview of previews) {

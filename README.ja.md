@@ -1,8 +1,8 @@
 # vscode-chat-tools
 
-Copilot Chatと日常の文書作業が途切れる場面を、15個の拡張機能でつなぐ。
+Copilot Chatと日常の文書作業が途切れる場面を、17個の拡張機能でつなぐ。
 
-Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・JA Biz Lint・WazaはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には作業をつなぐ9つをまとめて導入できる。
+Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・ZOD-X-RAY・Kagi・Shitatame・Chizu・JA Biz Lint・WazaはCopilot Chat作業を分担し、FastmdはMarkdownのビジュアル編集を担う。個別にも導入できる。[Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)には作業をつなぐ10個をまとめて導入できる。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
@@ -12,6 +12,8 @@ Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・Shitatame・Chizu・JA Bi
 | Makaseru MCP | 軽量エージェントへ小さな作業を渡す。親へ判断を戻し、完了後は許可範囲・根拠・ファイルの実状態を確かめる |
 | Shintoghi | AIが書いたコードは通るが、同じフォルダーの実装構造から浮いている |
 | [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
+| [ZOD-X-RAY](extensions/zod-xray/README.ja.md) | TypeScriptのZodスキーマをAI in the loop向けに診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |
+| [Kagi](extensions/kagi/README.ja.md) | AIエージェントが認証情報やPIIを含むファイルを調べるとき、生の値を返さない |
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
 | [Chizu MCP](extensions/chizu/README.md) | VS Codeの地図・型・呼び出し元・依存関係を使い、影響を確認してから安全に変更する |
 | [JA Biz Lint](extensions/ja-biz-lint/README.ja.md) | 日本語ビジネス文書の読みづらさをローカル診断し、VS CodeとMCPへ修正候補を返す |

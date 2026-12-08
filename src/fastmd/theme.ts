@@ -87,39 +87,97 @@ function contrastRatio(first: string, second: string): number | undefined {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function readableTextColor(fill: string, foreground: string, background: string): string {
+function readableTextColor(fill: string, foreground: string, fallback?: string): string {
   const foregroundContrast = contrastRatio(fill, foreground);
-  const backgroundContrast = contrastRatio(fill, background);
-  if (foregroundContrast === undefined || backgroundContrast === undefined) return foreground;
-  return foregroundContrast >= backgroundContrast ? foreground : background;
+  if (foregroundContrast !== undefined && foregroundContrast >= 4.5) return foreground;
+  if (fallback) {
+    const fallbackContrast = contrastRatio(fill, fallback);
+    if (fallbackContrast !== undefined && fallbackContrast >= 4.5) return fallback;
+  }
+  const blackContrast = contrastRatio(fill, "#000000");
+  const whiteContrast = contrastRatio(fill, "#ffffff");
+  if (blackContrast === undefined || whiteContrast === undefined) return foreground;
+  return blackContrast >= whiteContrast ? "#000000" : "#ffffff";
+}
+
+export function buildDocumentThemeVariables(settings: DocumentSettings): {
+  background: string;
+  foreground: string;
+  mutedForeground: string;
+} {
+  const requestedContrast = contrastRatio(settings.backgroundColor, settings.foregroundColor);
+  const foreground = requestedContrast === undefined || requestedContrast >= 4.5
+    ? settings.foregroundColor
+    : readableTextColor(settings.backgroundColor, "#000000");
+  for (let ratio = 0.72; ratio <= 1; ratio += 0.04) {
+    const candidate = mixDocumentColors(settings.backgroundColor, foreground, Math.min(ratio, 1));
+    if ((contrastRatio(settings.backgroundColor, candidate) ?? 4.5) >= 4.5) {
+      return {
+        background: settings.backgroundColor,
+        foreground,
+        mutedForeground: candidate,
+      };
+    }
+  }
+  return {
+    background: settings.backgroundColor,
+    foreground,
+    mutedForeground: foreground,
+  };
+}
+
+export function resolveMermaidTheme(settings: DocumentSettings): MermaidTheme {
+  return settings.mermaidTheme ?? "base";
 }
 
 export function buildMermaidThemeVariables(settings: DocumentSettings): Record<string, string> {
-  const primaryColor = settings.mermaidThemeVariables.primaryColor
-    ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.08);
-  const secondaryColor = settings.mermaidThemeVariables.secondaryColor
-    ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.04);
-  const tertiaryColor = settings.mermaidThemeVariables.tertiaryColor
-    ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.02);
-  const primaryTextColor = settings.mermaidThemeVariables.primaryTextColor
-    ?? readableTextColor(primaryColor, settings.foregroundColor, settings.backgroundColor);
+  const documentTheme = buildDocumentThemeVariables(settings);
+  const variables = settings.mermaidThemeVariables;
+  const primaryColor = variables.primaryColor
+    ?? mixDocumentColors(documentTheme.background, documentTheme.foreground, 0.08);
+  const secondaryColor = variables.secondaryColor
+    ?? mixDocumentColors(documentTheme.background, documentTheme.foreground, 0.04);
+  const tertiaryColor = variables.tertiaryColor
+    ?? mixDocumentColors(documentTheme.background, documentTheme.foreground, 0.02);
+  const primaryTextColor = readableTextColor(
+    primaryColor,
+    variables.primaryTextColor ?? documentTheme.foreground,
+    documentTheme.background,
+  );
+  const secondaryTextColor = readableTextColor(
+    secondaryColor,
+    variables.secondaryTextColor ?? documentTheme.foreground,
+    documentTheme.background,
+  );
+  const tertiaryTextColor = readableTextColor(
+    tertiaryColor,
+    variables.tertiaryTextColor ?? documentTheme.foreground,
+    documentTheme.background,
+  );
 
   return {
-    background: settings.backgroundColor,
+    ...variables,
+    background: documentTheme.background,
     primaryColor,
     primaryTextColor,
-    primaryBorderColor: mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.4),
+    primaryBorderColor: variables.primaryBorderColor
+      ?? mixDocumentColors(documentTheme.background, documentTheme.foreground, 0.4),
     secondaryColor,
-    secondaryTextColor: readableTextColor(secondaryColor, settings.foregroundColor, settings.backgroundColor),
+    secondaryTextColor,
     tertiaryColor,
-    tertiaryTextColor: readableTextColor(tertiaryColor, settings.foregroundColor, settings.backgroundColor),
-    lineColor: mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.65),
-    textColor: settings.foregroundColor,
-    nodeTextColor: primaryTextColor,
-    clusterBkg: secondaryColor,
-    clusterBorder: mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.4),
-    edgeLabelBackground: settings.backgroundColor,
-    ...settings.mermaidThemeVariables,
+    tertiaryTextColor,
+    lineColor: variables.lineColor
+      ?? mixDocumentColors(documentTheme.background, documentTheme.foreground, 0.65),
+    textColor: readableTextColor(documentTheme.background, variables.textColor ?? documentTheme.foreground),
+    nodeTextColor: readableTextColor(
+      primaryColor,
+      variables.nodeTextColor ?? primaryTextColor,
+      documentTheme.background,
+    ),
+    clusterBkg: variables.clusterBkg ?? secondaryColor,
+    clusterBorder: variables.clusterBorder
+      ?? mixDocumentColors(documentTheme.background, documentTheme.foreground, 0.4),
+    edgeLabelBackground: variables.edgeLabelBackground ?? documentTheme.background,
   };
 }
 

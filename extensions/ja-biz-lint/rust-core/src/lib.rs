@@ -1,15 +1,39 @@
+#![allow(clippy::collapsible_if, clippy::derivable_impls, clippy::too_many_arguments)]
+
 use lindera::dictionary::load_dictionary;
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
+
+mod gate;
+
+#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LintStatus {
+    Pass,
+    Reject,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct AllowedTerm {
+    pub term: String,
+    pub rule: String,
+    pub reason: String,
+}
 
 #[derive(Debug, Serialize)]
 pub struct LintReport {
-    pub naturalness_score: u8,
+    pub status: LintStatus,
+    pub blocking: Vec<Diagnostic>,
+    pub advisory: Vec<Diagnostic>,
+    pub allowed_terms: Vec<AllowedTerm>,
+    pub score: u8,
     pub summary: MetricsSummary,
-    pub diagnostics: Vec<Diagnostic>,
+    pub vocabulary_loaded: bool,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -25,7 +49,7 @@ pub struct MetricsSummary {
     pub passive_ratio: f64,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum LintProfile {
     Business,
@@ -73,6 +97,12 @@ impl LintProfile {
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
+pub struct Allowance {
+    pub term: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct LintOptions {
     #[serde(default)]
     pub profile: LintProfile,
@@ -80,6 +110,12 @@ pub struct LintOptions {
     pub disabled_rules: HashSet<String>,
     #[serde(default)]
     pub custom_dictionary: HashSet<String>,
+    #[serde(default)]
+    pub allow: Vec<Allowance>,
+    #[serde(default)]
+    pub original: Option<String>,
+    #[serde(default)]
+    pub vocabulary_path: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -94,6 +130,8 @@ pub struct TextFix {
 #[derive(Debug, Serialize, Clone)]
 pub struct Diagnostic {
     pub rule_id: String,
+    pub code: String,
+    pub do_not_fix_when: String,
     pub severity: String,
     pub line: usize,
     pub column: usize,
@@ -134,21 +172,94 @@ enum IgnoreDirective {
     DisableNextLineRules(HashSet<String>),
 }
 
+static SEGMENTER: OnceLock<Result<Segmenter, String>> = OnceLock::new();
+
+fn shared_segmenter() -> Result<&'static Segmenter, String> {
+    let result = SEGMENTER.get_or_init(|| {
+        let dictionary = load_dictionary("embedded://ipadic").map_err(|error| error.to_string())?;
+        Ok(Segmenter::new(Mode::Normal, dictionary, None))
+    });
+    result.as_ref().map_err(|error| error.clone())
+}
+
+pub fn vocabulary_counts(path: &str) -> Option<(usize, usize, usize)> {
+    let markdown = std::fs::read_to_string(path).ok()?;
+    let vocabulary = gate::vocabulary::parse(&markdown)?;
+    Some((vocabulary.banned.len(), vocabulary.caution.len(), vocabulary.big_words.len()))
+}
+
+pub fn autofix_bold(source: &str) -> (String, usize) {
+    gate::bold::autofix(source)
+}
+
 pub fn analyze_text(text: &str) -> Result<LintReport, String> {
     analyze_text_with_options(text, &LintOptions::default())
 }
 
 pub fn analyze_text_with_options(text: &str, options: &LintOptions) -> Result<LintReport, String> {
-    let dictionary = load_dictionary("embedded://ipadic").map_err(|error| error.to_string())?;
-    let segmenter = Segmenter::new(Mode::Normal, dictionary, None);
-    let sentences = extract_sentences(text, &segmenter)?;
-    let (summary, diagnostics) = analyze_business_japanese(&sentences, options);
-    let penalty = diagnostics.iter().map(|diagnostic| if diagnostic.severity == "warning" { 7 } else { 3 }).sum::<u16>();
+    let segmenter = shared_segmenter()?;
+    let sentences = extract_sentences(text, segmenter)?;
+    let (summary, mut diagnostics) = analyze_business_japanese(&sentences, options);
+    for diagnostic in &mut diagnostics {
+        if matches!(diagnostic.rule_id.as_str(), "BIZ-07" | "BIZ-11") {
+            diagnostic.severity = "warning".to_string();
+        }
+    }
+    let mut gate = gate::analyze(text, options);
+    let original_lines = options.original.as_ref().map(|original| original.lines().map(str::trim).filter(|line| !line.is_empty()).collect::<HashSet<_>>()).unwrap_or_default();
+    let mut biz_advisory = Vec::new();
+    diagnostics.retain(|diagnostic| {
+        if !matches!(diagnostic.rule_id.as_str(), "BIZ-07" | "BIZ-11") { return true; }
+        let raw_line = text.lines().nth(diagnostic.line.saturating_sub(1)).unwrap_or("").trim();
+        if let Some(allowance) = options.allow.iter().find(|item| {
+            let term = item.term.trim();
+            !item.reason.trim().is_empty() && !term.is_empty() && raw_line.matches(term).count() == 1
+        }) {
+            gate.allowed_terms.push(crate::AllowedTerm {
+                term: allowance.term.trim().to_string(),
+                rule: diagnostic.rule_id.clone(),
+                reason: allowance.reason.trim().to_string(),
+            });
+            let mut advisory = diagnostic.clone();
+            advisory.severity = "info".to_string();
+            advisory.message = format!("理由を付けて残す: {}", allowance.reason);
+            biz_advisory.push(advisory);
+            return false;
+        }
+        if original_lines.contains(raw_line) {
+            let mut advisory = diagnostic.clone();
+            advisory.severity = "info".to_string();
+            advisory.message = format!("原文のままの行。{}", advisory.message);
+            biz_advisory.push(advisory);
+            return false;
+        }
+        true
+    });
+    diagnostics.extend(biz_advisory);
+    for finding in gate.blocking.iter().chain(gate.advisory.iter()) {
+        let duplicate_biz = (finding.rule_id == "connective_overuse" && diagnostics.iter().any(|item| item.rule_id == "BIZ-05" && item.line == finding.line))
+            || (finding.rule_id == "hedge" && diagnostics.iter().any(|item| item.rule_id == "BIZ-08" && item.line == finding.line));
+        if !duplicate_biz {
+            diagnostics.push(gate_diagnostic(finding));
+        }
+    }
+    let blocking = diagnostics.iter().filter(|diagnostic| matches!(diagnostic.rule_id.as_str(), "BIZ-07" | "BIZ-11")
+        || gate.blocking.iter().any(|item| item.rule_id == diagnostic.rule_id && item.line == diagnostic.line)).cloned().collect::<Vec<_>>();
+    let mut advisory = diagnostics.iter().filter(|diagnostic| !blocking.iter().any(|item| item.rule_id == diagnostic.rule_id && item.line == diagnostic.line)).cloned().collect::<Vec<_>>();
+    advisory.extend(gate.allowed.iter().map(gate_diagnostic));
+    let char_count = text.chars().count().max(1000) as f64;
+    let weighted_count = blocking.len() as f64 * 12.0 + advisory.len() as f64 * 4.0;
+    let penalty = (weighted_count * 1000.0 / char_count).round().clamp(0.0, 99.0) as u8;
+    let score = 100_u8.saturating_sub(penalty);
 
     Ok(LintReport {
-        naturalness_score: 100_u16.saturating_sub(penalty) as u8,
+        status: if blocking.is_empty() { LintStatus::Pass } else { LintStatus::Reject },
+        blocking,
+        advisory,
+        allowed_terms: gate.allowed_terms,
+        score,
         summary,
-        diagnostics,
+        vocabulary_loaded: gate.vocabulary_loaded,
     })
 }
 
@@ -428,6 +539,9 @@ fn analyze_business_japanese(sentences: &[Sentence], options: &LintOptions) -> (
     diagnostics.retain(|item| {
         if options.disabled_rules.contains(&item.rule_id) {
             return false;
+        }
+        if matches!(item.rule_id.as_str(), "BIZ-07" | "BIZ-11") {
+            return true;
         }
         !sentences.iter().any(|sentence| {
             sentence.line == item.line
@@ -756,7 +870,7 @@ fn to_halfwidth_alphanumeric(character: char) -> char {
 }
 
 fn classify_ending(tokens: &[TokenInfo]) -> String {
-    let Some(last) = tokens.iter().filter(|token| token.pos1 != "記号").last() else {
+    let Some(last) = tokens.iter().rfind(|token| token.pos1 != "記号") else {
         return "その他".to_string();
     };
     if last.base == "ます" || matches!(last.surface.as_str(), "ます" | "ました" | "ません") {
@@ -786,6 +900,8 @@ fn calculate_yules_k(frequencies: &HashMap<String, usize>) -> f64 {
 fn diagnostic(sentence: &Sentence, rule_id: &str, severity: &str, length: usize, message: impl Into<String>, suggestion: &str) -> Diagnostic {
     Diagnostic {
         rule_id: rule_id.to_string(),
+        code: rule_id.to_string(),
+        do_not_fix_when: String::new(),
         severity: severity.to_string(),
         line: sentence.line,
         column: sentence.column,
@@ -797,6 +913,23 @@ fn diagnostic(sentence: &Sentence, rule_id: &str, severity: &str, length: usize,
     }
 }
 
+fn gate_diagnostic(finding: &gate::GateFinding) -> Diagnostic {
+    let fix = finding.fix.clone();
+    Diagnostic {
+        rule_id: finding.rule_id.clone(),
+        code: finding.code.clone(),
+        do_not_fix_when: finding.do_not_fix_when.clone(),
+        severity: finding.severity.clone(),
+        line: finding.line,
+        column: finding.column,
+        length: finding.length,
+        message: finding.message.clone(),
+        suggestion: finding.suggestion.clone(),
+        excerpt: finding.excerpt.clone(),
+        fix,
+    }
+}
+
 fn round(value: f64) -> f64 {
     (value * 1000.0).round() / 1000.0
 }
@@ -805,11 +938,15 @@ fn round(value: f64) -> f64 {
 mod tests {
     use super::*;
 
+    fn all_diagnostics(report: &LintReport) -> impl Iterator<Item = &Diagnostic> {
+        report.blocking.iter().chain(report.advisory.iter())
+    }
+
     #[test]
     fn reports_long_sentences_and_preserves_location() {
         let text = format!("# 見出し\n\n{}。\n", "日本語の文章".repeat(18));
         let report = analyze_text(&text).unwrap();
-        let diagnostic = report.diagnostics.iter().find(|item| item.rule_id == "BIZ-01").unwrap();
+        let diagnostic = all_diagnostics(&report).find(|item| item.rule_id == "BIZ-01").unwrap();
         assert_eq!(diagnostic.line, 3);
         assert_eq!(diagnostic.column, 1);
     }
@@ -823,21 +960,21 @@ mod tests {
     #[test]
     fn detects_nominalization_and_document_ending_patterns() {
         let report = analyze_text("顧客満足度の向上のための施策の実施を行います。担当者が確認します。担当者が報告します。担当者が共有します。\n").unwrap();
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-02"));
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-03"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-02"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-03"));
     }
 
     #[test]
     fn detects_long_subject_predicate_distance() {
         let middle = "顧客要件仕様確認項目".repeat(8);
         let report = analyze_text(&format!("担当者は、{middle}を確認します。")).unwrap();
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-04"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-04"));
     }
 
     #[test]
     fn detects_abstract_business_vocabulary() {
         let report = analyze_text("さらに、業務最適化推進実施課題抽出対応強化を行います。\n").unwrap();
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-05"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-05"));
         assert!(report.summary.sahen_noun_ratio > 0.0);
     }
 
@@ -845,13 +982,13 @@ mod tests {
     fn detects_passive_voice_concentration() {
         let report = analyze_text("報告書が作成される。資料が確認される。結果が共有される。対応が求められる。\n").unwrap();
         assert!(report.summary.passive_ratio > 0.15);
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-06"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-06"));
     }
 
     #[test]
     fn creates_utf16_safe_honorific_fix() {
         let report = analyze_text("📝部長がおっしゃられる通りです。").unwrap();
-        let diagnostic = report.diagnostics.iter().find(|item| item.rule_id == "BIZ-07").unwrap();
+        let diagnostic = all_diagnostics(&report).find(|item| item.rule_id == "BIZ-07").unwrap();
         let text_fix = diagnostic.fix.as_ref().unwrap();
         assert_eq!(text_fix.start_column, 5);
         assert_eq!(text_fix.end_column, 12);
@@ -869,9 +1006,9 @@ mod tests {
             "アジェンダのコンセンサスをプライオリティ高くコミットする。\n",
             "本件は、昨日の会議で、関係者が、合意した通り、対応は来週実施します。\n"
         )).unwrap();
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-08"));
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-09"));
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-10"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-08"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-09"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-10"));
     }
 
     #[test]
@@ -880,7 +1017,7 @@ mod tests {
             "確認を行う。レビューを行う。\n",
             "サーバーＡＰＩのバージョン２０２６を行なう。\n"
         )).unwrap();
-        let biz11 = report.diagnostics.iter().filter(|item| item.rule_id == "BIZ-11").collect::<Vec<_>>();
+        let biz11 = all_diagnostics(&report).filter(|item| item.rule_id == "BIZ-11").collect::<Vec<_>>();
         assert!(biz11.len() >= 3);
         assert!(biz11.iter().all(|item| item.fix.is_some()));
         assert!(biz11.iter().any(|item| item.fix.as_ref().unwrap().replacement == "API"));
@@ -901,9 +1038,9 @@ mod tests {
             "おっしゃられる通り、諸般の事情により検討いたします。\n",
             "アジェンダのコンセンサスをプライオリティ高くコミットする。\n"
         ), &options).unwrap();
-        assert!(!report.diagnostics.iter().any(|item| item.rule_id == "BIZ-07"));
-        assert!(!report.diagnostics.iter().any(|item| item.rule_id == "BIZ-08"));
-        assert!(!report.diagnostics.iter().any(|item| item.rule_id == "BIZ-09"));
+        assert!(report.blocking.iter().any(|item| item.rule_id == "BIZ-07"));
+        assert!(!all_diagnostics(&report).any(|item| item.rule_id == "BIZ-08"));
+        assert!(!all_diagnostics(&report).any(|item| item.rule_id == "BIZ-09"));
     }
 
     #[test]
@@ -914,20 +1051,38 @@ mod tests {
             "```\n",
             "部長がおっしゃられる通りです。\n"
         )).unwrap();
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-07"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-07"));
     }
 
     #[test]
     fn detects_repeated_hedges_across_sentences() {
         let report = analyze_text("本件を検討いたします。次も検討いたします。通常の報告です。\n").unwrap();
-        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-08"));
+        assert!(all_diagnostics(&report).any(|item| item.rule_id == "BIZ-08"));
+    }
+
+    #[test]
+    fn separates_blocking_and_advisory_and_keeps_long_text_score_above_zero() {
+        let report = analyze_text(concat!(
+            "部長がおっしゃられる通りです。",
+            "確認を行う。確認を行なう。",
+            "社内の業務推進施策を実施します。"
+        )).unwrap();
+        assert!(!report.blocking.is_empty());
+        assert!(report.status == LintStatus::Reject);
+        assert!(report.blocking.iter().all(|item| matches!(item.rule_id.as_str(), "BIZ-07" | "BIZ-11")));
+
+        let text = "顧客満足度向上施策を実施します。".repeat(100);
+        let report = analyze_text(&text).unwrap();
+        assert!(report.score > 0);
     }
 
     #[test]
     fn handles_empty_input_without_false_low_diversity() {
         let report = analyze_text("\n# 見出し\n").unwrap();
-        assert_eq!(report.naturalness_score, 100);
+        assert_eq!(report.status, LintStatus::Pass);
+        assert_eq!(report.score, 100);
         assert_eq!(report.summary.total_sentences, 0);
-        assert!(report.diagnostics.is_empty());
+        assert!(report.blocking.is_empty());
+        assert!(report.advisory.is_empty());
     }
 }

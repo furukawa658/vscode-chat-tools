@@ -1,0 +1,10 @@
+.vscode/**
+.vscode-test/**
+node_modules/**
+src/**
+tests/**
+tmp/**
+**/*.map
+**/*.ts
+**/kagi.vault.enc
+**/kagi.vault.enc.*

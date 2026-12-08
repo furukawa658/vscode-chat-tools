@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
 import { computeLineHunks, externalBlockChanges, hunkOverlapsBlock } from "../src/fastmd/git-diff";
@@ -6,7 +7,7 @@ import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRang
 import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
-import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
+import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
 
 let corePromise: Promise<FastmdCore> | undefined;
@@ -74,6 +75,25 @@ test("Fastmd clamps zoom changes to supported bounds", () => {
   expect(normalizeZoom(1.236)).toBe(1.24);
   expect(normalizeZoom(2.5)).toBe(2.5);
   expect(normalizeZoom(2.51)).toBeUndefined();
+});
+
+test("Fastmd derives readable document foreground colors", () => {
+  expect(buildDocumentThemeVariables(parseDocumentSettings())).toEqual({
+    background: "#ffffff",
+    foreground: "#1f2328",
+    mutedForeground: "#5e6164",
+  });
+  expect(buildDocumentThemeVariables(parseDocumentSettings("background: '#eeeeee'\nforeground: '#dddddd'"))).toEqual({
+    background: "#eeeeee",
+    foreground: "#000000",
+    mutedForeground: "#434343",
+  });
+});
+
+test("Fastmd does not dim document text with host theme or opacity", () => {
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(css).not.toContain("var(--vscode-descriptionForeground)");
+  expect(css).not.toContain("opacity: 0.32");
 });
 
 test("Fastmd keeps table widths valid when layouts are restored and resized", () => {
@@ -157,6 +177,11 @@ test("Fastmd finds case-insensitive text matches across rendered text nodes", ()
   expect(findTextMatches(["a.b axb"], "a.b")).toEqual([{ textIndex: 0, start: 0, length: 3 }]);
 });
 
+test("Fastmd uses a variable-driven Mermaid theme by default", () => {
+  expect(resolveMermaidTheme(parseDocumentSettings())).toBe("base");
+  expect(resolveMermaidTheme(parseDocumentSettings("mermaid:\n  theme: forest"))).toBe("forest");
+});
+
 test("Fastmd derives readable Mermaid colors from the document appearance", () => {
   const settings = parseDocumentSettings([
     "fastmd:",
@@ -190,6 +215,21 @@ test("Fastmd keeps Mermaid borders visible for named document colors", () => {
   expect(variables.primaryColor).toBe("white");
   expect(variables.primaryBorderColor).toBe("black");
   expect(variables.primaryTextColor).toBe("black");
+});
+
+test("Fastmd corrects low-contrast Mermaid color overrides", () => {
+  const settings = parseDocumentSettings([
+    "background: '#000000'",
+    "foreground: '#111111'",
+    "mermaid:",
+    "  themeVariables:",
+    "    primaryColor: '#111111'",
+    "    primaryTextColor: '#222222'",
+  ].join("\n"));
+  const variables = buildMermaidThemeVariables(settings);
+  expect(variables.textColor).toBe("#ffffff");
+  expect(variables.primaryTextColor).toBe("#ffffff");
+  expect(variables.nodeTextColor).toBe("#ffffff");
 });
 
 test("Fastmd WASM parses supported Markdown blocks", async () => {
