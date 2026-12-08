@@ -4,7 +4,7 @@
   "description": "Reduce VS Code RAM pressure in one click on Windows without closing tabs or restarting your editor.",
   "publisher": "ShunsukeF",
   "license": "MIT",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "main": "./dist/extension.js",
   "repository": {
     "type": "git",
