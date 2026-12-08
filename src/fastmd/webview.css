@@ -487,6 +487,7 @@ blockquote {
   border: 1px solid var(--fastmd-content-border);
   border-radius: 3px;
   padding: 1px 4px;
+  color: var(--fastmd-foreground);
   background: var(--fastmd-content-surface);
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 0.9em;

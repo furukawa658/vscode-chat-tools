@@ -4,7 +4,7 @@ import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./na
 import { buildSlideIndexes } from "./output";
 import { findTextMatches, TextMatch } from "./search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
-import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "./theme";
+import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
 
 type Alignment = "none" | "left" | "center" | "right";
 type MermaidApi = (typeof import("mermaid"))["default"];
@@ -453,7 +453,7 @@ async function renderMermaidPreviews(): Promise<void> {
       startOnLoad: false,
       securityLevel: "strict",
       suppressErrorRendering: true,
-      theme: settings.mermaidTheme ?? "default",
+      theme: resolveMermaidTheme(settings),
       themeVariables: buildMermaidThemeVariables(settings),
     });
     for (const preview of previews) {
