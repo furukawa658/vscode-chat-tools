@@ -28,7 +28,7 @@
     "language-server",
     "context"
   ],
-  "version": "0.1.8",
+  "version": "0.1.9",
   "activationEvents": [
     "onStartupFinished"
   ],

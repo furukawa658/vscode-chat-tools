@@ -1,5 +1,9 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Shintoghi - AI Code Structural Guard feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shintoghi/media/readme/shintoghi-demo.gif)
+
+Shintoghi flags AI-generated files that no longer match neighboring project structure.
+
 # Shintoghi - AI Code Structural Guard
 
 For developers and AI coding agents reviewing generated code, Shintoghi is a circuit breaker for structural drift that compilers and type checkers do not describe. It compares the changed file with sibling implementations and returns a local verdict, a closest reference file, and an ordered next action.

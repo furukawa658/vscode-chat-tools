@@ -2,7 +2,7 @@
   "name": "vscode-chat-tools-pack",
   "displayName": "Copilot Chat Power Pack",
   "description": "Keep Copilot work moving: preserve context, resume stalled tasks, automate workflows, validate code, test boundaries, and turn repeatable work into reusable agent skills.",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "engines": {
