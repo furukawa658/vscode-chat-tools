@@ -1,12 +1,15 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.block-move.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.block-move.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.block-move) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Block Move - YAML/JSONC Structural Mover feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/block-move/media/readme/block-move-demo.gif)
+
+Block Move reorders the selected structure while preserving attached comments and formatting.
+
 # Block Move: structural YAML and JSONC reordering
 
 For developers who reorder YAML sequence items or JSON/JSONC array elements while preserving their attached text. Block Move moves the parsed structural block in the normal editor instead of changing individual lines manually.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/block-move/README.ja.md)
 
-> Demo media: no workflow GIF is published for Block Move yet.
 
 ## Quick start
 

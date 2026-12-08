@@ -1,5 +1,9 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ne-memory.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ne-memory.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Ne - Copilot Custom Instructions & Rule Memory feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/ne-memory/media/readme/ne-memory-demo.gif)
+
+Ne turns repeated Copilot corrections into reviewed workspace or global rules.
+
 # Ne: reusable rules from repeated corrections
 
 For Copilot users who repeatedly restate the same instruction across chats. Ne finds repeated correction patterns, proposes an actionable rule, and lets you review, edit, merge, register, or undo it.

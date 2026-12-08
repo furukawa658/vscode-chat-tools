@@ -1,3 +1,7 @@
+![Shitatame - Drift-Driven Basic Design Sync feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shitatame/media/readme/shitatame-demo.gif)
+
+Shitatame keeps basic design synchronized with C#, TypeScript, and SQL evidence.
+
 # Shitatame - Drift-Driven Basic Design Sync
 
 [Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shitatame) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)

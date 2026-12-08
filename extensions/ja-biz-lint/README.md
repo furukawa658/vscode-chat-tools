@@ -2,6 +2,10 @@
 [![Repository](https://img.shields.io/badge/GitHub-repository-181717?logo=github)](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/ja-biz-lint)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![JA Biz Lint - Business Japanese Readability feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/ja-biz-lint/media/readme/ja-biz-lint-demo.gif)
+
+JA Biz Lint surfaces long sentences, passive voice, repetition, and abstract wording locally.
+
 # JA Biz Lint - Business Japanese Readability
 
 For people and AI agents writing Japanese business documents in VS Code. JA Biz Lint finds specific readability risks in the current Markdown or plain-text document and returns a concise repair target for the next rewrite.

@@ -1,12 +1,15 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.chizu-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.chizu-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Chizu MCP - Codebase Map & Impact Tracing feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/chizu/media/readme/chizu-mcp-demo.gif)
+
+Chizu maps only the symbols and impact evidence Copilot needs for the next change.
+
 # Chizu MCP: codebase map and impact tracing
 
 For Copilot Chat agents that need a bounded route through a codebase. Chizu maps files and symbols, traces callers and diff impact, and previews guarded edits before any optional apply step.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/chizu/README.ja.md)
 
-> Demo media: no workflow GIF is published for Chizu yet.
 
 ## Quick start
 
