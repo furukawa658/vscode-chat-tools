@@ -16,6 +16,7 @@ for (const [dir, entry] of [
   ["makaseru", "src/makaseru/extension.ts"],
   ["shintoghi", "src/shintoghi/extension-rust.ts"],
   ["yubisashi", "src/yubisashi/extension.ts"],
+  ["zod-xray", "src/zod-xray/extension.ts"],
   ["shitatame", "src/shitatame/extension.ts"],
   ["chizu", "src/chizu/extension.ts"],
   ["waza", "src/waza/extension.ts"],
@@ -58,6 +59,11 @@ const yubisashiDist = join("extensions", "yubisashi", "dist");
 mkdirSync(yubisashiDist, { recursive: true });
 await build({ entryPoints: ["src/yubisashi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(yubisashiDist, "mcp-server.js"), minify: true });
 console.log("built yubisashi server");
+
+const zodXrayDist = join("extensions", "zod-xray", "dist");
+mkdirSync(zodXrayDist, { recursive: true });
+await build({ entryPoints: ["src/zod-xray/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(zodXrayDist, "mcp-server.js"), minify: true });
+console.log("built zod-xray server");
 
 const jaBizLintDist = join("extensions", "ja-biz-lint", "dist");
 mkdirSync(jaBizLintDist, { recursive: true });
