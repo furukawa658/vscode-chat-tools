@@ -1,3 +1,7 @@
+![Mempressor - Memory & RAM Optimizer for Windows feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/mem-presser/media/readme/mem-presser-demo.gif)
+
+Mempressor relieves VS Code memory pressure without interrupting the editing session.
+
 # Mempressor - Memory & RAM Optimizer for Windows
 
 [Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)

@@ -1,12 +1,15 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.vscode-chat-tools-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.vscode-chat-tools-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Copilot Chat Power Pack feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/pack/media/readme/vscode-chat-tools-pack-demo.gif)
+
+Copilot Chat Power Pack installs the workflow extensions as one coordinated toolset.
+
 # Copilot Chat Power Pack
 
 For Copilot Chat users who want the coordinated workflow extensions installed together. The pack installs nine extensions for context handoff, overnight monitoring, reusable rules, delegation, review, testing, navigation, Japanese business-writing diagnostics, and skill compilation.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.ja.md)
 
-> Demo media: no pack-level workflow GIF is published yet.
 
 ## Quick start
 

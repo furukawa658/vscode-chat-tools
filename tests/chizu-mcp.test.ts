@@ -89,9 +89,9 @@ describe("Chizu MCP stdio server", () => {
     try {
       await client.connect(transport);
       const manifest = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "chizu", "package.json"), "utf8"));
-      expect(manifest.version).toBe("0.1.8");
-      expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "extension.ts"), "utf8")).toContain("\"0.1.8\"");
-      expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "server.ts"), "utf8")).toContain("version: \"0.1.8\"");
+      expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "extension.ts"), "utf8")).toContain(`"${manifest.version}"`);
+      expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "server.ts"), "utf8")).toContain(`version: "${manifest.version}"`);
       const tools = await client.listTools();
       expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
         "chizu_analyze_diff_impact",

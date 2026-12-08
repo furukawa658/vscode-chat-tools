@@ -1,5 +1,9 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.eien.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.eien.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Eien - Copilot Chat Auto-Continue & Credit Limit feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/eien/media/readme/eien-demo.gif)
+
+Eien keeps unattended Copilot work moving while enforcing a hard credit boundary.
+
 # Eien: unattended Copilot task monitoring
 
 For developers who leave a Copilot task running without watching every approval or stall. Eien resumes processing-only stalls, records Git checkpoints, and stops after configured time, intervention, or per-run saved-credit limits.

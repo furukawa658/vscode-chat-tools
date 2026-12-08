@@ -1,26 +1,38 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-# Shintoghi: 構造が浮いたAI生成コードを見つける
+# Shintoghi - AI生成コードの構造ガード
 
-型検査を通るが同一フォルダーの実装構造から外れたコードをレビューする開発者向けである。Shintoghiは兄弟ファイルとの相対的な外れ値を示し、実行時の正しさを断定しない。
+AI生成コードをレビューする開発者とAIコーディングエージェント向けの拡張機能である。型検査やコンパイラでは説明されない構造的なずれを検査し、変更ファイルと兄弟ファイルを比較して、ローカル判定・最近傍の参照ファイル・次の行動を返す。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.md)
 
-> デモ素材: ShintoghiのワークフローGIFは未公開である。
-
 ## Quick start
 
-1. `ext install ShunsukeF.shintoghi`でインストールし、必要ならVS Codeを再読み込みする。
-2. ワークスペースで対象ファイルを保存するか、`Shintoghi: Scan Current File`を実行する。
-3. Problems項目と参照候補を確認し、広い監査が必要な場合だけ`Shintoghi: Scan Workspace`を実行する。
+1. Marketplaceから `ext install ShunsukeF.shintoghi` を実行する
+2. ワークスペースで対象ファイルを保存するか、`Shintoghi: Scan Current File` を実行する
+3. Problems項目と参照ファイルを確認する。判定は「参照に揃える」「棄権」「継続」のいずれかであり、コードの正しさを保証するものではない
+
+## 使う場面
+
+- AIが生成したファイルは型検査を通るが、同じフォルダーの実装と構造が明らかに異なる
+- コーディングエージェントが、失敗した修正の繰り返しや複数候補の比較前に、機械可読な判定を必要とする
+- レビュー担当者が主観的な書き直しではなく、具体的な参照ファイルから確認を始めたい
+
+## 得られる結果
+
+- ローカルで完結する決定論的な外れ値判定と最近傍の参照ファイル
+- 未変更の外れ値へ同じ検査を繰り返さないループガード
+- フックやレポートに使える固定JSONと、AIエージェントが直接呼べるMCPツール
+- 構造的な外れ値を確認した後だけ使う、任意のCopilot説明
 
 ## 要件、プライバシー、サポート
 
-- VS Code 1.105.0以降と、対応OS・アーキテクチャの同梱ネイティブバイナリが必要である。
-- コマンドは現在ファイル、ワークスペース、直近JSONコピー、自動走査切替である。
-- 決定論的な走査はローカルで完結する。`shintoghi.enableSubagentExplanation`を有効にした外れ値だけ、VS CodeのCopilot言語モデルへファイルを送る。
-- `minReferenceFiles`未満など判定材料が不足する場合は棄権する。
-- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
+- VS Code 1.105.0以降と、対応OS・アーキテクチャの同梱ネイティブバイナリが必要である
+- コマンドは現在ファイル、ワークスペース、直近JSONコピー、自動走査切替である
+- 決定論的な走査はローカルで完結する。`shintoghi.enableSubagentExplanation`を明示的に有効にした外れ値だけ、VS CodeのCopilot言語モデルへファイルを送る
+- `minReferenceFiles`未満や入力上限外など、判定材料が不足する場合は推測せず棄権する
+- 構造的な外れ値は比較の根拠であり、実行時の誤りを示す証明ではない。要件と関連テストで確認する
+- [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT
 
 ## 3段階の検証
 

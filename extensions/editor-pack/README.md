@@ -1,3 +1,7 @@
+![Editor Pack - Fastmd & Block Move feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/editor-pack/media/readme/editor-pack-demo.gif)
+
+Editor Pack combines visual Markdown editing and structure-aware YAML/JSON movement.
+
 # Editor Pack - Fastmd & Block Move
 
 [Install from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.editor-pack) · [Source and issues](https://github.com/furukawa658/vscode-chat-tools/issues)

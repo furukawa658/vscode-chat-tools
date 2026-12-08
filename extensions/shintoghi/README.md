@@ -1,18 +1,33 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-# Shintoghi: structural AI-code outlier guard
+![Shintoghi - AI Code Structural Guard feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shintoghi/media/readme/shintoghi-demo.gif)
 
-For developers reviewing generated code that passes type checking but diverges from sibling files. Shintoghi compares a file with neighboring implementations and reports a structural outlier, not a correctness verdict.
+Shintoghi flags AI-generated files that no longer match neighboring project structure.
+
+# Shintoghi - AI Code Structural Guard
+
+For developers and AI coding agents reviewing generated code, Shintoghi is a circuit breaker for structural drift that compilers and type checkers do not describe. It compares the changed file with sibling implementations and returns a local verdict, a closest reference file, and an ordered next action.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
-> Demo media: no workflow GIF is published for Shintoghi yet.
-
 ## Quick start
 
-1. Install with `ext install ShunsukeF.shintoghi` and reload VS Code if prompted.
-2. Open a workspace, save a configured source file, or run **Shintoghi: Scan Current File**.
-3. Review the Problems entry and closest reference file; run **Shintoghi: Scan Workspace** only when a broader audit is needed.
+1. Install from the Marketplace: `ext install ShunsukeF.shintoghi`.
+2. Open a workspace and save a configured source file, or run **Shintoghi: Scan Current File**.
+3. Review the Problems entry and the closest reference. The verdict tells you whether to align, abstain, or continue; it does not claim that the code is correct.
+
+## Use Shintoghi when
+
+- An AI-generated file passes syntax or type checking but looks unlike neighboring implementations.
+- A coding agent needs a machine-readable guard before repeating a failed edit or comparing implementation candidates.
+- A code review needs one concrete sibling reference instead of another subjective rewrite.
+
+## What you get
+
+- A deterministic local outlier verdict with a closest reference file.
+- A loop guard that blocks repeated checks of unchanged outlier content.
+- Fixed JSON for hooks and reports, plus MCP tools that AI agents can call directly.
+- An optional Copilot explanation only after a structural outlier is confirmed.
 
 ## Requirements, privacy, and support
 
@@ -20,6 +35,7 @@ For developers reviewing generated code that passes type checking but diverges f
 - Commands: scan current file, scan workspace, copy the last verdict JSON, and toggle automatic scanning.
 - The deterministic scan is local. File contents reach a VS Code Copilot language model only when `shintoghi.enableSubagentExplanation` is explicitly enabled after an outlier is confirmed.
 - With fewer than `shintoghi.minReferenceFiles` siblings, or when an input is outside supported limits, Shintoghi abstains instead of guessing.
+- A structural outlier is evidence for comparison, not proof of incorrect behavior. Confirm the finding against the requirements and relevant tests.
 - [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 ## Three-stage verification

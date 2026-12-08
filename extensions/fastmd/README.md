@@ -1,5 +1,9 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.fastmd.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.fastmd.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.fastmd) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
+![Fastmd - Fast Visual Markdown Editor feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/fastmd/media/readme/fastmd-demo.gif)
+
+Fastmd brings visual editing and live review into the Markdown workflow.
+
 # Fastmd: visual Markdown editor in VS Code
 
 For writers and developers who want visual block editing without replacing normal Markdown files. Fastmd edits the active `.md` document and writes Markdown back to the same VS Code document.
