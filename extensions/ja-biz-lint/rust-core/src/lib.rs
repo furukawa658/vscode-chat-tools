@@ -1,9 +1,9 @@
 use lindera::dictionary::load_dictionary;
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Serialize)]
 pub struct LintReport {
@@ -25,6 +25,72 @@ pub struct MetricsSummary {
     pub passive_ratio: f64,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LintProfile {
+    Business,
+    Technical,
+    Casual,
+}
+
+impl Default for LintProfile {
+    fn default() -> Self {
+        Self::Business
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ProfileThresholds {
+    max_sentence_chars: usize,
+    katakana_count_limit: usize,
+    katakana_ratio_limit: f64,
+    max_commas: usize,
+}
+
+impl LintProfile {
+    fn thresholds(self) -> ProfileThresholds {
+        match self {
+            Self::Business => ProfileThresholds {
+                max_sentence_chars: 80,
+                katakana_count_limit: 3,
+                katakana_ratio_limit: 0.25,
+                max_commas: 3,
+            },
+            Self::Technical => ProfileThresholds {
+                max_sentence_chars: 100,
+                katakana_count_limit: 5,
+                katakana_ratio_limit: 0.45,
+                max_commas: 4,
+            },
+            Self::Casual => ProfileThresholds {
+                max_sentence_chars: 90,
+                katakana_count_limit: 4,
+                katakana_ratio_limit: 0.35,
+                max_commas: 4,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct LintOptions {
+    #[serde(default)]
+    pub profile: LintProfile,
+    #[serde(default)]
+    pub disabled_rules: HashSet<String>,
+    #[serde(default)]
+    pub custom_dictionary: HashSet<String>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct TextFix {
+    pub line: usize,
+    pub start_column: usize,
+    pub end_column: usize,
+    pub replacement: String,
+    pub label: String,
+}
+
 #[derive(Debug, Serialize, Clone)]
 pub struct Diagnostic {
     pub rule_id: String,
@@ -35,16 +101,21 @@ pub struct Diagnostic {
     pub message: String,
     pub suggestion: String,
     pub excerpt: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<TextFix>,
 }
 
 #[derive(Debug)]
 struct Sentence {
     line: usize,
     column: usize,
+    raw_line: String,
     text: String,
     char_len: usize,
     tokens: Vec<TokenInfo>,
     ending: String,
+    ignored_all: bool,
+    ignored_rules: HashSet<String>,
 }
 
 #[derive(Debug)]
@@ -55,11 +126,23 @@ struct TokenInfo {
     base: String,
 }
 
+enum IgnoreDirective {
+    DisableAll,
+    DisableRules(HashSet<String>),
+    Enable,
+    DisableNextLineAll,
+    DisableNextLineRules(HashSet<String>),
+}
+
 pub fn analyze_text(text: &str) -> Result<LintReport, String> {
+    analyze_text_with_options(text, &LintOptions::default())
+}
+
+pub fn analyze_text_with_options(text: &str, options: &LintOptions) -> Result<LintReport, String> {
     let dictionary = load_dictionary("embedded://ipadic").map_err(|error| error.to_string())?;
     let segmenter = Segmenter::new(Mode::Normal, dictionary, None);
     let sentences = extract_sentences(text, &segmenter)?;
-    let (summary, diagnostics) = analyze_business_japanese(&sentences);
+    let (summary, diagnostics) = analyze_business_japanese(&sentences, options);
     let penalty = diagnostics.iter().map(|diagnostic| if diagnostic.severity == "warning" { 7 } else { 3 }).sum::<u16>();
 
     Ok(LintReport {
@@ -72,6 +155,10 @@ pub fn analyze_text(text: &str) -> Result<LintReport, String> {
 fn extract_sentences(text: &str, segmenter: &Segmenter) -> Result<Vec<Sentence>, String> {
     let mut sentences = Vec::new();
     let mut in_code_block = false;
+    let mut block_ignored_all = false;
+    let mut block_ignored_rules = HashSet::new();
+    let mut next_line_ignored_all = false;
+    let mut next_line_ignored_rules = HashSet::new();
 
     for (line_index, raw_line) in text.lines().enumerate() {
         let trimmed = raw_line.trim();
@@ -79,7 +166,39 @@ fn extract_sentences(text: &str, segmenter: &Segmenter) -> Result<Vec<Sentence>,
             in_code_block = !in_code_block;
             continue;
         }
-        if in_code_block || trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('|') || trimmed.starts_with("---") {
+        if in_code_block {
+            continue;
+        }
+        if let Some(directive) = parse_ignore_directive(trimmed) {
+            match directive {
+                IgnoreDirective::DisableAll => {
+                    block_ignored_all = true;
+                    block_ignored_rules.clear();
+                }
+                IgnoreDirective::DisableRules(rules) => {
+                    block_ignored_all = false;
+                    block_ignored_rules = rules;
+                }
+                IgnoreDirective::Enable => {
+                    block_ignored_all = false;
+                    block_ignored_rules.clear();
+                }
+                IgnoreDirective::DisableNextLineAll => next_line_ignored_all = true,
+                IgnoreDirective::DisableNextLineRules(rules) => next_line_ignored_rules.extend(rules),
+            }
+            continue;
+        }
+
+        let ignored_all = block_ignored_all || next_line_ignored_all;
+        let ignored_rules = block_ignored_rules
+            .iter()
+            .chain(next_line_ignored_rules.iter())
+            .cloned()
+            .collect::<HashSet<_>>();
+        next_line_ignored_all = false;
+        next_line_ignored_rules.clear();
+
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('|') || trimmed.starts_with("---") {
             continue;
         }
 
@@ -105,10 +224,13 @@ fn extract_sentences(text: &str, segmenter: &Segmenter) -> Result<Vec<Sentence>,
                 sentences.push(Sentence {
                     line: line_index + 1,
                     column: base_column + prefix_length + offset + part.chars().take_while(|character| character.is_whitespace()).count(),
+                    raw_line: raw_line.to_string(),
                     text: sentence_text.to_string(),
                     char_len: sentence_text.chars().count(),
                     tokens,
                     ending,
+                    ignored_all,
+                    ignored_rules: ignored_rules.clone(),
                 });
             }
             offset += part.chars().count();
@@ -118,8 +240,41 @@ fn extract_sentences(text: &str, segmenter: &Segmenter) -> Result<Vec<Sentence>,
     Ok(sentences)
 }
 
-fn analyze_business_japanese(sentences: &[Sentence]) -> (MetricsSummary, Vec<Diagnostic>) {
+fn parse_ignore_directive(line: &str) -> Option<IgnoreDirective> {
+    let inner = line.strip_prefix("<!--")?.strip_suffix("-->")?.trim();
+    if inner == "ja-biz-lint-enable" {
+        return Some(IgnoreDirective::Enable);
+    }
+    if let Some(rest) = inner.strip_prefix("ja-biz-lint-disable-next-line") {
+        let rules = parse_rule_list(rest);
+        return Some(if rules.is_empty() {
+            IgnoreDirective::DisableNextLineAll
+        } else {
+            IgnoreDirective::DisableNextLineRules(rules)
+        });
+    }
+    if let Some(rest) = inner.strip_prefix("ja-biz-lint-disable") {
+        let rules = parse_rule_list(rest);
+        return Some(if rules.is_empty() {
+            IgnoreDirective::DisableAll
+        } else {
+            IgnoreDirective::DisableRules(rules)
+        });
+    }
+    None
+}
+
+fn parse_rule_list(value: &str) -> HashSet<String> {
+    value
+        .split(|character: char| character == ',' || character.is_whitespace())
+        .filter(|item| !item.is_empty())
+        .map(str::to_ascii_uppercase)
+        .collect()
+}
+
+fn analyze_business_japanese(sentences: &[Sentence], options: &LintOptions) -> (MetricsSummary, Vec<Diagnostic>) {
     let mut diagnostics = Vec::new();
+    let thresholds = options.profile.thresholds();
     let total_sentences = sentences.len();
     let total_tokens = sentences.iter().map(|sentence| sentence.tokens.len()).sum::<usize>();
     let lengths = sentences.iter().map(|sentence| sentence.char_len as f64).collect::<Vec<_>>();
@@ -129,9 +284,9 @@ fn analyze_business_japanese(sentences: &[Sentence]) -> (MetricsSummary, Vec<Dia
     };
     let sentence_length_cv = if avg_sentence_chars > 0.0 { variance.sqrt() / avg_sentence_chars } else { 0.0 };
 
-    for sentence in sentences.iter().filter(|sentence| sentence.char_len > 90) {
+    for sentence in sentences.iter().filter(|sentence| sentence.char_len > thresholds.max_sentence_chars) {
         diagnostics.push(diagnostic(sentence, "BIZ-01", "warning", sentence.char_len,
-            format!("一文が長すぎます（{}文字 / 目安65文字以下）。", sentence.char_len),
+            format!("一文が長すぎます（{}文字 / 上限{}文字）。", sentence.char_len, thresholds.max_sentence_chars),
             "接続詞や修飾節を境に分け、一文一義にしてください。"));
     }
     if total_sentences >= 3 && sentence_length_cv < 0.25 {
@@ -269,6 +424,17 @@ fn analyze_business_japanese(sentences: &[Sentence]) -> (MetricsSummary, Vec<Dia
         }
     }
 
+    analyze_extended_rules(sentences, options, &mut diagnostics);
+    diagnostics.retain(|item| {
+        if options.disabled_rules.contains(&item.rule_id) {
+            return false;
+        }
+        !sentences.iter().any(|sentence| {
+            sentence.line == item.line
+                && (sentence.ignored_all || sentence.ignored_rules.contains(&item.rule_id))
+        })
+    });
+
     (MetricsSummary {
         total_sentences,
         total_tokens,
@@ -280,6 +446,313 @@ fn analyze_business_japanese(sentences: &[Sentence]) -> (MetricsSummary, Vec<Dia
         yules_k: round(yules_k),
         passive_ratio: round(passive_ratio),
     }, diagnostics)
+}
+
+fn analyze_extended_rules(sentences: &[Sentence], options: &LintOptions, diagnostics: &mut Vec<Diagnostic>) {
+    let thresholds = options.profile.thresholds();
+
+    for sentence in sentences {
+        check_biz07_honorifics(sentence, diagnostics);
+        check_biz09_katakana_density(sentence, options, thresholds, diagnostics);
+        check_biz10_punctuation_and_topic(sentence, thresholds, diagnostics);
+    }
+    check_biz08_hedging(sentences, diagnostics);
+    check_biz11_orthographic_variants(sentences, diagnostics);
+}
+
+fn check_biz07_honorifics(sentence: &Sentence, diagnostics: &mut Vec<Diagnostic>) {
+    const REPLACEMENTS: &[(&str, &str, &str)] = &[
+        ("おっしゃられる", "おっしゃる", "二重敬語を「おっしゃる」に修正"),
+        ("ご覧になられる", "ご覧になる", "二重敬語を「ご覧になる」に修正"),
+        ("お見えになられる", "お見えになる", "二重敬語を「お見えになる」に修正"),
+        ("お越しになられる", "お越しになる", "二重敬語を「お越しになる」に修正"),
+        ("伺わせていただく", "伺う", "過剰な敬語を「伺う」に修正"),
+        ("拝見させていただく", "拝見する", "過剰な敬語を「拝見する」に修正"),
+        ("拝読させていただく", "拝読する", "過剰な敬語を「拝読する」に修正"),
+    ];
+
+    for (incorrect, correct, label) in REPLACEMENTS {
+        for (start, matched) in sentence.text.match_indices(incorrect) {
+            diagnostics.push(diagnostic_with_fix(
+                sentence,
+                "BIZ-07",
+                "warning",
+                start,
+                start + matched.len(),
+                format!("敬語表現「{incorrect}」に不要な重複があります。"),
+                format!("「{correct}」へ簡潔にしてください。"),
+                correct,
+                label,
+            ));
+        }
+    }
+
+    let repeated = sentence.text.matches("させていただ").count();
+    if repeated >= 2 {
+        diagnostics.push(diagnostic(
+            sentence,
+            "BIZ-07",
+            "info",
+            sentence.char_len,
+            format!("「〜させていただく」が1段落内に{repeated}回あります。"),
+            "一部を「します」「いたします」にし、丁寧さを維持しながら重複を減らしてください。",
+        ));
+    }
+}
+
+fn check_biz08_hedging(sentences: &[Sentence], diagnostics: &mut Vec<Diagnostic>) {
+    const HEDGES: &[&str] = &[
+        "と思われます",
+        "と考えられます",
+        "的な",
+        "検討いたします",
+        "諸般の事情により",
+        "差し支えなければ",
+        "恐縮ですが",
+        "かもしれません",
+        "という認識です",
+    ];
+    let hedge_count = |sentence: &Sentence| HEDGES
+        .iter()
+        .map(|phrase| sentence.text.matches(phrase).count())
+        .sum::<usize>();
+    let mut emitted_lines = HashSet::new();
+    let mut line_start = 0;
+
+    while line_start < sentences.len() {
+        let line = sentences[line_start].line;
+        let mut line_end = line_start + 1;
+        while line_end < sentences.len() && sentences[line_end].line == line {
+            line_end += 1;
+        }
+        let count = sentences[line_start..line_end].iter().map(hedge_count).sum::<usize>();
+        if count >= 2 {
+            let sentence = &sentences[line_start];
+            diagnostics.push(diagnostic(
+                sentence,
+                "BIZ-08",
+                "warning",
+                sentence.char_len,
+                format!("結論を弱める表現が1段落内に{count}箇所集中しています。"),
+                "結論、依頼、責任者が分かる断定表現へ置き換えてください。",
+            ));
+            emitted_lines.insert(line);
+        }
+        line_start = line_end;
+    }
+
+    let document_count = sentences.iter().map(hedge_count).sum::<usize>();
+    let ratio = document_count as f64 / sentences.len().max(1) as f64;
+    if document_count >= 2 && ratio >= 0.3 {
+        if let Some(sentence) = sentences.iter().find(|sentence| hedge_count(sentence) > 0 && !emitted_lines.contains(&sentence.line)) {
+            diagnostics.push(diagnostic(
+                sentence,
+                "BIZ-08",
+                "info",
+                sentence.char_len,
+                format!("曖昧表現が文書内に{document_count}箇所あり、文数に対する比率が高い状態です。"),
+                "必要な情報のみ断定し、不確実な点は条件と根拠を分けて記載してください。",
+            ));
+        }
+    }
+}
+
+fn check_biz09_katakana_density(
+    sentence: &Sentence,
+    options: &LintOptions,
+    thresholds: ProfileThresholds,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if sentence.tokens.len() < 6 {
+        return;
+    }
+    let katakana_words = sentence.tokens.iter()
+        .filter(|token| token.pos1 == "名詞")
+        .map(|token| token.surface.as_str())
+        .filter(|word| word.chars().count() >= 3)
+        .filter(|word| !options.custom_dictionary.contains(*word))
+        .filter(|word| is_katakana_word(word))
+        .collect::<Vec<_>>();
+    let ratio = katakana_words.len() as f64 / sentence.tokens.len() as f64;
+    if katakana_words.len() >= thresholds.katakana_count_limit && ratio >= thresholds.katakana_ratio_limit {
+        diagnostics.push(diagnostic(
+            sentence,
+            "BIZ-09",
+            "info",
+            sentence.char_len,
+            format!("カタカナ語が密集しています（{}語 / {:.0}%）。", katakana_words.len(), ratio * 100.0),
+            "初出の用語定義や、読者にとって分かりやすい日本語への言い換えを検討してください。",
+        ));
+    }
+}
+
+fn check_biz10_punctuation_and_topic(
+    sentence: &Sentence,
+    thresholds: ProfileThresholds,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let comma_count = sentence.text.matches('、').count();
+    if comma_count > thresholds.max_commas {
+        diagnostics.push(diagnostic(
+            sentence,
+            "BIZ-10",
+            "warning",
+            sentence.char_len,
+            format!("一文内の読点が多すぎます（{}個 / 上限{}個）。", comma_count, thresholds.max_commas),
+            "読点の位置で文を分け、各文の主語と述語の関係を単純化してください。",
+        ));
+    }
+
+    let mut bracket_depth = 0_usize;
+    let mut topic_count = 0_usize;
+    for token in &sentence.tokens {
+        match token.surface.as_str() {
+            "「" | "（" | "(" => bracket_depth += 1,
+            "」" | "）" | ")" => bracket_depth = bracket_depth.saturating_sub(1),
+            "は" if bracket_depth == 0 && token.pos1 == "助詞" => topic_count += 1,
+            _ => {}
+        }
+    }
+    if topic_count >= 2 {
+        diagnostics.push(diagnostic(
+            sentence,
+            "BIZ-10",
+            "info",
+            sentence.char_len,
+            "一文内に主題を示す助詞「は」が2回以上あります。",
+            "対比表現でない場合は、一文一義になるよう文を分けてください。",
+        ));
+    }
+}
+
+fn check_biz11_orthographic_variants(sentences: &[Sentence], diagnostics: &mut Vec<Diagnostic>) {
+    const VARIANTS: &[(&str, &str)] = &[
+        ("行う", "行なう"),
+        ("いただく", "頂く"),
+        ("ください", "下さい"),
+        ("できる", "出来る"),
+        ("および", "及び"),
+        ("または", "又は"),
+        ("さらに", "更に"),
+        ("すでに", "既に"),
+    ];
+
+    for (canonical, variant) in VARIANTS {
+        let canonical_occurrences = collect_occurrences(sentences, canonical);
+        let variant_occurrences = collect_occurrences(sentences, variant);
+        if canonical_occurrences.is_empty() || variant_occurrences.is_empty() {
+            continue;
+        }
+        let (target, incorrect, incorrect_occurrences) = if canonical_occurrences.len() >= variant_occurrences.len() {
+            (*canonical, *variant, variant_occurrences)
+        } else {
+            (*variant, *canonical, canonical_occurrences)
+        };
+        for (sentence, start, end) in incorrect_occurrences {
+            diagnostics.push(diagnostic_with_fix(
+                sentence,
+                "BIZ-11",
+                "warning",
+                start,
+                end,
+                format!("文書内で「{target}」と「{incorrect}」の表記が混在しています。"),
+                format!("多数派の「{target}」へ統一してください。"),
+                target,
+                &format!("「{incorrect}」を「{target}」に統一"),
+            ));
+        }
+    }
+
+    for sentence in sentences {
+        let mut byte_index = 0;
+        while byte_index < sentence.text.len() {
+            let character = sentence.text[byte_index..].chars().next().unwrap();
+            if !is_fullwidth_alphanumeric(character) {
+                byte_index += character.len_utf8();
+                continue;
+            }
+            let start = byte_index;
+            let mut replacement = String::new();
+            while byte_index < sentence.text.len() {
+                let current = sentence.text[byte_index..].chars().next().unwrap();
+                if !is_fullwidth_alphanumeric(current) {
+                    break;
+                }
+                replacement.push(to_halfwidth_alphanumeric(current));
+                byte_index += current.len_utf8();
+            }
+            diagnostics.push(diagnostic_with_fix(
+                sentence,
+                "BIZ-11",
+                "info",
+                start,
+                byte_index,
+                "全角英数字が含まれています。".to_string(),
+                "ASCIIの半角英数字へ統一してください。".to_string(),
+                &replacement,
+                &format!("半角の「{replacement}」に変換"),
+            ));
+        }
+    }
+}
+
+fn collect_occurrences<'a>(sentences: &'a [Sentence], needle: &str) -> Vec<(&'a Sentence, usize, usize)> {
+    let mut occurrences = Vec::new();
+    for sentence in sentences {
+        for (start, _) in sentence.text.match_indices(needle) {
+            occurrences.push((sentence, start, start + needle.len()));
+        }
+    }
+    occurrences
+}
+
+fn diagnostic_with_fix(
+    sentence: &Sentence,
+    rule_id: &str,
+    severity: &str,
+    start: usize,
+    end: usize,
+    message: impl Into<String>,
+    suggestion: impl Into<String>,
+    replacement: &str,
+    label: &str,
+) -> Diagnostic {
+    let suggestion = suggestion.into();
+    let mut item = diagnostic(
+        sentence,
+        rule_id,
+        severity,
+        sentence.text[start..end].chars().count(),
+        message,
+        &suggestion,
+    );
+    item.column = sentence.column + sentence.text[..start].chars().count();
+    item.excerpt = sentence.text[start..end].to_string();
+    let prefix_utf16 = sentence.raw_line
+        .chars()
+        .take(sentence.column.saturating_sub(1))
+        .map(char::len_utf16)
+        .sum::<usize>();
+    item.fix = Some(TextFix {
+        line: sentence.line,
+        start_column: prefix_utf16 + sentence.text[..start].encode_utf16().count(),
+        end_column: prefix_utf16 + sentence.text[..end].encode_utf16().count(),
+        replacement: replacement.to_string(),
+        label: label.to_string(),
+    });
+    item
+}
+
+fn is_katakana_word(value: &str) -> bool {
+    value.chars().all(|character| ('\u{30A1}'..='\u{30F6}').contains(&character) || character == 'ー')
+}
+
+fn is_fullwidth_alphanumeric(character: char) -> bool {
+    matches!(character, '０'..='９' | 'Ａ'..='Ｚ' | 'ａ'..='ｚ')
+}
+
+fn to_halfwidth_alphanumeric(character: char) -> char {
+    char::from_u32(character as u32 - 0xFEE0).unwrap_or(character)
 }
 
 fn classify_ending(tokens: &[TokenInfo]) -> String {
@@ -320,6 +793,7 @@ fn diagnostic(sentence: &Sentence, rule_id: &str, severity: &str, length: usize,
         message: message.into(),
         suggestion: suggestion.to_string(),
         excerpt: sentence.text.clone(),
+        fix: None,
     }
 }
 
@@ -372,6 +846,81 @@ mod tests {
         let report = analyze_text("報告書が作成される。資料が確認される。結果が共有される。対応が求められる。\n").unwrap();
         assert!(report.summary.passive_ratio > 0.15);
         assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-06"));
+    }
+
+    #[test]
+    fn creates_utf16_safe_honorific_fix() {
+        let report = analyze_text("📝部長がおっしゃられる通りです。").unwrap();
+        let diagnostic = report.diagnostics.iter().find(|item| item.rule_id == "BIZ-07").unwrap();
+        let text_fix = diagnostic.fix.as_ref().unwrap();
+        assert_eq!(text_fix.start_column, 5);
+        assert_eq!(text_fix.end_column, 12);
+        assert_eq!(text_fix.replacement, "おっしゃる");
+
+        let mut units = "📝部長がおっしゃられる通りです。".encode_utf16().collect::<Vec<_>>();
+        units.splice(text_fix.start_column..text_fix.end_column, text_fix.replacement.encode_utf16());
+        assert_eq!(String::from_utf16(&units).unwrap(), "📝部長がおっしゃる通りです。");
+    }
+
+    #[test]
+    fn detects_extended_business_writing_rules() {
+        let report = analyze_text(concat!(
+            "諸般の事情により、スケジュール的な調整を検討いたします。\n",
+            "アジェンダのコンセンサスをプライオリティ高くコミットする。\n",
+            "本件は、昨日の会議で、関係者が、合意した通り、対応は来週実施します。\n"
+        )).unwrap();
+        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-08"));
+        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-09"));
+        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-10"));
+    }
+
+    #[test]
+    fn detects_and_fixes_orthographic_variants_and_fullwidth_text() {
+        let report = analyze_text(concat!(
+            "確認を行う。レビューを行う。\n",
+            "サーバーＡＰＩのバージョン２０２６を行なう。\n"
+        )).unwrap();
+        let biz11 = report.diagnostics.iter().filter(|item| item.rule_id == "BIZ-11").collect::<Vec<_>>();
+        assert!(biz11.len() >= 3);
+        assert!(biz11.iter().all(|item| item.fix.is_some()));
+        assert!(biz11.iter().any(|item| item.fix.as_ref().unwrap().replacement == "API"));
+        assert!(biz11.iter().any(|item| item.fix.as_ref().unwrap().replacement == "行う"));
+    }
+
+    #[test]
+    fn honors_profile_dictionary_disabled_rule_and_inline_ignores() {
+        let mut options = LintOptions {
+            profile: LintProfile::Technical,
+            ..LintOptions::default()
+        };
+        options.custom_dictionary.insert("アジェンダ".to_string());
+        options.custom_dictionary.insert("コンセンサス".to_string());
+        options.disabled_rules.insert("BIZ-08".to_string());
+        let report = analyze_text_with_options(concat!(
+            "<!-- ja-biz-lint-disable-next-line BIZ-07 -->\n",
+            "おっしゃられる通り、諸般の事情により検討いたします。\n",
+            "アジェンダのコンセンサスをプライオリティ高くコミットする。\n"
+        ), &options).unwrap();
+        assert!(!report.diagnostics.iter().any(|item| item.rule_id == "BIZ-07"));
+        assert!(!report.diagnostics.iter().any(|item| item.rule_id == "BIZ-08"));
+        assert!(!report.diagnostics.iter().any(|item| item.rule_id == "BIZ-09"));
+    }
+
+    #[test]
+    fn ignores_directives_inside_code_fences() {
+        let report = analyze_text(concat!(
+            "```markdown\n",
+            "<!-- ja-biz-lint-disable -->\n",
+            "```\n",
+            "部長がおっしゃられる通りです。\n"
+        )).unwrap();
+        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-07"));
+    }
+
+    #[test]
+    fn detects_repeated_hedges_across_sentences() {
+        let report = analyze_text("本件を検討いたします。次も検討いたします。通常の報告です。\n").unwrap();
+        assert!(report.diagnostics.iter().any(|item| item.rule_id == "BIZ-08"));
     }
 
     #[test]

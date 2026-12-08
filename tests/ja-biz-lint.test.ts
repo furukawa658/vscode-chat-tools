@@ -51,4 +51,38 @@ describe("JA Biz Lint runtime contract", () => {
     expect(result.naturalness_score).toBeGreaterThanOrEqual(0);
     expect(result.diagnostics.some((item) => item.rule_id === "BIZ-02")).toBe(true);
   });
+
+  test("the bundled native binary returns deterministic UTF-16 fixes", async () => {
+    const extensionRoot = join(import.meta.dir, "..", "extensions", "ja-biz-lint");
+    const result = await runJaBizLint(binaryPath(extensionRoot), "📝部長がおっしゃられる通りです。サーバーＡＰＩです。\n", {
+      profile: "business",
+      disabledRules: [],
+      customDictionary: [],
+    });
+    const fix = result.diagnostics.find((item) => item.rule_id === "BIZ-07")?.fix;
+    expect(fix?.start_column).toBe(5);
+    expect(fix?.end_column).toBe(12);
+    expect(fix?.replacement).toBe("おっしゃる");
+    expect(result.diagnostics.some((item) => item.rule_id === "BIZ-11" && item.fix?.replacement === "API")).toBe(true);
+  });
+
+  test("disabled rules are passed to the bundled native binary", async () => {
+    const extensionRoot = join(import.meta.dir, "..", "extensions", "ja-biz-lint");
+    const result = await runJaBizLint(binaryPath(extensionRoot), "資料をご覧になられる通りです。\n", {
+      profile: "technical",
+      disabledRules: ["BIZ-07"],
+      customDictionary: [],
+    });
+    expect(result.diagnostics.some((item) => item.rule_id === "BIZ-07")).toBe(false);
+  });
+
+  test("Marketplace metadata matches the enhanced extension", async () => {
+    const extensionRoot = join(import.meta.dir, "..", "extensions", "ja-biz-lint");
+    const manifest = await Bun.file(join(extensionRoot, "package.json")).json();
+    expect(manifest.version).toBe("0.2.0");
+    expect(manifest.keywords).toContain("quick-fix");
+    expect(manifest.keywords).toContain("keigo");
+    expect(manifest.contributes.commands.some((item: { command: string }) => item.command === "ja-biz-lint.fixAll")).toBe(true);
+    expect((await Bun.file(join(extensionRoot, "icon.png")).exists())).toBe(true);
+  });
 });

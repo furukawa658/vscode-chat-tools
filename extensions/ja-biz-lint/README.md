@@ -8,22 +8,29 @@ JA Biz Lint surfaces long sentences, passive voice, repetition, and abstract wor
 
 # JA Biz Lint - Business Japanese Readability
 
-For people and AI agents writing Japanese business documents in VS Code. JA Biz Lint finds specific readability risks in the current Markdown or plain-text document and returns a concise repair target for the next rewrite.
+For people and AI agents writing Japanese business documents in VS Code. JA Biz Lint detects concrete readability risks, applies deterministic Quick Fixes, and returns repair targets through an MCP tool.
 
-It analyzes text locally with a Rust binary and an embedded Japanese dictionary. The extension never needs an external language model or a network request to calculate its diagnostics.
+It analyzes Markdown and plain-text documents locally with a bundled Rust binary and Lindera's embedded dictionary. Document text is not sent to an external LLM for analysis.
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
-## What It Checks
+## Rules
 
-- BIZ-01: very long sentences and unusually uniform sentence lengths
-- BIZ-02: repeated `の` noun chains and overuse of formal nouns such as `こと`, `ため`, and `場合`
-- BIZ-03: repeated sentence endings and ending-style entropy
-- BIZ-04: large distance between a subject marker and the predicate
-- BIZ-05: repeated abstract Sino-Japanese nouns, long kanji runs, abstract conjunctions, and high Yule's K
-- BIZ-06: concentrated passive forms and missing human or organizational subjects
+| Rule | What it checks | Quick Fix |
+| --- | --- | :---: |
+| BIZ-01 | Very long or unusually uniform sentences | No |
+| BIZ-02 | Repeated `の` chains and formal nouns | No |
+| BIZ-03 | Repeated sentence endings and low ending variety | No |
+| BIZ-04 | Large distance from subject marker to predicate | No |
+| BIZ-05 | Abstract Sino-Japanese vocabulary, long kanji runs, and repeated vocabulary | No |
+| BIZ-06 | Concentrated passive voice | No |
+| BIZ-07 | Double honorifics and repeated `させていただく` | Yes |
+| BIZ-08 | Concentrated hedging and ambiguous phrases | No |
+| BIZ-09 | Dense katakana business jargon | No |
+| BIZ-10 | Excessive commas and repeated topic marker `は` | No |
+| BIZ-11 | Orthographic variants and full-width alphanumerics | Yes |
 
-JA Biz Lint is a readability aid. It does not determine whether text was written by AI or a particular person, and the score is not a proof of naturalness.
+JA Biz Lint is a readability aid. Its score does not determine authorship or prove linguistic correctness.
 
 ## Quick Start
 
@@ -33,61 +40,70 @@ JA Biz Lint is a readability aid. It does not determine whether text was written
 code --install-extension ShunsukeF.ja-biz-lint
 ```
 
-2. Open a Markdown or plain-text document.
-3. Edit the document. The status bar shows the current naturalness score, and VS Code Problems shows line-level diagnostics with repair suggestions.
-4. Run `JA Biz Lint: Analyze Current Document` to force a fresh scan.
+2. Open a Japanese Markdown or plain-text document.
+3. Review the score in the status bar and diagnostics in the Problems panel.
+4. Press `Ctrl+.` (`Cmd+.`) on a supported diagnostic, or run `JA Biz Lint: Fix All Auto-Fixable Issues in Document`.
 
-## Before and After
+## Quick Fix and Suppression
 
-Without JA Biz Lint, Japanese style reviews depend on reading each sentence and manually spotting repeated `こと`, passive sentences, noun chains, and uniform rhythm.
+Quick Fixes are deterministic and available for double honorifics, selected orthographic variants, and full-width alphanumerics. JA Biz Lint applies all-document edits from the end of the document so UTF-16 positions do not shift.
 
-With JA Biz Lint, each detected pattern has a rule ID, line, excerpt, numeric context, and a concrete repair suggestion. The same result is available to VS Code and to an MCP client.
+Use inline directives for quoted or approved wording:
+
+```markdown
+<!-- ja-biz-lint-disable-next-line BIZ-07 -->
+おっしゃられる通りです。
+
+<!-- ja-biz-lint-disable BIZ-09, BIZ-10 -->
+This block skips katakana-density and punctuation checks.
+<!-- ja-biz-lint-enable -->
+```
+
+## Document Profiles
+
+- `business`: proposals, external emails, and reports
+- `technical`: specifications and README documents
+- `casual`: daily reports and draft chat messages
+
+Profiles control sentence-length, katakana-density, and comma-count thresholds. Project terminology can be added to `ja-biz-lint.customDictionary`.
 
 ## AI Agent Workflow
 
-The extension registers `lint_business_japanese` through its MCP server provider. The tool accepts either `text` or an absolute UTF-8 `file_path` and optionally a `target_score`.
+The extension provides `lint_business_japanese` through its MCP server provider. The tool accepts `text` or an absolute UTF-8 `file_path`, plus optional `target_score`, `profile`, `disabled_rules`, and `custom_dictionary` values.
 
-The result contains:
-
-- `naturalness_score`
-- `summary`
-- `diagnostics`
-- `status`: `PASS` or `NEEDS_REPAIR`
-- `needs_self_repair`
-- `agent_instruction`
-
-An agent should rewrite the warnings, then call the tool again. It must not claim that a score proves human authorship.
+The response includes `naturalness_score`, `target_score`, `profile`, `status`, `needs_self_repair`, `auto_fixable_count`, `diagnostics`, and `agent_instruction`. Diagnostics with deterministic replacements include a UTF-16 `fix`. Agents should apply fixes, rewrite the remaining warnings, and call the tool again.
 
 ## Settings
 
 | Setting | Default | Purpose |
-| --- | ---: | --- |
+| --- | --- | --- |
 | `ja-biz-lint.enabled` | `true` | Enable or disable automatic analysis |
 | `ja-biz-lint.debounceMs` | `400` | Delay analysis after an edit |
+| `ja-biz-lint.profile` | `business` | Select document thresholds |
+| `ja-biz-lint.targetScore` | `80` | Show progress against this score |
+| `ja-biz-lint.disabledRules` | `[]` | Disable selected rule IDs |
+| `ja-biz-lint.customDictionary` | `[]` | Exclude domain terms from density warnings |
 
-## Requirements and Scope
+## Requirements and Privacy
 
 - VS Code `1.105.0` or later
-- Japanese Markdown and plain-text documents
-- Windows x64, Linux x64/arm64, or macOS x64/arm64 with the matching platform package
-- Trusted workspaces are required because the extension executes its bundled native binary
+- Japanese Markdown and plain-text files
+- Windows x64, Linux x64/arm64, or macOS x64/arm64 platform package
+- A trusted workspace is required because the extension executes its bundled native binary
 
-The analyzer skips fenced code blocks, headings, empty lines, tables, and horizontal rules. It intentionally reports a heuristic reading signal, not legal, linguistic, or factual correctness.
-
-## Privacy
-
-Document text is sent only to the bundled local `ja-biz-lint` process through standard input. The extension does not call an external LLM or upload document text. MCP file analysis reads the path supplied by the MCP client.
+The analyzer skips fenced code blocks, headings, tables, empty lines, and horizontal rules. Document text is passed to the bundled local process through standard input. The analyzer itself does not call an external LLM or upload document text. MCP file analysis reads the absolute path supplied by the client.
 
 ## Commands
 
 - `JA Biz Lint: Analyze Current Document`
+- `JA Biz Lint: Fix All Auto-Fixable Issues in Document`
 
 ## Limitations
 
 - Japanese-only analysis
-- No dependency analysis for every possible Japanese sentence structure
-- Statistical thresholds are guidance for business documents, not universal writing standards
-- Very short text can produce too little evidence for a stable statistical interpretation
+- Heuristic thresholds are guidance for business writing, not universal style rules
+- Short documents may not contain enough evidence for stable statistical interpretation
+- Suggested fixes should be reviewed before use in legal, contractual, or approved fixed wording
 
 ## Support
 
