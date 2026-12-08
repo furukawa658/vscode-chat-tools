@@ -14,6 +14,22 @@ export interface MetricsSummary {
   passive_ratio: number;
 }
 
+export type LintProfile = "business" | "technical" | "casual";
+
+export interface LintOptions {
+  profile: LintProfile;
+  disabledRules: string[];
+  customDictionary: string[];
+}
+
+export interface TextFix {
+  line: number;
+  start_column: number;
+  end_column: number;
+  replacement: string;
+  label: string;
+}
+
 export interface DiagnosticItem {
   rule_id: string;
   severity: "warning" | "info";
@@ -23,6 +39,7 @@ export interface DiagnosticItem {
   message: string;
   suggestion: string;
   excerpt: string;
+  fix?: TextFix;
 }
 
 export interface LintReport {
@@ -62,11 +79,18 @@ export function parseLintReport(output: string): LintReport {
   return parsed as LintReport;
 }
 
-export async function runJaBizLint(executable: string, text: string): Promise<LintReport> {
+export async function runJaBizLint(
+  executable: string,
+  text: string,
+  options: LintOptions = { profile: "business", disabledRules: [], customDictionary: [] },
+): Promise<LintReport> {
   if (Buffer.byteLength(text, "utf8") > 800_000) throw new Error("ja-biz-lint input exceeds 800 KB");
   if (!existsSync(executable)) throw new Error(`ja-biz-lint native binary is missing: ${executable}`);
+  const args = ["--profile", options.profile];
+  if (options.disabledRules.length > 0) args.push("--disabled-rules", options.disabledRules.join(","));
+  if (options.customDictionary.length > 0) args.push("--custom-dictionary", options.customDictionary.join(","));
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(executable, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let stdout = "";
     let stderr = "";
     let stdoutBytes = 0;
