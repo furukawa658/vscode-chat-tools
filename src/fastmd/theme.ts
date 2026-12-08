@@ -94,6 +94,32 @@ function readableTextColor(fill: string, foreground: string, background: string)
   return foregroundContrast >= backgroundContrast ? foreground : background;
 }
 
+export function buildDocumentThemeVariables(settings: DocumentSettings): {
+  background: string;
+  foreground: string;
+  mutedForeground: string;
+} {
+  const requestedContrast = contrastRatio(settings.backgroundColor, settings.foregroundColor);
+  const foreground = requestedContrast === undefined || requestedContrast >= 4.5
+    ? settings.foregroundColor
+    : readableTextColor(settings.backgroundColor, "#000000", "#ffffff");
+  for (let ratio = 0.72; ratio <= 1; ratio += 0.04) {
+    const candidate = mixDocumentColors(settings.backgroundColor, foreground, Math.min(ratio, 1));
+    if ((contrastRatio(settings.backgroundColor, candidate) ?? 4.5) >= 4.5) {
+      return {
+        background: settings.backgroundColor,
+        foreground,
+        mutedForeground: candidate,
+      };
+    }
+  }
+  return {
+    background: settings.backgroundColor,
+    foreground,
+    mutedForeground: foreground,
+  };
+}
+
 export function buildMermaidThemeVariables(settings: DocumentSettings): Record<string, string> {
   const primaryColor = settings.mermaidThemeVariables.primaryColor
     ?? mixDocumentColors(settings.backgroundColor, settings.foregroundColor, 0.08);

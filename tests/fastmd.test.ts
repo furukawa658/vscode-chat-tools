@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
 import { computeLineHunks, externalBlockChanges, hunkOverlapsBlock } from "../src/fastmd/git-diff";
@@ -6,7 +7,7 @@ import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRang
 import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
-import { buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
+import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
 
 let corePromise: Promise<FastmdCore> | undefined;
@@ -74,6 +75,25 @@ test("Fastmd clamps zoom changes to supported bounds", () => {
   expect(normalizeZoom(1.236)).toBe(1.24);
   expect(normalizeZoom(2.5)).toBe(2.5);
   expect(normalizeZoom(2.51)).toBeUndefined();
+});
+
+test("Fastmd derives readable document foreground colors", () => {
+  expect(buildDocumentThemeVariables(parseDocumentSettings())).toEqual({
+    background: "#ffffff",
+    foreground: "#1f2328",
+    mutedForeground: "#5e6164",
+  });
+  expect(buildDocumentThemeVariables(parseDocumentSettings("background: '#eeeeee'\nforeground: '#dddddd'"))).toEqual({
+    background: "#eeeeee",
+    foreground: "#000000",
+    mutedForeground: "#434343",
+  });
+});
+
+test("Fastmd does not dim document text with host theme or opacity", () => {
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(css).not.toContain("var(--vscode-descriptionForeground)");
+  expect(css).not.toContain("opacity: 0.32");
 });
 
 test("Fastmd keeps table widths valid when layouts are restored and resized", () => {

@@ -3,6 +3,9 @@
   --fastmd-foreground: #1f2328;
   --fastmd-line-height: 1.4;
   --fastmd-zoom: 1;
+  --fastmd-muted-foreground: color-mix(in srgb, var(--fastmd-foreground) 72%, var(--fastmd-background));
+  --fastmd-danger-foreground: color-mix(in srgb, var(--fastmd-foreground) 78%, #d1242f);
+  --fastmd-warning-foreground: color-mix(in srgb, var(--fastmd-foreground) 78%, #b78103);
   --fastmd-content-surface: color-mix(in srgb, var(--fastmd-foreground) 4%, var(--fastmd-background));
   --fastmd-content-border: color-mix(in srgb, var(--fastmd-foreground) 18%, transparent);
   color-scheme: light;
@@ -82,12 +85,12 @@ select {
 }
 
 .save-state {
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   font-size: 12px;
 }
 
 .save-state.pending {
-  color: var(--vscode-editorWarning-foreground, #b78103);
+  color: var(--fastmd-warning-foreground);
 }
 
 .format-tools {
@@ -165,7 +168,7 @@ select {
 }
 
 .slash-item span {
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   font-size: 11px;
 }
 
@@ -173,6 +176,11 @@ select {
 .slash-item:hover {
   color: var(--vscode-list-activeSelectionForeground);
   background: var(--vscode-list-activeSelectionBackground);
+}
+
+.slash-item.is-selected span,
+.slash-item:hover span {
+  color: inherit;
 }
 
 .find-widget {
@@ -208,7 +216,7 @@ select {
 .find-count {
   min-width: 72px;
   padding-inline: 3px;
-  color: color-mix(in srgb, var(--fastmd-foreground) 70%, transparent);
+  color: var(--fastmd-muted-foreground);
   font-size: 11px;
   text-align: center;
 }
@@ -296,7 +304,7 @@ select {
 }
 
 .document-block.is-outside-focus {
-  opacity: 0.32;
+  color: var(--fastmd-muted-foreground);
 }
 
 .document-block.has-external-change {
@@ -360,7 +368,7 @@ select {
   margin-top: 2px;
   padding: 0;
   border: 0;
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   background: transparent;
   cursor: pointer;
   font-size: 10px;
@@ -403,7 +411,7 @@ select {
 }
 
 .danger:hover {
-  color: var(--vscode-errorForeground);
+  color: var(--fastmd-danger-foreground);
 }
 
 .block-body {
@@ -446,7 +454,7 @@ blockquote {
   margin: 0;
   padding: 2px 0 2px 14px;
   border-left: 1px solid var(--vscode-textBlockQuote-border, #6b7280);
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
 }
 
 .editable-list {
@@ -465,7 +473,7 @@ blockquote {
 .block-label {
   display: block;
   margin-bottom: 6px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   font-family: var(--vscode-font-family, "Noto Sans JP", sans-serif);
   font-size: 0.73em;
 }
@@ -476,9 +484,10 @@ blockquote {
 
 .editable code,
 .editable-list code {
+  border: 1px solid var(--fastmd-content-border);
   border-radius: 3px;
   padding: 1px 4px;
-  background: var(--vscode-textCodeBlock-background);
+  background: var(--fastmd-content-surface);
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 0.9em;
 }
@@ -516,7 +525,7 @@ blockquote {
   gap: 8px;
   min-height: 30px;
   padding: 3px 8px;
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   font-size: 11px;
 }
 
@@ -581,13 +590,13 @@ blockquote {
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--vscode-symbolIcon-classForeground);
+  color: var(--fastmd-muted-foreground);
   font-family: var(--vscode-editor-font-family, monospace);
 }
 
 .code-kind,
 .preview-label {
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   font-size: 11px;
 }
 
@@ -632,7 +641,7 @@ blockquote {
 
 .preview-error {
   margin: 10px 0 0;
-  color: var(--vscode-errorForeground);
+  color: var(--fastmd-danger-foreground);
   text-align: left;
 }
 
@@ -788,7 +797,7 @@ blockquote {
   gap: 8px;
   padding: 7px;
   border-top: 1px solid var(--vscode-panel-border);
-  color: var(--vscode-descriptionForeground);
+  color: var(--fastmd-muted-foreground);
   font-size: 11px;
 }
 
@@ -850,7 +859,7 @@ blockquote {
 
 .fatal-error {
   flex-direction: column;
-  color: var(--vscode-errorForeground);
+  color: var(--fastmd-danger-foreground);
   padding: 24px;
   text-align: center;
 }
