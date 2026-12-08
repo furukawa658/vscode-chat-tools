@@ -1,0 +1,117 @@
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{BufRead, BufReader, Write},
+    process::{Command, Stdio},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+fn temp_dir() -> std::path::PathBuf {
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+    let path = std::env::temp_dir().join(format!("ja-biz-lint-mcp-{}-{nonce}", std::process::id()));
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+fn call(stdin: &mut impl Write, id: i32, method: &str, params: Option<Value>) {
+    let mut message = json!({"jsonrpc":"2.0","id":id,"method":method});
+    if let Some(params) = params { message["params"] = params; }
+    writeln!(stdin, "{}", message).unwrap();
+}
+
+#[test]
+fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
+    let directory = fs::canonicalize(temp_dir()).unwrap();
+    let log = directory.join("log.jsonl");
+    let target = directory.join("doc.md");
+    let outside = directory.parent().unwrap().join(format!("ja-biz-lint-outside-{}.md", std::process::id()));
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ja-biz-lint"))
+        .env("JA_BIZ_LINT_ROOTS", &directory)
+        .env("JA_BIZ_LINT_LOG", &log)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().unwrap();
+
+    let mut stdin = child.stdin.take().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if line.trim().is_empty() { continue; }
+            if let Ok(value) = serde_json::from_str::<Value>(&line)
+                && let Some(id) = value["id"].as_i64()
+            {
+                let _ = tx.send((id, value));
+            }
+        }
+    });
+
+    let mut replies = std::collections::HashMap::new();
+    call(&mut stdin, 1, "initialize", Some(json!({
+        "protocolVersion":"2025-06-18",
+        "capabilities":{},
+        "clientInfo":{"name":"mcp-integration-test","version":"0.1.0"}
+    })));
+    writeln!(stdin, "{}", json!({"jsonrpc":"2.0","method":"notifications/initialized"})).unwrap();
+    call(&mut stdin, 2, "tools/list", None);
+    stdin.flush().unwrap();
+
+    for id in 1..=2 {
+        let (received, value) = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("MCP response timeout");
+        assert_eq!(received, i64::from(id));
+        replies.insert(received, value["result"].clone());
+    }
+
+    let scenarios = vec![
+        (3, json!({"name":"write_japanese_document","arguments":{"path":target,"content":"設定を変更することができます。"}})),
+        (4, json!({"name":"write_japanese_document","arguments":{"path":target,"content":"設定は**(画面)**から変更できる。"}})),
+        (5, json!({"name":"write_japanese_document","arguments":{"path":target,"content":"設定は画面から変更できる。"}})),
+        (6, json!({"name":"write_japanese_document","arguments":{"path":outside,"content":"設定は画面から変更できる。"}})),
+        (7, json!({"name":"write_japanese_document","arguments":{"path":directory.join("doc.ps1"),"content":"設定は画面から変更できる。"}})),
+        (8, json!({"name":"verify_rewrite","arguments":{"original":"期間は5日です。","rewritten":"期間は1日です。"}})),
+        (9, json!({"name":"verify_rewrite","arguments":{"original":"API２０２６を確認する。","rewritten":"API2026を確認する。"}})),
+        (10, json!({"name":"write_japanese_document","arguments":{"path":target,"overwrite":true,"content":"設定は(**画面**)から変更してください。"}})),
+        (11, json!({"name":"verify_rewrite","arguments":{"original":"請求対象は5件で、承認対象は1件です。","rewritten":"請求対象は1件で、承認対象は5件です。"}})),
+    ];
+    for (id, params) in scenarios {
+        call(&mut stdin, id, "tools/call", Some(params));
+        stdin.flush().unwrap();
+        let (received, value) = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("MCP response timeout");
+        assert_eq!(received, i64::from(id));
+        replies.insert(received, value["result"].clone());
+    }
+    drop(stdin);
+    let status = child.wait().unwrap();
+    let stderr = child.stderr.take().map(|stream| {
+        use std::io::Read;
+        let mut value = String::new();
+        let mut stream = stream;
+        stream.read_to_string(&mut value).unwrap();
+        value
+    }).unwrap_or_default();
+    assert!(status.success(), "{stderr}");
+    reader.join().unwrap();
+    assert!(replies.contains_key(&2), "reply ids: {:?}; replies: {:?}", replies.keys().collect::<Vec<_>>(), replies);
+
+    assert!(replies[&2].get("tools").is_some(), "tools reply: {:?}", replies[&2]);
+    let names = replies[&2]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect::<Vec<_>>();
+    assert!(names.contains(&"lint_japanese"));
+    assert!(names.contains(&"write_japanese_document"));
+    assert!(names.contains(&"verify_rewrite"));
+
+    assert_eq!(replies[&3]["isError"].as_bool(), Some(true), "reply 3: {:?}", replies[&3]);
+    assert_eq!(replies[&4]["isError"].as_bool(), Some(false));
+    assert_eq!(replies[&5]["isError"].as_bool(), Some(true), "reply 5: {:?}", replies[&5]);
+    assert_eq!(replies[&6]["isError"].as_bool(), Some(true), "reply 6: {:?}", replies[&6]);
+    assert_eq!(replies[&7]["isError"].as_bool(), Some(true), "reply 7: {:?}", replies[&7]);
+    assert_eq!(replies[&8]["isError"].as_bool(), Some(true), "rewrite reply 8: {:?}", replies[&8]);
+    assert_eq!(replies[&9]["isError"].as_bool(), Some(false));
+    assert_eq!(replies[&10]["isError"].as_bool(), Some(false));
+    assert_eq!(replies[&11]["isError"].as_bool(), Some(true), "rewrite reply 11: {:?}", replies[&11]);
+
+    assert_eq!(fs::read_to_string(&target).unwrap(), "設定は(**画面**)から変更してください。");
+    assert_eq!(fs::read_to_string(&log).unwrap().lines().count(), 3);
+
+    let _ = fs::remove_file(outside);
+    let _ = fs::remove_dir_all(directory);
+}

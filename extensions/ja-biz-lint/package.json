@@ -1,8 +1,8 @@
 {
   "name": "ja-biz-lint",
   "displayName": "JA Biz Lint - Business Japanese Readability",
-  "description": "Local Japanese business-writing diagnostics with deterministic Quick Fixes and MCP self-repair for AI agents.",
-  "version": "0.2.0",
+  "description": "Rust MCP gate for Japanese business-writing checks with blocking and advisory findings.",
+  "version": "0.3.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -31,7 +31,6 @@
     "readability",
     "proofreading",
     "keigo",
-    "quick-fix",
     "mcp",
     "model context protocol",
     "copilot chat",
@@ -57,67 +56,7 @@
         "id": "shunsukef.ja-biz-lint",
         "label": "JA Biz Lint MCP"
       }
-    ],
-    "commands": [
-      {
-        "command": "ja-biz-lint.analyzeCurrent",
-        "title": "JA Biz Lint: Analyze Current Document"
-      },
-      {
-        "command": "ja-biz-lint.fixAll",
-        "title": "JA Biz Lint: Fix All Auto-Fixable Issues in Document"
-      }
-    ],
-    "configuration": {
-      "title": "JA Biz Lint",
-      "properties": {
-        "ja-biz-lint.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Analyze Japanese Markdown and plain text documents after edits."
-        },
-        "ja-biz-lint.debounceMs": {
-          "type": "number",
-          "default": 400,
-          "minimum": 100,
-          "maximum": 5000,
-          "description": "Delay in milliseconds before analyzing after an edit."
-        },
-        "ja-biz-lint.profile": {
-          "type": "string",
-          "enum": [
-            "business",
-            "technical",
-            "casual"
-          ],
-          "default": "business",
-          "description": "Document profile for sentence, katakana, and punctuation thresholds."
-        },
-        "ja-biz-lint.targetScore": {
-          "type": "number",
-          "default": 80,
-          "minimum": 0,
-          "maximum": 100,
-          "description": "Target readability score displayed in the status bar."
-        },
-        "ja-biz-lint.disabledRules": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "description": "Rule IDs to skip, for example [\"BIZ-09\"]."
-        },
-        "ja-biz-lint.customDictionary": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "description": "Domain terms excluded from BIZ-09 katakana-density warnings."
-        }
-      }
-    }
+    ]
   },
   "icon": "icon.png"
 }

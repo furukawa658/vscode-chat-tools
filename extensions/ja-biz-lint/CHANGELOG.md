@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Rebuilt the extension as an MCP-only quality gate for AI agents. The editor diagnostics, Quick Fix, status bar, commands, and settings were removed.
+- Replaced the Node.js MCP server with a Rust MCP server (rmcp) in the bundled binary.
+- Redefined results as `pass` or `reject` with `blocking` and `advisory` findings. `score` is now a reference value per 1,000 characters.
+- Integrated the gate rules: AI-style patterns, banned and big-word vocabulary, allow terms with reasons, original-line exemption, and bold markup autofix.
+- Added `write_japanese_document` (save gate with root, extension, overwrite, and log controls) and `verify_rewrite` (meaning-preservation check).
+
 ## 0.2.0
 
 - Added BIZ-07 through BIZ-11 for honorifics, hedging, katakana density, punctuation, and orthographic variants.

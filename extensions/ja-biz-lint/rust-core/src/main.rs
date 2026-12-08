@@ -1,75 +1,340 @@
-use ja_biz_lint_core::{analyze_text_with_options, LintOptions, LintProfile};
-use std::env;
-use std::fs;
-use std::io::{self, Read};
+use ja_biz_lint_core::{analyze_text_with_options, autofix_bold, Allowance, LintOptions, LintProfile};
+use rmcp::{
+    ErrorData as McpError,
+    ServerHandler,
+    handler::server::{tool::ToolRouter, wrapper::Parameters},
+    model::{CallToolResult, Content, Implementation, ServerCapabilities, ServerInfo},
+    tool, tool_handler, tool_router,
+    transport::stdio,
+    ServiceExt,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Component, Path, PathBuf},
+};
 
-struct Invocation {
-    path: Option<String>,
-    options: LintOptions,
+mod rewrite;
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct LintRequest {
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub profile: Option<LintProfile>,
+    #[serde(default)]
+    pub disabled_rules: Option<Vec<String>>,
+    #[serde(default)]
+    pub custom_dictionary: Option<Vec<String>>,
+    #[serde(default)]
+    pub allow: Option<Vec<AllowRequest>>,
+    #[serde(default)]
+    pub original: Option<String>,
+    #[serde(default)]
+    pub original_path: Option<String>,
+    #[serde(default)]
+    pub vocabulary_path: Option<String>,
 }
 
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("ja-biz-lint: {error}");
-        std::process::exit(1);
-    }
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct AllowRequest {
+    pub term: String,
+    pub reason: String,
 }
 
-fn run() -> Result<(), String> {
-    let invocation = parse_args(env::args().skip(1))?;
-    let input = if let Some(path) = invocation.path {
-        fs::read_to_string(path).map_err(|error| error.to_string())?
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct WriteRequest {
+    pub path: String,
+    pub content: String,
+    #[serde(default)]
+    pub overwrite: bool,
+    #[serde(default)]
+    pub original: Option<String>,
+    #[serde(default)]
+    pub original_path: Option<String>,
+    #[serde(default)]
+    pub allow: Option<Vec<AllowRequest>>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RewriteRequest {
+    #[serde(default)]
+    pub original: Option<String>,
+    #[serde(default)]
+    pub rewritten: Option<String>,
+    #[serde(default)]
+    pub original_path: Option<String>,
+    #[serde(default)]
+    pub rewritten_path: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct WriteLog {
+    time: String,
+    path: String,
+    status: &'static str,
+    sha256: String,
+    blocking: usize,
+    advisory: usize,
+    allowed: Vec<AllowedLog>,
+}
+
+#[derive(Debug, Serialize)]
+struct AllowedLog {
+    term: String,
+    reason: String,
+}
+
+fn canonical_roots() -> Result<Vec<PathBuf>, McpError> {
+    let mut roots = Vec::new();
+    let configured = env::var_os("JA_BIZ_LINT_ROOTS");
+    if let Some(value) = configured {
+        if value.is_empty() { return Err(McpError::invalid_params("JA_BIZ_LINT_ROOTS にルートがない", None)); }
+        for root in env::split_paths(&value) {
+            let absolute = if root.is_absolute() { root } else { env::current_dir().unwrap_or_default().join(root) };
+            let canonical = fs::canonicalize(&absolute)
+                .map_err(|error| McpError::invalid_params(format!("無効な JA_BIZ_LINT_ROOTS: {}", error), None))?;
+            roots.push(canonical);
+        }
     } else {
-        let mut value = String::new();
-        io::stdin().read_to_string(&mut value).map_err(|error| error.to_string())?;
-        value
+        roots.push(fs::canonicalize(env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?);
+    }
+    if roots.is_empty() {
+        return Err(McpError::invalid_params("JA_BIZ_LINT_ROOTS にルートがない", None));
+    }
+    Ok(roots)
+}
+
+fn is_within(path: &Path, root: &Path) -> bool {
+    path.starts_with(root)
+}
+
+fn safe_path(input: &str, for_write: bool) -> Result<PathBuf, McpError> {
+    if input.trim().is_empty() {
+        return Err(McpError::invalid_params("path を絶対パスで指定する", None));
+    }
+    let requested = PathBuf::from(input);
+    if for_write {
+        if let Ok(metadata) = fs::symlink_metadata(&requested) {
+            if metadata.file_type().is_symlink() {
+                return Err(McpError::invalid_params("シンボリックリンクへの書込みは拒否した", None));
+            }
+        }
+    }
+    if !requested.is_absolute() {
+        return Err(McpError::invalid_params("path を絶対パスで指定する", None));
+    }
+    if requested.components().any(|component| matches!(component, Component::ParentDir)) {
+        return Err(McpError::invalid_params("許可されたフォルダーの外には読み書きしない", None));
+    }
+
+    let real = if requested.exists() {
+        fs::canonicalize(&requested)
+            .map_err(|error| McpError::invalid_params(error.to_string(), None))?
+    } else {
+        let mut existing = requested.as_path();
+        let mut missing = Vec::new();
+        while !existing.exists() {
+            if let Some(name) = existing.file_name() { missing.push(name.to_os_string()); }
+            let Some(parent) = existing.parent() else { break; };
+            existing = parent;
+        }
+        let mut real = fs::canonicalize(existing)
+            .map_err(|error| McpError::invalid_params(error.to_string(), None))?;
+        for name in missing.iter().rev() { real.push(name); }
+        real
     };
-    let report = analyze_text_with_options(&input, &invocation.options)?;
-    println!("{}", serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?);
+
+    let roots = canonical_roots()?;
+    if !roots.iter().any(|root| is_within(&real, root)) {
+        return Err(McpError::invalid_params(format!("許可されたフォルダーの外には読み書きしない: {}", requested.display()), None));
+    }
+    if for_write {
+        match real.extension().and_then(|value| value.to_str()).map(str::to_ascii_lowercase).as_deref() {
+            Some("md") | Some("txt") => {}
+            _ => return Err(McpError::invalid_params("書き出せる拡張子は .md、.txt に限る", None)),
+        }
+    }
+    Ok(real)
+}
+
+pub(crate) fn read_text_safe(input: &str) -> Result<String, McpError> {
+    let path = safe_path(input, false)?;
+    fs::read_to_string(path).map_err(|error| McpError::internal_error(error.to_string(), None))
+}
+
+fn record_write(path: &Path, status: ja_biz_lint_core::LintStatus, report: &ja_biz_lint_core::LintReport, content: &str) -> Result<(), String> {
+    let Some(log) = env::var_os("JA_BIZ_LINT_LOG") else { return Ok(()) };
+    let digest = format!("{:x}", Sha256::digest(content.as_bytes()));
+    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|value| value.as_secs()).unwrap_or(0);
+    let entry = WriteLog {
+        time: format!("{time}"),
+        path: path.display().to_string(),
+        status: match status { ja_biz_lint_core::LintStatus::Pass => "pass", ja_biz_lint_core::LintStatus::Reject => "reject" },
+        sha256: digest,
+        blocking: report.blocking.len(),
+        advisory: report.advisory.len(),
+        allowed: report.allowed_terms.iter().map(|item| AllowedLog { term: item.term.clone(), reason: item.reason.clone() }).collect(),
+    };
+    let mut file = fs::OpenOptions::new().create(true).append(true).open(log)
+        .map_err(|error| format!("ログ保存に失敗: {error}"))?;
+    let line = serde_json::to_string(&entry).map_err(|error| format!("ログ保存に失敗: {error}"))?;
+    writeln!(file, "{line}").map_err(|error| format!("ログ保存に失敗: {error}"))?;
     Ok(())
 }
 
-fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Invocation, String> {
-    let mut iterator = args.into_iter();
-    let mut invocation = Invocation {
-        path: None,
-        options: LintOptions::default(),
-    };
+async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpError> {
+    if request.content.trim().is_empty() {
+        return Err(McpError::invalid_params("content に本文を指定する", None));
+    }
+    let path = safe_path(&request.path, true)?;
+    let exists = path.exists();
+    if exists && !request.overwrite {
+        return Err(McpError::invalid_params(format!("既にファイルがある。上書きするなら overwrite: true を指定する: {}", path.display()), None));
+    }
 
-    while let Some(argument) = iterator.next() {
-        match argument.as_str() {
-            "--profile" => {
-                invocation.options.profile = match iterator.next().as_deref() {
-                    Some("business") => LintProfile::Business,
-                    Some("technical") => LintProfile::Technical,
-                    Some("casual") => LintProfile::Casual,
-                    Some(value) => return Err(format!("unknown profile: {value}")),
-                    None => return Err("--profile requires a value".to_string()),
-                };
+    let original = if let Some(path) = request.original_path.as_deref() {
+        Some(read_text_safe(path)?)
+    } else if let Some(text) = request.original {
+        Some(text)
+    } else if exists {
+        Some(fs::read_to_string(&path).map_err(|error| McpError::internal_error(error.to_string(), None))?)
+    } else { None };
+
+    let (fixed_text, fixed_count) = autofix_bold(&request.content);
+    let mut options = LintOptions { original: original.clone(), ..LintOptions::default() };
+    if let Some(allow) = request.allow {
+        options.allow = allow.into_iter().map(|item| Allowance { term: item.term, reason: item.reason }).collect();
+    }
+    let report = analyze_text_with_options(&fixed_text, &options)
+        .map_err(|error| McpError::internal_error(error, None))?;
+
+    if report.status == ja_biz_lint_core::LintStatus::Reject {
+        let log_error = record_write(&path, report.status, &report, &fixed_text).err();
+        let json = serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string());
+        let log_text = log_error.map(|error| format!("\n{error}")).unwrap_or_default();
+        let mut result = CallToolResult::success(vec![Content::text(format!("保存していない。\n{json}{log_text}"))]);
+        result.is_error = Some(true);
+        return Ok(result);
+    }
+
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|error| McpError::internal_error(error.to_string(), None))?; }
+    let parent = path.parent().unwrap_or(Path::new("."));
+    let mut temp = tempfile::Builder::new()
+        .prefix(".ja-biz-lint-")
+        .suffix(".tmp")
+        .tempfile_in(parent)
+        .map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+    temp.write_all(fixed_text.as_bytes()).map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+    temp.as_file().sync_all().map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+    if request.overwrite {
+        temp.persist(&path).map_err(|error| McpError::internal_error(format!("保存先の置換に失敗: {}", error.error), None))?;
+    } else {
+        temp.persist_noclobber(&path).map_err(|error| McpError::invalid_params(format!("保存先が競合した: {}", error.error), None))?;
+    }
+    let log_error = record_write(&path, report.status, &report, &fixed_text).err();
+
+    let mut response = serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string());
+    if fixed_count > 0 { response.push_str(&format!("\n表示されない太字を{}か所自動で直した", fixed_count)); }
+    if let Some(error) = log_error { response.push_str(&format!("\n{error}")); }
+    if let Some(before) = original.as_ref() {
+        let old_normal = before.replace("  ", " ").trim().to_string();
+        let new_normal = fixed_text.trim().to_string();
+        if old_normal != new_normal { response.push_str("\n原文との差分を確認する必要がある"); }
+    }
+    Ok(CallToolResult::success(vec![Content::text(format!("保存した: {}\n{}", path.display(), response))]))
+}
+
+#[derive(Clone)]
+pub struct JaBizLintServer {
+    tool_router: ToolRouter<Self>,
+}
+
+#[tool_router]
+impl JaBizLintServer {
+    fn new() -> Self {
+        Self { tool_router: Self::tool_router() }
+    }
+
+    #[tool(name = "lint_japanese", description = "Lint Japanese text and return pass/reject status, blocking and advisory diagnostics")]
+    async fn lint_japanese(&self, Parameters(request): Parameters<LintRequest>) -> Result<CallToolResult, McpError> {
+        let text = if let Some(text) = request.text {
+            text
+        } else if let Some(file_path) = request.file_path {
+            fs::read_to_string(safe_path(&file_path, false)?).map_err(|error| McpError::internal_error(error.to_string(), None))?
+        } else {
+            return Err(McpError::invalid_params("text or file_path is required", None));
+        };
+
+        let mut options = LintOptions::default();
+        if let Some(profile) = request.profile { options.profile = profile; }
+        if let Some(rules) = request.disabled_rules { options.disabled_rules.extend(rules); }
+        if let Some(words) = request.custom_dictionary { options.custom_dictionary.extend(words); }
+        if let Some(allow) = request.allow { options.allow = allow.into_iter().map(|item| Allowance { term: item.term, reason: item.reason }).collect(); }
+        if let Some(original_path) = request.original_path {
+            options.original = Some(read_text_safe(&original_path)?);
+        } else {
+            options.original = request.original;
+        }
+        options.vocabulary_path = if let Some(path) = request.vocabulary_path { Some(safe_path(&path, false)?.to_string_lossy().into_owned()) } else { None };
+
+        let report = analyze_text_with_options(&text, &options)
+            .map_err(|error| McpError::internal_error(error, None))?;
+        let json = serde_json::to_string_pretty(&report)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        Ok(CallToolResult::success(vec![Content::text(json)]))
+    }
+
+    #[tool(name = "write_japanese_document", description = "Japanese document save gate with path safety, lint gate, bold autofix and JSONL logging")]
+    async fn write_japanese_document(&self, Parameters(request): Parameters<WriteRequest>) -> Result<CallToolResult, McpError> {
+        match write_document(request).await {
+            Ok(result) => Ok(result),
+            Err(error) => {
+                let text = serde_json::to_string(&error).unwrap_or_else(|_| format!("{error:?}"));
+                let mut result = CallToolResult::success(vec![Content::text(text)]);
+                result.is_error = Some(true);
+                Ok(result)
             }
-            "--disabled-rules" => {
-                let value = iterator.next().ok_or_else(|| "--disabled-rules requires a value".to_string())?;
-                invocation.options.disabled_rules.extend(split_list(&value));
-            }
-            "--custom-dictionary" => {
-                let value = iterator.next().ok_or_else(|| "--custom-dictionary requires a value".to_string())?;
-                invocation.options.custom_dictionary.extend(split_list(&value));
-            }
-            value if value.starts_with("--") => return Err(format!("unknown option: {value}")),
-            value if invocation.path.is_none() => invocation.path = Some(value.to_string()),
-            value => return Err(format!("unexpected argument: {value}")),
         }
     }
 
-    Ok(invocation)
+    #[tool(name = "verify_rewrite", description = "Verify that a Japanese rewrite preserves numbers, dates, IDs, negation, conditions and original expressions")]
+    async fn verify_rewrite(&self, Parameters(request): Parameters<RewriteRequest>) -> Result<CallToolResult, McpError> {
+        match rewrite::verify_request(request) {
+            Ok(result) => Ok(result),
+            Err(error) => {
+                let text = serde_json::to_string(&error).unwrap_or_else(|_| format!("{error:?}"));
+                let mut result = CallToolResult::success(vec![Content::text(text)]);
+                result.is_error = Some(true);
+                Ok(result)
+            }
+        }
+    }
 }
 
-fn split_list(value: &str) -> impl Iterator<Item = String> + '_ {
-    value
-        .split(',')
-        .map(str::trim)
-        .filter(|item| !item.is_empty())
-        .map(str::to_string)
+#[tool_handler]
+impl ServerHandler for JaBizLintServer {
+    fn get_info(&self) -> ServerInfo {
+        ServerInfo {
+            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.3.0".to_string(), ..Default::default() },
+            capabilities: ServerCapabilities::builder().enable_tools().build(),
+            instructions: Some("日本語文書の作成・修正後に lint_japanese を実行し、status が reject なら blocking を修正して再実行する。修正では意味を変えない。情報を足さない。".to_string()),
+            ..Default::default()
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let service = JaBizLintServer::new().serve(stdio()).await?;
+    service.waiting().await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -77,17 +342,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_runtime_options() {
-        let invocation = parse_args([
-            "--profile".to_string(),
-            "technical".to_string(),
-            "--disabled-rules".to_string(),
-            "BIZ-08,BIZ-09".to_string(),
-            "--custom-dictionary".to_string(),
-            "コンセンサス,API".to_string(),
-        ]).unwrap();
-        assert_eq!(invocation.options.profile, LintProfile::Technical);
-        assert!(invocation.options.disabled_rules.contains("BIZ-08"));
-        assert!(invocation.options.custom_dictionary.contains("API"));
+    fn lint_request_uses_mcp_fields() {
+        let request: LintRequest = serde_json::from_value(serde_json::json!({
+            "text": "確認を行う。確認を行なう。",
+            "profile": "business",
+            "disabled_rules": ["BIZ-08"],
+            "custom_dictionary": ["API"]
+        })).unwrap();
+        assert_eq!(request.profile, Some(LintProfile::Business));
+        assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
     }
 }
