@@ -1,0 +1,11 @@
+**/*
+!package.json
+!README.md
+!README.ja.md
+!README.zh-CN.md
+!README.es.md
+!CHANGELOG.md
+!icon.png
+!LICENSE
+!dist/extension.js
+!dist/mcp-server.js

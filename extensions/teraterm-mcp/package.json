@@ -1,0 +1,73 @@
+{
+  "name": "teraterm-mcp",
+  "displayName": "Tera Term MCP - SSH, Telnet & Serial for Copilot",
+  "description": "Let Copilot Chat run commands on network gear and servers through Tera Term (SSH, Telnet, serial) with Credential Manager logins, masked logs and a dangerous-command guard.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "os": [
+    "win32"
+  ],
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "copilot",
+    "copilot chat",
+    "teraterm",
+    "tera term",
+    "ssh",
+    "telnet",
+    "serial",
+    "com port",
+    "network automation",
+    "cisco",
+    "ttl macro",
+    "credential manager",
+    "ai in the loop"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/teraterm-mcp",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.teraterm-mcp",
+        "label": "Tera Term MCP"
+      }
+    ],
+    "commands": [
+      {
+        "command": "teraterm-mcp.showSetup",
+        "title": "Tera Term MCP: Show Credential Setup"
+      }
+    ],
+    "configuration": {
+      "title": "Tera Term MCP",
+      "properties": {
+        "teraterm-mcp.ttpmacroPath": {
+          "type": "string",
+          "default": "",
+          "description": "Full path to ttpmacro.exe. Leave empty to search the standard Tera Term install folders."
+        }
+      }
+    }
+  }
+}

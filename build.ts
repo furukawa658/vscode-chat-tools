@@ -24,6 +24,7 @@ for (const [dir, entry] of [
   ["ja-biz-lint", "src/ja-biz-lint/extension.ts"],
   ["fastmd", "src/fastmd/extension.ts"],
   ["block-move", "src/block-move/extension.ts"],
+  ["teraterm-mcp", "src/teraterm-mcp/extension.ts"],
 ]) {
   await build({
     entryPoints: [entry],
@@ -70,6 +71,11 @@ const kagiDist = join("extensions", "kagi", "dist");
 mkdirSync(kagiDist, { recursive: true });
 await build({ entryPoints: ["src/kagi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(kagiDist, "mcp-server.js"), minify: true });
 console.log("built kagi server");
+
+const teratermDist = join("extensions", "teraterm-mcp", "dist");
+mkdirSync(teratermDist, { recursive: true });
+await build({ entryPoints: ["src/teraterm-mcp/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(teratermDist, "mcp-server.js"), minify: true });
+console.log("built teraterm-mcp server");
 
 const chizuDist = join("extensions", "chizu", "dist");
 const chizuWasm = join(chizuDist, "wasm");
