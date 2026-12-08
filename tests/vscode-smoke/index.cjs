@@ -75,16 +75,20 @@ async function run() {
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
     "block-move": { id: "ShunsukeF.block-move", commands: ["block-move.moveUp", "block-move.moveDown"] },
+    kagi: { id: "ShunsukeF.kagi-secret-guard", commands: ["kagi.toggleGhostMask", "kagi.auditWorkspace", "kagi.purgeVault"] },
     "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["mempressor.compress", "mempressor.refresh", "mempressor.showStatus"] },
   };
   const definition = definitions[target];
   assert.ok(definition, `unknown target: ${target}`);
 
+  if (target === "kagi") console.log("Kagi smoke: extension lookup");
   const extension = vscode.extensions.getExtension(definition.id);
   assert.ok(extension, `${definition.id} was not discovered`);
   await extension.activate();
+  if (target === "kagi") console.log("Kagi smoke: extension activated");
   const commands = await vscode.commands.getCommands(true);
   for (const command of definition.commands) assert.ok(commands.includes(command), `${command} was not registered`);
+  if (target === "kagi") console.log("Kagi smoke: commands registered");
 
   await delay(500);
   if (target === "fastmd") {
@@ -114,6 +118,16 @@ async function run() {
     await delay(100);
     assert.equal(document.getText(), "items:\n  # beta docs\n  - name: beta\n  - name: alpha\n");
     assert.equal(document.positionAt(document.offsetAt(editor.selection.active)).isEqual(editor.selection.active), true);
+    return;
+  }
+  if (target === "kagi") {
+    const extensionRoot = extension.extensionUri.fsPath;
+    for (const file of ["extension.js", "mcp-server.js"]) {
+      assert.ok(existsSync(join(extensionRoot, "dist", file)), `Kagi is missing ${file}`);
+    }
+    await vscode.commands.executeCommand("kagi.auditWorkspace");
+    console.log("Kagi smoke: audit command completed");
+    await delay(300);
     return;
   }
   if (target === "mem-presser") {

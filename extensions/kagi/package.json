@@ -1,0 +1,109 @@
+{
+  "name": "kagi-secret-guard",
+  "displayName": "Kagi - Secret Guard for AI Agents",
+  "description": "Seal credentials and PII before AI agents read workspace files, then restore registered placeholders locally for guarded writes and allowlisted commands.",
+  "version": "0.1.0",
+  "publisher": "ShunsukeF",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "kagi",
+    "mcp",
+    "security",
+    "secrets",
+    "pii",
+    "redaction",
+    "copilot",
+    "ai-agent",
+    "privacy",
+    "secret-detection",
+    "credential-protection"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "homepage": "https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/kagi",
+  "bugs": {
+    "url": "https://github.com/furukawa658/vscode-chat-tools/issues"
+  },
+  "icon": "icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "kagi.toggleGhostMask",
+        "title": "Kagi: Toggle Editor Ghost Masking"
+      },
+      {
+        "command": "kagi.auditWorkspace",
+        "title": "Kagi: Audit Workspace for Unsealed Secrets"
+      },
+      {
+        "command": "kagi.purgeVault",
+        "title": "Kagi: Purge Local Secret Vault"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "shunsukef.kagi-secret-guard-mcp",
+        "label": "Kagi Secret Guard MCP"
+      }
+    ],
+    "configuration": {
+      "title": "Kagi",
+      "properties": {
+        "kagi.commandExecution.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Allow the Kagi MCP command tool. Disabled by default; an executable must also match kagi.commandExecution.allowlist."
+        },
+        "kagi.commandExecution.allowlist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Exact executable names or absolute paths that the Kagi command tool may start without a shell."
+        },
+        "kagi.commandExecution.timeoutMs": {
+          "type": "integer",
+          "default": 30000,
+          "minimum": 1000,
+          "maximum": 120000,
+          "scope": "resource",
+          "description": "Maximum execution time for one allowlisted Kagi command."
+        },
+        "kagi.audit.maxFiles": {
+          "type": "integer",
+          "default": 2000,
+          "minimum": 1,
+          "maximum": 20000,
+          "scope": "resource",
+          "description": "Maximum number of files inspected by one Kagi workspace audit."
+        }
+      }
+    }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Kagi is disabled in untrusted workspaces because it can read local files and, when explicitly enabled, start allowlisted local programs."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Kagi requires a local workspace and local encrypted vault storage."
+    }
+  }
+}

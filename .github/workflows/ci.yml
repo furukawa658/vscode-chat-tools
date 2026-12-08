@@ -25,7 +25,7 @@ jobs:
           path: extensions/tsugi/bin/session-scan-*
           if-no-files-found: error
       - run: |
-          for extension in tsugi ne-memory eien makaseru shintoghi yubisashi shitatame chizu fastmd pack; do
+          for extension in tsugi ne-memory eien makaseru shintoghi yubisashi kagi shitatame chizu fastmd pack; do
             if [ "$extension" != "pack" ]; then
               test -s "extensions/$extension/dist/extension.js"
             fi
