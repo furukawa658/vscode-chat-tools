@@ -71,11 +71,6 @@ mkdirSync(kagiDist, { recursive: true });
 await build({ entryPoints: ["src/kagi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(kagiDist, "mcp-server.js"), minify: true });
 console.log("built kagi server");
 
-const jaBizLintDist = join("extensions", "ja-biz-lint", "dist");
-mkdirSync(jaBizLintDist, { recursive: true });
-await build({ entryPoints: ["src/ja-biz-lint/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(jaBizLintDist, "mcp-server.js"), minify: true });
-console.log("built ja-biz-lint server");
-
 const chizuDist = join("extensions", "chizu", "dist");
 const chizuWasm = join(chizuDist, "wasm");
 mkdirSync(chizuWasm, { recursive: true });
