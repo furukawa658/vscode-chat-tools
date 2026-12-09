@@ -6,7 +6,11 @@ Fastmd brings visual editing and live review into the Markdown workflow.
 
 # Fastmd: visual Markdown editor in VS Code
 
-For writers and developers who want visual block editing without replacing normal Markdown files. Fastmd edits the active `.md` document and writes Markdown back to the same VS Code document.
+A human-first editor for selecting, transforming, moving, and duplicating Markdown structure without replacing normal files. Fastmd edits the active `.md` document and writes Markdown back to the same VS Code document.
+
+![Fastmd selected-block command bar](media/readme/selection-command-bar.png)
+
+Work on selected blocks from one command bar at the bottom. Select one block normally, a range with `Shift+click`, or non-adjacent blocks with `Ctrl/Cmd+click`.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/fastmd/README.ja.md)
 
@@ -40,6 +44,9 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 
 ### Visual editing that stays fast
 
+- **Operate on blocks together**: transform, move, duplicate, and delete selections from one persistent command bar
+- **Select while you write**: use normal click, `Shift+click`, and `Ctrl/Cmd+click` for different selection patterns
+- **Change structure from the keyboard**: move with `Alt+Up/Down`, duplicate with `Ctrl/Cmd+Shift+D`, and clear with `Escape`
 - **Block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter
 - **Inline formatting**: edit bold, italic, strikethrough, and inline code directly
 - **Tables without syntax wrestling**: add or remove rows and columns, adjust alignment, and switch between Fit and Scroll layouts
@@ -57,7 +64,7 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Slide presentation**: use `---` and H2 headings as slide boundaries, then navigate with arrow keys or the on-screen controls
 - **Live Mermaid diagrams**: edit source and preview together, then use Auto-Fit for long labels and wide diagrams
 - **Optional image-to-Mermaid conversion**: when a multimodal VS Code language model is available, explicitly convert a pasted diagram image
-- **Fast reordering**: drag blocks or use the built-in move controls
+- **Fast reordering**: select several blocks and move the group with one action
 
 ### Built for real Markdown and Git workflows
 

@@ -1,0 +1,80 @@
+export interface SelectedBlockOperation<T> {
+  blocks: T[];
+  selection: Set<number>;
+}
+
+export function normalizeBlockSelection(indexes: Iterable<number>, blockCount: number): Set<number> {
+  return new Set([...indexes]
+    .filter((index) => Number.isInteger(index) && index >= 0 && index < blockCount)
+    .sort((left, right) => left - right));
+}
+
+export function selectBlockRange(
+  current: Iterable<number>,
+  targetIndex: number,
+  blockCount: number,
+  anchorIndex = targetIndex,
+): Set<number> {
+  const validCurrent = normalizeBlockSelection(current, blockCount);
+  if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= blockCount) return validCurrent;
+  const validAnchor = Number.isInteger(anchorIndex) && anchorIndex >= 0 && anchorIndex < blockCount
+    ? anchorIndex
+    : targetIndex;
+  const start = Math.min(validAnchor, targetIndex);
+  const end = Math.max(validAnchor, targetIndex);
+  return new Set(Array.from({ length: end - start + 1 }, (_, offset) => start + offset));
+}
+
+export function moveSelectedBlocks<T>(
+  blocks: readonly T[],
+  indexes: Iterable<number>,
+  direction: -1 | 1,
+): SelectedBlockOperation<T> {
+  const selection = normalizeBlockSelection(indexes, blocks.length);
+  if (selection.size === 0) return { blocks: [...blocks], selection };
+  const selectedIndexes = [...selection];
+  const firstIndex = selectedIndexes[0];
+  if ((direction === -1 && firstIndex === 0) || (direction === 1 && selectedIndexes.at(-1) === blocks.length - 1)) {
+    return { blocks: [...blocks], selection };
+  }
+  const selectedBlocks = selectedIndexes.map((index) => blocks[index]);
+  const remainingBlocks = blocks.filter((_block, index) => !selection.has(index));
+  const insertionIndex = Math.max(0, Math.min(remainingBlocks.length, firstIndex + direction));
+  const nextBlocks = [
+    ...remainingBlocks.slice(0, insertionIndex),
+    ...selectedBlocks,
+    ...remainingBlocks.slice(insertionIndex),
+  ];
+  const nextSelection = new Set(selectedBlocks.map((_block, offset) => insertionIndex + offset));
+  return { blocks: nextBlocks, selection: nextSelection };
+}
+
+export function duplicateSelectedBlocks<T>(
+  blocks: readonly T[],
+  indexes: Iterable<number>,
+): SelectedBlockOperation<T> {
+  const selection = normalizeBlockSelection(indexes, blocks.length);
+  if (selection.size === 0) return { blocks: [...blocks], selection };
+  const nextBlocks: T[] = [];
+  const nextSelection = new Set<number>();
+  blocks.forEach((block, index) => {
+    nextBlocks.push(block);
+    if (selection.has(index)) {
+      nextBlocks.push(structuredClone(block));
+      nextSelection.add(nextBlocks.length - 1);
+    }
+  });
+  return { blocks: nextBlocks, selection: nextSelection };
+}
+
+export function deleteSelectedBlocks<T>(
+  blocks: readonly T[],
+  indexes: Iterable<number>,
+): SelectedBlockOperation<T> {
+  const selection = normalizeBlockSelection(indexes, blocks.length);
+  if (selection.size === 0) return { blocks: [...blocks], selection };
+  const firstRemoved = Math.min(...selection);
+  const nextBlocks = blocks.filter((_block, index) => !selection.has(index));
+  if (nextBlocks.length === 0) return { blocks: nextBlocks, selection: new Set() };
+  return { blocks: nextBlocks, selection: new Set([Math.min(firstRemoved, nextBlocks.length - 1)]) };
+}
