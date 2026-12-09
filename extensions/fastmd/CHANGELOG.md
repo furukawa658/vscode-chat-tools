@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Fixed Marketplace README images by using absolute raw HTTPS URLs.
+
 ## 1.0.0
 
 - Added persistent selection actions for moving, duplicating, deleting, and converting one or more Markdown blocks.

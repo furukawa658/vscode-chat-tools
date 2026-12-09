@@ -8,7 +8,7 @@ Fastmd brings visual editing and live review into the Markdown workflow.
 
 A human-first editor for selecting, transforming, moving, and duplicating Markdown structure without replacing normal files. Fastmd edits the active `.md` document and writes Markdown back to the same VS Code document.
 
-![Fastmd selected-block command bar](media/readme/selection-command-bar.png)
+![Fastmd selected-block command bar](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/fastmd/media/readme/selection-command-bar.png)
 
 Work on selected blocks from one command bar at the bottom. Select one block normally, a range with `Shift+click`, or non-adjacent blocks with `Ctrl/Cmd+click`.
 
