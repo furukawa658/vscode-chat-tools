@@ -1,5 +1,6 @@
 import { normalizeHtmlTable, parseTsvTable, TableClipboardData } from "./clipboard";
 import { ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
+import { clampMermaidViewerScale, fitMermaidViewerScale } from "./mermaid-viewer";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./navigation";
 import { buildSlideIndexes } from "./output";
 import { findTextMatches, TextMatch } from "./search";
@@ -83,6 +84,35 @@ const slashMenu = document.createElement("div");
 slashMenu.className = "slash-menu";
 slashMenu.hidden = true;
 document.body.append(slashMenu);
+
+let mermaidViewerBlockIndex = -1;
+let mermaidViewerScale = 1;
+let mermaidViewerPanX = 0;
+let mermaidViewerPanY = 0;
+let mermaidViewerDragging = false;
+let mermaidViewerLastX = 0;
+let mermaidViewerLastY = 0;
+let mermaidViewerReturnTarget: HTMLElement | undefined;
+const mermaidViewerElement = document.createElement("dialog");
+mermaidViewerElement.className = "mermaid-viewer";
+mermaidViewerElement.setAttribute("aria-label", "Mermaid diagram viewer");
+mermaidViewerElement.innerHTML = `<div class="mermaid-viewer-shell">
+  <div class="mermaid-viewer-toolbar">
+    <strong>Mermaid</strong>
+    <span class="mermaid-viewer-status" aria-live="polite" data-mermaid-viewer-status></span>
+    <span class="mermaid-viewer-spacer"></span>
+    <button class="icon-button" data-mermaid-viewer-action="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+    <span class="mermaid-viewer-zoom" data-mermaid-viewer-zoom>100%</span>
+    <button class="icon-button" data-mermaid-viewer-action="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+    <button class="small-button" data-mermaid-viewer-action="fit" type="button" title="Fit diagram to window">Fit</button>
+    <button class="primary-button" data-mermaid-viewer-action="save" type="button">Save SVG</button>
+    <button class="icon-button" data-mermaid-viewer-action="close" type="button" title="Close viewer" aria-label="Close viewer">×</button>
+  </div>
+  <div class="mermaid-viewer-stage" tabindex="0" data-mermaid-viewer-stage>
+    <div class="mermaid-viewer-canvas" data-mermaid-viewer-canvas></div>
+  </div>
+</div>`;
+document.body.append(mermaidViewerElement);
 
 function loadMermaid(): Promise<MermaidApi> {
   return mermaidPromise ??= import("mermaid").then(({ default: mermaid }) => mermaid);
@@ -345,11 +375,101 @@ function codeHtml(block: Block, index: number): string {
     <div class="code-header">
       <input class="language-input" data-code-language="${index}" value="${escapeHtml(language)}" aria-label="Code language" placeholder="language">
       <span class="code-kind">${language.toLowerCase() === "mermaid" ? "Diagram source" : "Code"}</span>
-      ${language.toLowerCase() === "mermaid" ? `<button class="small-button" data-action="auto-fit-mermaid" title="Fit Mermaid labels and direction">Auto-Fit</button>` : ""}
+      ${language.toLowerCase() === "mermaid" ? `<div class="mermaid-actions"><button class="small-button" data-action="auto-fit-mermaid" title="Fit Mermaid labels and direction">Auto-Fit</button><button class="small-button" data-action="focus-mermaid" title="Open diagram viewer" disabled>Focus</button></div>` : ""}
     </div>
     <textarea class="code-input" data-code-input="${index}" aria-label="Code block" spellcheck="false">${escapeHtml(block.text ?? "")}</textarea>
-    ${language.toLowerCase() === "mermaid" ? `<div class="mermaid-preview" data-mermaid-index="${index}"><span class="preview-label">Mermaid preview</span></div>` : ""}
+    ${language.toLowerCase() === "mermaid" ? `<div class="mermaid-preview" data-mermaid-index="${index}" tabindex="0" aria-label="Open Mermaid diagram viewer"><span class="preview-label">Mermaid preview</span></div>` : ""}
   </div>`;
+}
+
+function mermaidViewerStage(): HTMLElement | undefined {
+  return mermaidViewerElement.querySelector<HTMLElement>("[data-mermaid-viewer-stage]") ?? undefined;
+}
+
+function mermaidViewerCanvas(): HTMLElement | undefined {
+  return mermaidViewerElement.querySelector<HTMLElement>("[data-mermaid-viewer-canvas]") ?? undefined;
+}
+
+function mermaidViewerSvg(): SVGSVGElement | undefined {
+  return mermaidViewerCanvas()?.querySelector<SVGSVGElement>("svg") ?? undefined;
+}
+
+function setMermaidViewerStatus(message: string): void {
+  const status = mermaidViewerElement.querySelector<HTMLElement>("[data-mermaid-viewer-status]");
+  if (status) status.textContent = message;
+}
+
+function updateMermaidViewerTransform(): void {
+  const canvas = mermaidViewerCanvas();
+  const zoom = mermaidViewerElement.querySelector<HTMLElement>("[data-mermaid-viewer-zoom]");
+  if (canvas) canvas.style.transform = `translate(-50%, -50%) translate(${mermaidViewerPanX}px, ${mermaidViewerPanY}px) scale(${mermaidViewerScale})`;
+  if (zoom) zoom.textContent = `${Math.round(mermaidViewerScale * 100)}%`;
+}
+
+function fitMermaidViewer(): void {
+  const stage = mermaidViewerStage();
+  const svg = mermaidViewerSvg();
+  if (!stage || !svg) return;
+  const viewBox = svg.viewBox.baseVal;
+  const contentWidth = viewBox.width || svg.getBoundingClientRect().width;
+  const contentHeight = viewBox.height || svg.getBoundingClientRect().height;
+  mermaidViewerScale = fitMermaidViewerScale(stage.clientWidth, stage.clientHeight, contentWidth, contentHeight);
+  mermaidViewerPanX = 0;
+  mermaidViewerPanY = 0;
+  updateMermaidViewerTransform();
+}
+
+function zoomMermaidViewer(factor: number): void {
+  mermaidViewerScale = clampMermaidViewerScale(mermaidViewerScale * factor);
+  updateMermaidViewerTransform();
+}
+
+function openMermaidViewer(preview: HTMLElement, returnTarget?: HTMLElement): void {
+  const svg = preview.querySelector<SVGSVGElement>("svg");
+  const canvas = mermaidViewerCanvas();
+  const index = Number(preview.dataset.mermaidIndex);
+  if (!svg || !canvas || !Number.isInteger(index)) return;
+  mermaidViewerBlockIndex = index;
+  mermaidViewerReturnTarget = returnTarget ?? preview;
+  canvas.replaceChildren(svg.cloneNode(true));
+  const clonedSvg = mermaidViewerSvg();
+  if (clonedSvg) {
+    const viewBox = clonedSvg.viewBox.baseVal;
+    if (viewBox.width > 0 && viewBox.height > 0) {
+      clonedSvg.style.setProperty("width", `${viewBox.width}px`, "important");
+      clonedSvg.style.setProperty("height", `${viewBox.height}px`, "important");
+    }
+  }
+  mermaidViewerScale = 1;
+  mermaidViewerPanX = 0;
+  mermaidViewerPanY = 0;
+  setMermaidViewerStatus("");
+  updateMermaidViewerTransform();
+  document.body.classList.add("mermaid-viewer-open");
+  mermaidViewerElement.showModal();
+  requestAnimationFrame(fitMermaidViewer);
+}
+
+function closeMermaidViewer(): void {
+  if (mermaidViewerElement.open) mermaidViewerElement.close();
+}
+
+function saveMermaidViewerSvg(): void {
+  const svg = mermaidViewerSvg();
+  if (!svg || mermaidViewerBlockIndex < 0) return;
+  const exported = svg.cloneNode(true) as SVGSVGElement;
+  exported.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const saveButton = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save']");
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving...";
+  }
+  setMermaidViewerStatus("");
+  vscode.postMessage({
+    type: "saveMermaidSvg",
+    blockIndex: mermaidViewerBlockIndex,
+    svg: new XMLSerializer().serializeToString(exported),
+  });
 }
 
 function resolveLocalImages(): void {
@@ -441,6 +561,11 @@ function hydrateBlockControls(target: Element): void {
   placeholder.outerHTML = blockControls(index, block);
 }
 
+function setMermaidFocusEnabled(preview: HTMLElement, enabled: boolean): void {
+  const button = preview.closest<HTMLElement>(".document-block")?.querySelector<HTMLButtonElement>("[data-action='focus-mermaid']");
+  if (button) button.disabled = !enabled;
+}
+
 async function renderMermaidPreviews(): Promise<void> {
   const previews = app.querySelectorAll<HTMLElement>("[data-mermaid-index]");
   if (!previews.length) return;
@@ -462,6 +587,7 @@ async function renderMermaidPreviews(): Promise<void> {
       if (!source) {
         clearSearchHighlights();
         preview.textContent = "Enter Mermaid source to preview the diagram.";
+        setMermaidFocusEnabled(preview, false);
         continue;
       }
       try {
@@ -470,9 +596,11 @@ async function renderMermaidPreviews(): Promise<void> {
         if (renderVersion !== mermaidRenderVersion) return;
         clearSearchHighlights();
         preview.innerHTML = `<span class="preview-label">Mermaid preview</span>${result.svg}`;
+        setMermaidFocusEnabled(preview, true);
       } catch (error) {
         if (renderVersion !== mermaidRenderVersion) return;
         clearSearchHighlights();
+        setMermaidFocusEnabled(preview, false);
         preview.replaceChildren();
         const message = document.createElement("p");
         message.className = "preview-error";
@@ -485,6 +613,7 @@ async function renderMermaidPreviews(): Promise<void> {
     if (renderVersion !== mermaidRenderVersion) return;
     clearSearchHighlights();
     for (const preview of previews) {
+      setMermaidFocusEnabled(preview, false);
       preview.replaceChildren();
       const message = document.createElement("p");
       message.className = "preview-error";
@@ -743,6 +872,12 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("keydown", (event) => {
+  const mermaidPreview = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-mermaid-index]") : null;
+  if ((event.key === "Enter" || event.key === " ") && mermaidPreview) {
+    event.preventDefault();
+    openMermaidViewer(mermaidPreview, mermaidPreview);
+    return;
+  }
   if (slideMode) {
     if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
       event.preventDefault();
@@ -850,6 +985,13 @@ app.addEventListener("keydown", (event) => {
 });
 
 app.addEventListener("click", (event) => {
+  const mermaidSvg = event.target instanceof Element ? event.target.closest<SVGSVGElement>(".mermaid-preview svg") : null;
+  const preview = mermaidSvg?.closest<HTMLElement>("[data-mermaid-index]");
+  if (mermaidSvg && preview) {
+    event.preventDefault();
+    openMermaidViewer(preview, preview);
+    return;
+  }
   const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-outline-index]") : null;
   if (!target) return;
   event.preventDefault();
@@ -1004,6 +1146,11 @@ app.addEventListener("click", (event) => {
     queueUpdate();
     return;
   }
+  if (action === "focus-mermaid" && owner.block.type === "code" && owner.block.language?.toLowerCase() === "mermaid") {
+    const preview = app.querySelectorAll<HTMLElement>(".document-block")[owner.index]?.querySelector<HTMLElement>("[data-mermaid-index]");
+    if (preview) openMermaidViewer(preview, target);
+    return;
+  }
   if (action === "toggle-table-fit" && owner.block.type === "table") {
     const columnCount = Math.max(1, ...((owner.block.rows ?? []).map((row) => row.length)));
     const layout = tableLayout(owner.index, columnCount);
@@ -1107,6 +1254,98 @@ app.addEventListener("wheel", (event) => {
   setZoom(activeZoom + (event.deltaY < 0 ? 0.05 : -0.05));
 }, { passive: false });
 
+mermaidViewerElement.addEventListener("click", (event) => {
+  const target = event.target instanceof Element
+    ? event.target.closest<HTMLElement>("[data-mermaid-viewer-action]")
+    : null;
+  const action = target?.dataset.mermaidViewerAction;
+  if (!action) return;
+  if (action === "close") closeMermaidViewer();
+  if (action === "fit") fitMermaidViewer();
+  if (action === "zoom-out") zoomMermaidViewer(1 / 1.2);
+  if (action === "zoom-in") zoomMermaidViewer(1.2);
+  if (action === "save") saveMermaidViewerSvg();
+});
+
+mermaidViewerElement.addEventListener("close", () => {
+  document.body.classList.remove("mermaid-viewer-open");
+  mermaidViewerBlockIndex = -1;
+  mermaidViewerDragging = false;
+  mermaidViewerCanvas()?.replaceChildren();
+  mermaidViewerReturnTarget?.focus();
+  mermaidViewerReturnTarget = undefined;
+});
+
+document.addEventListener("keydown", (event) => {
+  if (!mermaidViewerElement.open || event.key !== "Escape") return;
+  event.preventDefault();
+  closeMermaidViewer();
+}, true);
+
+mermaidViewerElement.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeMermaidViewer();
+  } else if (event.key === "+" || event.key === "=") {
+    event.preventDefault();
+    zoomMermaidViewer(1.2);
+  } else if (event.key === "-") {
+    event.preventDefault();
+    zoomMermaidViewer(1 / 1.2);
+  } else if (event.key === "0") {
+    event.preventDefault();
+    fitMermaidViewer();
+  } else if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    mermaidViewerPanX += 32;
+    updateMermaidViewerTransform();
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    mermaidViewerPanX -= 32;
+    updateMermaidViewerTransform();
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    mermaidViewerPanY += 32;
+    updateMermaidViewerTransform();
+  } else if (event.key === "ArrowDown") {
+    event.preventDefault();
+    mermaidViewerPanY -= 32;
+    updateMermaidViewerTransform();
+  }
+});
+
+const mermaidViewerStageElement = mermaidViewerStage();
+mermaidViewerStageElement?.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  zoomMermaidViewer(event.deltaY < 0 ? 1.12 : 1 / 1.12);
+}, { passive: false });
+mermaidViewerStageElement?.addEventListener("dblclick", (event) => {
+  event.preventDefault();
+  fitMermaidViewer();
+});
+mermaidViewerStageElement?.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  mermaidViewerDragging = true;
+  mermaidViewerLastX = event.clientX;
+  mermaidViewerLastY = event.clientY;
+  mermaidViewerStageElement.setPointerCapture(event.pointerId);
+  mermaidViewerStageElement.classList.add("is-dragging");
+});
+mermaidViewerStageElement?.addEventListener("pointermove", (event) => {
+  if (!mermaidViewerDragging) return;
+  mermaidViewerPanX += event.clientX - mermaidViewerLastX;
+  mermaidViewerPanY += event.clientY - mermaidViewerLastY;
+  mermaidViewerLastX = event.clientX;
+  mermaidViewerLastY = event.clientY;
+  updateMermaidViewerTransform();
+});
+const stopMermaidViewerDrag = (): void => {
+  mermaidViewerDragging = false;
+  mermaidViewerStageElement?.classList.remove("is-dragging");
+};
+mermaidViewerStageElement?.addEventListener("pointerup", stopMermaidViewerDrag);
+mermaidViewerStageElement?.addEventListener("pointercancel", stopMermaidViewerDrag);
+
 app.addEventListener("dragstart", (event) => {
   const owner = event.target instanceof HTMLElement ? blockFromElement(event.target) : undefined;
   dragIndex = owner?.index;
@@ -1149,7 +1388,18 @@ window.addEventListener("message", (event) => {
     endLine?: number;
     code?: string;
     diagnosticCount?: number;
+    saved?: boolean;
+    cancelled?: boolean;
   };
+  if (message.type === "mermaidSvgSaveResult") {
+    const button = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save']");
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Save SVG";
+    }
+    setMermaidViewerStatus(message.cancelled ? "" : (message.saved ? "Saved SVG" : (message.detail ?? "Could not save SVG")));
+    return;
+  }
   if (message.type === "imageSaved" && message.relativePath) {
     if (message.canConvertMermaid) convertibleImagePaths.add(message.relativePath);
     blocks.splice((message.blockIndex ?? blocks.length - 1) + 1, 0, { type: "paragraph", text: `![image](${message.relativePath})` });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImageExtension } from "../src/fastmd/clipboard";
 import { computeLineHunks, externalBlockChanges, hunkOverlapsBlock } from "../src/fastmd/git-diff";
+import { clampMermaidViewerScale, fitMermaidViewerScale } from "../src/fastmd/mermaid-viewer";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
 import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
@@ -94,6 +95,34 @@ test("Fastmd does not dim document text with host theme or opacity", () => {
   const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
   expect(css).not.toContain("var(--vscode-descriptionForeground)");
   expect(css).not.toContain("opacity: 0.32");
+});
+
+test("Fastmd allows Mermaid SVG styles in the Webview", () => {
+  const source = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  expect(source).toContain("style-src ${webview.cspSource} 'unsafe-inline'");
+  expect(source).toContain("script-src 'nonce-${nonce}'");
+});
+
+test("Fastmd exposes a complete Mermaid viewer workflow", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  expect(webview).toContain("data-mermaid-viewer-action=\"fit\"");
+  expect(webview).toContain("data-mermaid-viewer-action=\"save\"");
+  expect(webview).toContain("mermaidViewerElement.showModal()");
+  expect(css).toContain(".mermaid-viewer-stage.is-dragging");
+  expect(extension).toContain('message.type === "saveMermaidSvg"');
+  expect(extension).toContain("showSaveDialog");
+  expect(extension).toContain("The current document cannot export this Mermaid SVG.");
+});
+
+test("Fastmd fits Mermaid diagrams within stable viewer bounds", () => {
+  expect(fitMermaidViewerScale(800, 600, 1600, 1200)).toBeCloseTo(0.4466666667);
+  expect(fitMermaidViewerScale(800, 600, 800, 2400)).toBeCloseTo(0.2233333333);
+  expect(fitMermaidViewerScale(20, 20, 800, 600)).toBe(1);
+  expect(clampMermaidViewerScale(0.01)).toBe(0.1);
+  expect(clampMermaidViewerScale(20)).toBe(8);
+  expect(clampMermaidViewerScale(Number.NaN)).toBe(1);
 });
 
 test("Fastmd keeps table widths valid when layouts are restored and resized", () => {
