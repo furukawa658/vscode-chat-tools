@@ -280,6 +280,27 @@ select {
   background: var(--vscode-button-hoverBackground);
 }
 
+.sync-conflict-bar {
+  position: sticky;
+  top: 46px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(920px, calc(100% - 32px));
+  margin: 8px auto -24px;
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-inputValidation-warningBorder, #cca700);
+  border-radius: 5px;
+  color: var(--fastmd-foreground);
+  background: var(--vscode-inputValidation-warningBackground, #352f00);
+  font-size: 12px;
+}
+
+.sync-conflict-spacer {
+  flex: 1;
+}
+
 .document-canvas {
   width: min(920px, calc(100% - 32px));
   min-height: calc(100vh - 46px);

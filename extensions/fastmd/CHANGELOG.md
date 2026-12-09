@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed Bold, Italic, and inline-code toolbar actions reverting after synchronization.
+- Preserved new empty blocks and list items as local drafts until text is entered.
+- Prevented newer edits from being overwritten while an earlier update is saving.
+- Added an explicit conflict choice when external document changes arrive during local edits.
+- Prevented Front Matter from being moved, duplicated, or created away from the document start.
+
 ## 1.0.1
 
 - Fixed Marketplace README images by using absolute raw HTTPS URLs.

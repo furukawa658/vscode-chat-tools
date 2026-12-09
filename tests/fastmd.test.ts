@@ -232,6 +232,17 @@ test("Fastmd deletes selected blocks and keeps a useful nearby selection", () =>
   expect(deleteSelectedBlocks(["A"], new Set([0]))).toEqual({ blocks: [], selection: new Set() });
 });
 
+test("Fastmd keeps front matter at the start and avoids duplicating it", () => {
+  const blocks = [
+    { type: "frontMatter", text: "title: Test" },
+    { type: "heading", text: "Title" },
+    { type: "paragraph", text: "Body" },
+  ];
+  expect(moveSelectedBlocks(blocks, new Set([1]), -1)).toEqual({ blocks, selection: new Set([1]) });
+  expect(moveSelectedBlocks(blocks, new Set([0]), 1)).toEqual({ blocks, selection: new Set([0]) });
+  expect(duplicateSelectedBlocks(blocks, new Set([0]))).toEqual({ blocks, selection: new Set([0]) });
+});
+
 test("Fastmd exposes a persistent selected-block command bar", () => {
   const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
   const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
@@ -241,6 +252,32 @@ test("Fastmd exposes a persistent selected-block command bar", () => {
   expect(webview).toContain('moveSelectedBlocks(blocks, selectedBlockIndexes, -1)');
   expect(css).toContain('.document-block.is-selected');
   expect(css).toContain('.selection-bar');
+});
+
+test("Fastmd keeps draft blocks and formatting selection stable until edited", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  expect(webview).toContain('if (target.closest<HTMLElement>("[data-format]")) event.preventDefault();');
+  expect(webview).toMatch(/function addBlock[\s\S]*?blocks\.splice[\s\S]*?render\(\);\s*app\.querySelectorAll/);
+  expect(webview).toMatch(/owner\.block\.items\?\.splice[\s\S]*?render\(\);\s*app\.querySelectorAll/);
+  expect(webview).toContain('state.textContent = draft ? "Draft" : "Synced";');
+});
+
+test("Fastmd reapplies edits that arrive while an earlier update is saving", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  expect(webview).toContain('vscode.postMessage({ type: "update", revision, blocks, editGeneration });');
+  expect(webview).toContain('if (message.editGeneration !== editGeneration)');
+  expect(webview).toContain('if (updateTimer === undefined) scheduleUpdate();');
+  expect(webview).toContain('pendingExternalDocument = message;');
+  expect(webview).toContain('data-sync-conflict-action="keep"');
+  expect(extension).toContain("deferred: true");
+  expect(extension).toContain("editGeneration: message.editGeneration");
+});
+
+test("Fastmd WASM does not preserve empty paragraph drafts", async () => {
+  const fastmd = await core();
+  const markdown = fastmd.blocksToMarkdown([{ type: "paragraph", text: "" }]);
+  expect(fastmd.markdownToBlocks(markdown)).toEqual([]);
 });
 
 test("Fastmd uses a variable-driven Mermaid theme by default", () => {

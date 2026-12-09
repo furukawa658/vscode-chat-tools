@@ -37,6 +37,32 @@ interface FastmdInitialState {
   gitHunks: LineHunk[];
 }
 
+interface FastmdIncomingMessage {
+  type?: string;
+  blocks?: Block[];
+  revision?: number;
+  editGeneration?: number;
+  deferred?: boolean;
+  detail?: string;
+  blockIndex?: number;
+  text?: string;
+  zoom?: number;
+  tableLayouts?: Record<string, TableLayoutState>;
+  relativePath?: string;
+  webviewUri?: string;
+  externalChanges?: ExternalBlockChange[];
+  gitHunks?: LineHunk[];
+  canConvertMermaid?: boolean;
+  mermaidCode?: string;
+  filePath?: string;
+  startLine?: number;
+  endLine?: number;
+  code?: string;
+  diagnosticCount?: number;
+  saved?: boolean;
+  cancelled?: boolean;
+}
+
 type FastmdBootstrap = typeof globalThis & {
   __FASTMD_INITIAL_STATE__: FastmdInitialState | null;
   __FASTMD_INITIAL_ERROR__: string;
@@ -51,6 +77,9 @@ const app: HTMLDivElement = appElement;
 
 let blocks: Block[] = [];
 let revision = 0;
+let editGeneration = 0;
+let lastAppliedEditGeneration = 0;
+let pendingExternalDocument: FastmdIncomingMessage | undefined;
 let updateTimer: number | undefined;
 let dragIndex: number | undefined;
 let cancelTableResize: (() => void) | undefined;
@@ -340,7 +369,7 @@ function emptyBlock(type: string): Block {
   return convertBlock({ type: "paragraph", text: "" }, type);
 }
 
-function blockTypeOptions(selectedTypes: Set<string>): string {
+function blockTypeOptions(selectedTypes: Set<string>, allowFrontMatter: boolean): string {
   const options = [
     ["frontMatter", "Front matter"],
     ["paragraph", "Paragraph"],
@@ -352,7 +381,10 @@ function blockTypeOptions(selectedTypes: Set<string>): string {
     ["table", "Table"],
     ["rule", "Divider"],
   ] as const;
-  return `<option value="" disabled ${selectedTypes.size === 1 ? "" : "selected"}>Change type</option>${options.map(([value, label]) => `<option value="${value}" ${selectedTypes.size === 1 && selectedTypes.has(value) ? "selected" : ""}>${label}</option>`).join("")}`;
+  return `<option value="" disabled ${selectedTypes.size === 1 ? "" : "selected"}>Change type</option>${options
+    .filter(([value]) => value !== "frontMatter" || allowFrontMatter)
+    .map(([value, label]) => `<option value="${value}" ${selectedTypes.size === 1 && selectedTypes.has(value) ? "selected" : ""}>${label}</option>`)
+    .join("")}`;
 }
 
 function editableHtml(block: Block, index: number): string {
@@ -554,13 +586,17 @@ function selectionActionBar(): string {
   const count = selectedBlockIndexes.size;
   const first = Math.min(...selectedBlockIndexes);
   const last = Math.max(...selectedBlockIndexes);
+  const hasSelectedFrontMatter = [...selectedBlockIndexes].some((index) => blocks[index]?.type === "frontMatter");
+  const frontMatterAtStart = blocks[0]?.type === "frontMatter";
+  const upDisabled = first === 0 || (frontMatterAtStart && first === 1);
+  const downDisabled = hasSelectedFrontMatter || last === blocks.length - 1;
   return `<div class="selection-bar" role="toolbar" aria-label="Selected block actions">
     <span class="selection-count"><strong>${count}</strong> ${count === 1 ? "block" : "blocks"} selected</span>
-    <select class="selection-type" data-selection-type aria-label="Change selected block type">${blockTypeOptions(selectedTypes)}</select>
+    <select class="selection-type" data-selection-type aria-label="Change selected block type">${blockTypeOptions(selectedTypes, count === 1 && first === 0)}</select>
     <span class="selection-spacer"></span>
-    <button class="icon-button" data-selection-action="up" title="Move selected blocks up (Alt+Up)" aria-label="Move selected blocks up" ${first === 0 ? "disabled" : ""}>↑</button>
-    <button class="icon-button" data-selection-action="down" title="Move selected blocks down (Alt+Down)" aria-label="Move selected blocks down" ${last === blocks.length - 1 ? "disabled" : ""}>↓</button>
-    <button class="icon-button" data-selection-action="duplicate" title="Duplicate selected blocks (Ctrl/Cmd+Shift+D)" aria-label="Duplicate selected blocks">⧉</button>
+    <button class="icon-button" data-selection-action="up" title="Move selected blocks up (Alt+Up)" aria-label="Move selected blocks up" ${upDisabled ? "disabled" : ""}>↑</button>
+    <button class="icon-button" data-selection-action="down" title="Move selected blocks down (Alt+Down)" aria-label="Move selected blocks down" ${downDisabled ? "disabled" : ""}>↓</button>
+    <button class="icon-button" data-selection-action="duplicate" title="Duplicate selected blocks (Ctrl/Cmd+Shift+D)" aria-label="Duplicate selected blocks" ${hasSelectedFrontMatter ? "disabled" : ""}>⧉</button>
     <button class="icon-button danger" data-selection-action="delete" title="Delete selected blocks" aria-label="Delete selected blocks">×</button>
     <button class="icon-button" data-selection-action="clear" title="Clear selection (Escape)" aria-label="Clear selection">Esc</button>
   </div>`;
@@ -653,7 +689,7 @@ function render(): void {
   const outlineItems = blocks.map((block, index) => ({ block, index }))
     .filter(({ block }) => block.type === "heading" && (block.level ?? 1) <= 3);
   app.innerHTML = `<header class="editor-toolbar">
-    <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state" id="save-state">Synced</span></div>
+    <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state${pendingExternalDocument || hasTransientDraft() ? " pending" : ""}" id="save-state">${pendingExternalDocument ? "Conflict" : hasTransientDraft() ? "Draft" : "Synced"}</span></div>
     <div class="format-tools" role="toolbar" aria-label="Inline formatting">
       <button class="icon-button" data-format="bold" title="Bold (Ctrl+B)" aria-label="Bold">B</button>
       <button class="icon-button italic" data-format="italic" title="Italic (Ctrl+I)" aria-label="Italic">I</button>
@@ -678,6 +714,7 @@ function render(): void {
       <button class="icon-button" data-search-action="close" title="Close search" aria-label="Close search">×</button>
     </div>
   </header>
+  ${pendingExternalDocument ? `<div class="sync-conflict-bar"><span>Changes arrived outside Fastmd. Your visual edits are preserved.</span><span class="sync-conflict-spacer"></span><button class="small-button" data-sync-conflict-action="load">Load external</button><button class="primary-button" data-sync-conflict-action="keep">Keep my edits</button></div>` : ""}
   <main class="document-canvas${slideMode ? " slide-mode" : ""}${selectedBlockIndexes.size > 0 ? " has-selection" : ""}" aria-label="Markdown document">
     ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
   </main>
@@ -689,18 +726,24 @@ function render(): void {
   void renderMermaidPreviews();
 }
 
-function queueUpdate(): void {
+function scheduleUpdate(): void {
   const state = app.querySelector<HTMLElement>("#save-state");
   if (state) {
-    state.textContent = "Updating";
+    state.textContent = pendingExternalDocument ? "Conflict" : "Updating";
     state.classList.add("pending");
   }
+  if (pendingExternalDocument) return;
   if (updateTimer !== undefined) window.clearTimeout(updateTimer);
   updateTimer = window.setTimeout(() => {
     updateTimer = undefined;
-    vscode.postMessage({ type: "update", revision, blocks });
+    vscode.postMessage({ type: "update", revision, blocks, editGeneration });
   }, 160);
   vscode.setState({ blocks, revision });
+}
+
+function queueUpdate(): void {
+  editGeneration += 1;
+  scheduleUpdate();
 }
 
 function blockFromElement(element: HTMLElement): { index: number; block: Block } | undefined {
@@ -715,24 +758,34 @@ function applyInlineFormat(format: "bold" | "italic" | "code"): void {
   const selection = window.getSelection();
   const target = app.querySelector<HTMLElement>(".editable:focus, .editable-list li:focus");
   if (!target || !selection || selection.rangeCount === 0) return;
-  const range = selection.getRangeAt(0);
+  const range = selection.getRangeAt(0).cloneRange();
   const text = range.toString();
   const marker = format === "bold" ? "**" : format === "italic" ? "*" : "`";
   const replacement = document.createTextNode(`${marker}${text || "text"}${marker}`);
   range.deleteContents();
   range.insertNode(replacement);
-  range.setStartAfter(replacement);
-  range.collapse(true);
+  const caret = document.createRange();
+  caret.setStartAfter(replacement);
+  caret.collapse(true);
   selection.removeAllRanges();
-  selection.addRange(range);
+  selection.addRange(caret);
   target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
 }
 
 function addBlock(afterIndex = blocks.length - 1, type = "paragraph"): void {
   blocks.splice(afterIndex + 1, 0, emptyBlock(type));
   render();
-  queueUpdate();
   app.querySelectorAll<HTMLElement>(".document-block")[afterIndex + 1]?.querySelector<HTMLElement>("[contenteditable], textarea, input")?.focus();
+}
+
+function hasTransientDraft(): boolean {
+  return blocks.some((block) => {
+    if (block.type === "bulletList" || block.type === "numberedList") {
+      return !block.items?.length || block.items.some((item) => !item.trim());
+    }
+    return (block.type === "paragraph" || block.type === "heading" || block.type === "quote")
+      && !(block.text ?? "").trim();
+  });
 }
 
 interface SlashItem {
@@ -765,11 +818,12 @@ function closeSlashMenu(): void {
 function commitSlashItem(): void {
   const item = filteredSlashItems()[slashSelection];
   if (!item || slashBlockIndex < 0) return;
-  blocks[slashBlockIndex] = item.create();
+  const block = item.create();
+  blocks[slashBlockIndex] = block;
   const focusIndex = slashBlockIndex;
   closeSlashMenu();
   render();
-  queueUpdate();
+  if (textForBlock(block).trim()) queueUpdate();
   app.querySelectorAll<HTMLElement>(".document-block")[focusIndex]?.querySelector<HTMLElement>("[contenteditable], textarea, input")?.focus();
 }
 
@@ -829,6 +883,12 @@ app.addEventListener("focusin", (event) => {
   });
 });
 
+app.addEventListener("mousedown", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest<HTMLElement>("[data-format]")) event.preventDefault();
+});
+
 app.addEventListener("input", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
@@ -876,9 +936,10 @@ app.addEventListener("change", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
   if (target instanceof HTMLSelectElement && target.matches("[data-selection-type]") && target.value) {
+    if (target.value === "frontMatter" && (selectedBlockIndexes.size !== 1 || !selectedBlockIndexes.has(0))) return;
     blocks = blocks.map((block, index) => selectedBlockIndexes.has(index) ? convertBlock(block, target.value) : block);
     render();
-    queueUpdate();
+    if (!hasTransientDraft()) queueUpdate();
     return;
   }
   const owner = blockFromElement(target);
@@ -1019,7 +1080,6 @@ app.addEventListener("keydown", (event) => {
     const itemIndex = Number(target.dataset.itemIndex);
     owner.block.items?.splice(itemIndex + 1, 0, "");
     render();
-    queueUpdate();
     app.querySelectorAll<HTMLElement>(".document-block")[owner.index]?.querySelectorAll<HTMLElement>("[data-item-index]")[itemIndex + 1]?.focus();
   }
   if (event.key === "Tab" && target instanceof HTMLTextAreaElement && target.matches("[data-code-input]")) {
@@ -1087,6 +1147,25 @@ app.addEventListener("paste", (event) => {
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  const conflictAction = target.closest<HTMLElement>("[data-sync-conflict-action]")?.dataset.syncConflictAction;
+  if (conflictAction && pendingExternalDocument) {
+    const incoming = pendingExternalDocument;
+    pendingExternalDocument = undefined;
+    revision = incoming.revision ?? revision;
+    if (conflictAction === "load") {
+      blocks = Array.isArray(incoming.blocks) ? incoming.blocks : [];
+      savedZoom = normalizeZoom(incoming.zoom ?? savedZoom) ?? savedZoom;
+      tableLayouts = incoming.tableLayouts ?? {};
+      gitHunks = incoming.gitHunks ?? [];
+      externalChanges = new Map((incoming.externalChanges ?? []).map((change) => [change.index, change.previousBlock as Block | undefined]));
+      lastAppliedEditGeneration = editGeneration;
+      render();
+    } else {
+      render();
+      queueUpdate();
+    }
+    return;
+  }
   const selectionAction = target.closest<HTMLElement>("[data-selection-action]");
   if (selectionAction) {
     const action = selectionAction.dataset.selectionAction;
@@ -1443,29 +1522,7 @@ app.addEventListener("drop", (event) => {
 });
 
 window.addEventListener("message", (event) => {
-  const message = event.data as {
-    type?: string;
-    blocks?: Block[];
-    revision?: number;
-    detail?: string;
-    blockIndex?: number;
-    text?: string;
-    zoom?: number;
-    tableLayouts?: Record<string, TableLayoutState>;
-    relativePath?: string;
-    webviewUri?: string;
-    externalChanges?: ExternalBlockChange[];
-    gitHunks?: LineHunk[];
-    canConvertMermaid?: boolean;
-    mermaidCode?: string;
-    filePath?: string;
-    startLine?: number;
-    endLine?: number;
-    code?: string;
-    diagnosticCount?: number;
-    saved?: boolean;
-    cancelled?: boolean;
-  };
+  const message = event.data as FastmdIncomingMessage;
   if (message.type === "mermaidSvgSaveResult") {
     const button = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save']");
     if (button) {
@@ -1528,9 +1585,16 @@ window.addEventListener("message", (event) => {
   }
   if (message.type === "initialize" || message.type === "documentChanged" || message.type === "gitReverted") {
     if (message.type === "documentChanged") {
-      if (updateTimer !== undefined) {
-        window.clearTimeout(updateTimer);
+      const hasPendingEdits = updateTimer !== undefined
+        || editGeneration > lastAppliedEditGeneration
+        || hasTransientDraft();
+      if (hasPendingEdits) {
+        if (updateTimer !== undefined) window.clearTimeout(updateTimer);
         updateTimer = undefined;
+        pendingExternalDocument = message;
+        revision = message.revision ?? revision;
+        render();
+        return;
       }
       cancelTableResize?.();
       dragIndex = undefined;
@@ -1540,6 +1604,7 @@ window.addEventListener("message", (event) => {
       focusAnchorIndex = -1;
       codePeeks.clear();
     }
+    lastAppliedEditGeneration = editGeneration;
     blocks = Array.isArray(message.blocks) ? message.blocks : [];
     revision = message.revision ?? 0;
     savedZoom = normalizeZoom(message.zoom ?? 1) ?? 1;
@@ -1553,20 +1618,26 @@ window.addEventListener("message", (event) => {
   }
   if (message.type === "revisionRejected") {
     revision = message.revision ?? revision;
-    vscode.postMessage({ type: "ready" });
+    if (!message.deferred) vscode.postMessage({ type: "ready" });
     return;
   }
   if (message.type === "applied") {
     revision = message.revision ?? revision;
-    if (Array.isArray(message.blocks)) blocks = message.blocks;
     gitHunks = Array.isArray(message.gitHunks) ? message.gitHunks : gitHunks;
+    if (message.editGeneration !== editGeneration) {
+      if (updateTimer === undefined) scheduleUpdate();
+      return;
+    }
+    lastAppliedEditGeneration = editGeneration;
+    if (Array.isArray(message.blocks) && !hasTransientDraft()) blocks = message.blocks;
     externalChanges.clear();
     codePeeks.clear();
     render();
     const state = app.querySelector<HTMLElement>("#save-state");
     if (state) {
-      state.textContent = "Synced";
-      state.classList.remove("pending");
+      const draft = hasTransientDraft();
+      state.textContent = draft ? "Draft" : "Synced";
+      state.classList.toggle("pending", draft);
     }
   }
 });

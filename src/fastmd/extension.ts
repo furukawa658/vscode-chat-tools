@@ -123,6 +123,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       type?: string;
       blocks?: FastmdBlock[];
       revision?: number;
+      editGeneration?: number;
       renderMilliseconds?: number;
       zoom?: number;
       tableIndex?: number;
@@ -326,8 +327,21 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       return;
     }
     if (message.type !== "update" || !Array.isArray(message.blocks)) return;
-    if (message.revision !== document.version || !this.core || state.applying) {
-      await state.panel.webview.postMessage({ type: "revisionRejected", revision: document.version });
+    if (state.applying) {
+      await state.panel.webview.postMessage({
+        type: "revisionRejected",
+        revision: document.version,
+        editGeneration: message.editGeneration,
+        deferred: true,
+      });
+      return;
+    }
+    if (message.revision !== document.version || !this.core) {
+      await state.panel.webview.postMessage({
+        type: "revisionRejected",
+        revision: document.version,
+        editGeneration: message.editGeneration,
+      });
       return;
     }
 
@@ -351,6 +365,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       await state.panel.webview.postMessage({
         type: "applied",
         revision: document.version,
+        editGeneration: message.editGeneration,
         blocks: state.lastBlocks,
         gitHunks: await this.gitHunks(document),
       });
