@@ -2,6 +2,6 @@
   <rect width="256" height="256" rx="28" fill="#f4f1e8"/>
   <path d="M46 45h121l43 43v123H46z" fill="#fffdf7" stroke="#20252b" stroke-width="12" stroke-linejoin="round"/>
   <path d="M167 45v43h43" fill="#d9e8de" stroke="#20252b" stroke-width="12" stroke-linejoin="round"/>
-  <path d="M76 113h75M76 145h96M76 177h60" stroke="#7FC7C1" stroke-width="14" stroke-linecap="round"/>
+  <path d="M76 113h75M76 145h96M76 177h60" stroke="#33745b" stroke-width="14" stroke-linecap="round"/>
   <path d="M183 133l23 23-23 23" fill="none" stroke="#d04a3a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
