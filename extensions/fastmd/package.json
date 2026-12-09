@@ -2,7 +2,7 @@
   "name": "fastmd",
   "displayName": "Fastmd - Fast Visual Markdown Editor",
   "description": "Edit Markdown visually with smart paste, navigation, code peek, slides, block-level AI/Git review, and optional image-to-Mermaid conversion.",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",

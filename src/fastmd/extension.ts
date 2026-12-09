@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
-import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { matchesImageSignature, supportedImageExtension } from "./clipboard";
 import { computeLineHunks, externalBlockChanges, ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
@@ -132,7 +132,41 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       bytes?: number[];
       blockIndex?: number;
       relativePath?: string;
+      svg?: string;
     };
+    if (message.type === "saveMermaidSvg") {
+      if (document.uri.scheme !== "file" || typeof message.svg !== "string"
+        || message.svg.length === 0 || message.svg.length > 10_000_000
+        || !/^<svg(?:\s|>)/i.test(message.svg.trim())) {
+        await state.panel.webview.postMessage({
+          type: "mermaidSvgSaveResult",
+          saved: false,
+          detail: "The current document cannot export this Mermaid SVG.",
+        });
+        return;
+      }
+      const documentExtension = extname(document.uri.fsPath);
+      const documentBaseName = basename(document.uri.fsPath, documentExtension) || "document";
+      const diagramNumber = Number.isInteger(message.blockIndex) ? message.blockIndex! + 1 : 1;
+      const defaultUri = vscode.Uri.file(resolve(dirname(document.uri.fsPath), `${documentBaseName}-diagram-${diagramNumber}.svg`));
+      try {
+        const targetUri = await vscode.window.showSaveDialog({
+          defaultUri,
+          filters: { "SVG image": ["svg"] },
+          saveLabel: "Save Mermaid SVG",
+        });
+        if (!targetUri) {
+          await state.panel.webview.postMessage({ type: "mermaidSvgSaveResult", cancelled: true });
+          return;
+        }
+        await vscode.workspace.fs.writeFile(targetUri, Buffer.from(message.svg, "utf8"));
+        await state.panel.webview.postMessage({ type: "mermaidSvgSaveResult", saved: true });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "Could not save the Mermaid SVG.";
+        await state.panel.webview.postMessage({ type: "mermaidSvgSaveResult", saved: false, detail });
+      }
+      return;
+    }
     if (message.type === "pasteImage") {
       if (document.uri.scheme !== "file" || !Array.isArray(message.bytes)) return;
       const extension = supportedImageExtension(message.mimeType ?? "");
@@ -498,7 +532,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
   <link rel="stylesheet" href="${styleUri}">
   <title>Fastmd</title>
 </head>
