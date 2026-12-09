@@ -249,9 +249,27 @@ jobs:
                 find extensions/ja-biz-lint/bin -type f -delete
                 cp "$binary_stash/$binary" extensions/ja-biz-lint/bin/
                 chmod +x extensions/ja-biz-lint/bin/ja-biz-lint-* 2>/dev/null || true
-                (cd extensions/ja-biz-lint && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license --target "$target")
+                if output=$(cd extensions/ja-biz-lint && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license --target "$target" 2>&1); then
+                  printf '%s\n' "$output"
+                else
+                  printf '%s\n' "$output"
+                  if [[ "$output" == *"already exists"* ]]; then
+                    echo "Skipping already-published target: ja-biz-lint/$target"
+                  else
+                    exit 1
+                  fi
+                fi
               done
               continue
             fi
-            (cd extensions/$e && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license)
+            if output=$(cd "extensions/$e" && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license 2>&1); then
+              printf '%s\n' "$output"
+            else
+              printf '%s\n' "$output"
+              if [[ "$output" == *"already exists"* ]]; then
+                echo "Skipping already-published extension: $e"
+              else
+                exit 1
+              fi
+            fi
           done

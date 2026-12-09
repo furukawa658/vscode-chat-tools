@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- Replace the Marketplace icon with the new Makaseru artwork.
+
 ## 0.3.4
 
 - Shortened the status-bar text to icons and status counts.
