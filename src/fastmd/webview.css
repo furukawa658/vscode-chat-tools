@@ -3,6 +3,7 @@
   --fastmd-foreground: #1f2328;
   --fastmd-line-height: 1.4;
   --fastmd-zoom: 1;
+  --fastmd-accent: var(--vscode-focusBorder, #007acc);
   --fastmd-muted-foreground: color-mix(in srgb, var(--fastmd-foreground) 72%, var(--fastmd-background));
   --fastmd-danger-foreground: color-mix(in srgb, var(--fastmd-foreground) 78%, #d1242f);
   --fastmd-warning-foreground: color-mix(in srgb, var(--fastmd-foreground) 78%, #b78103);
@@ -562,9 +563,9 @@ blockquote {
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  border: 1px solid var(--fastmd-content-border);
+  border: 1px solid var(--fastmd-accent);
   border-radius: 5px;
-  color: var(--fastmd-foreground);
+  color: var(--fastmd-accent);
   background: var(--fastmd-background);
   box-shadow: 0 6px 16px color-mix(in srgb, #000000 18%, transparent);
   font-size: 12px;
@@ -674,7 +675,7 @@ blockquote {
   width: 100%;
   padding: 2px 4px;
   border: 0;
-  color: var(--fastmd-foreground);
+  color: var(--fastmd-accent);
   background: transparent;
   cursor: pointer;
   text-align: left;
@@ -683,9 +684,9 @@ blockquote {
 .outline-item span {
   display: block;
   width: 16px;
-  height: 2px;
+  height: 3px;
   background: currentColor;
-  opacity: 0.4;
+  opacity: 0.9;
 }
 
 .outline-item.level-2 span { width: 12px; }
