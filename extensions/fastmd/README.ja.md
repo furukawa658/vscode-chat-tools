@@ -4,7 +4,7 @@
 
 通常のMarkdownを保ったまま、文章の構造を素早く選択・変換・移動できる人間向けエディタである。FastmdはVS Codeの同じ`.md`文書を編集し、Markdownとして保存する。
 
-![Fastmdの選択ブロックコマンドバー](media/readme/selection-command-bar.png)
+![Fastmdの選択ブロックコマンドバー](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/fastmd/media/readme/selection-command-bar.png)
 
 選択したブロックを画面下部のコマンドバーから操作する。1ブロックだけでなく、`Shift+クリック`で範囲、`Ctrl/Cmd+クリック`で離れた複数ブロックを選べる。
 
