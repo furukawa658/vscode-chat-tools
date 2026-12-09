@@ -4,6 +4,7 @@ import { clampMermaidViewerScale, fitMermaidViewerScale } from "./mermaid-viewer
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./navigation";
 import { buildSlideIndexes } from "./output";
 import { findTextMatches, TextMatch } from "./search";
+import { deleteSelectedBlocks, duplicateSelectedBlocks, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "./selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
 
@@ -80,6 +81,8 @@ let codePeeks = new Map<number, { filePath: string; startLine: number; endLine: 
 let slashBlockIndex = -1;
 let slashQuery = "";
 let slashSelection = 0;
+let selectedBlockIndexes = new Set<number>();
+let selectionAnchorIndex = -1;
 const slashMenu = document.createElement("div");
 slashMenu.className = "slash-menu";
 slashMenu.hidden = true;
@@ -337,7 +340,7 @@ function emptyBlock(type: string): Block {
   return convertBlock({ type: "paragraph", text: "" }, type);
 }
 
-function blockControls(index: number, block: Block): string {
+function blockTypeOptions(selectedTypes: Set<string>): string {
   const options = [
     ["frontMatter", "Front matter"],
     ["paragraph", "Paragraph"],
@@ -349,14 +352,7 @@ function blockControls(index: number, block: Block): string {
     ["table", "Table"],
     ["rule", "Divider"],
   ] as const;
-  return `<div class="block-controls">
-    <button class="icon-button drag-handle" data-action="drag" draggable="true" title="Drag to move" aria-label="Drag block" tabindex="-1">⠿</button>
-    <select class="block-type" data-index="${index}" aria-label="Block type">${options.map(([value, label]) => `<option value="${value}" ${block.type === value ? "selected" : ""}>${label}</option>`).join("")}</select>
-    <span class="control-spacer"></span>
-    <button class="icon-button" data-action="up" title="Move up" aria-label="Move block up" ${index === 0 ? "disabled" : ""}>↑</button>
-    <button class="icon-button" data-action="down" title="Move down" aria-label="Move block down" ${index === blocks.length - 1 ? "disabled" : ""}>↓</button>
-    <button class="icon-button danger" data-action="delete" title="Delete block" aria-label="Delete block">×</button>
-  </div>`;
+  return `<option value="" disabled ${selectedTypes.size === 1 ? "" : "selected"}>Change type</option>${options.map(([value, label]) => `<option value="${value}" ${selectedTypes.size === 1 && selectedTypes.has(value) ? "selected" : ""}>${label}</option>`).join("")}`;
 }
 
 function editableHtml(block: Block, index: number): string {
@@ -541,24 +537,47 @@ function blockHtml(block: Block, index: number): string {
   const outsideFocus = focusMode && focusedBlockIndexes.size > 0 && !focusedBlockIndexes.has(index);
   const changedExternally = externalChanges.has(index);
   const gitChanged = gitHunks.some((hunk) => hunkOverlapsBlock(hunk, block));
-  return `<section class="document-block${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
+  const selected = selectedBlockIndexes.has(index);
+  return `<section class="document-block${selected ? " is-selected" : ""}${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
     ${gitChanged ? `<button class="git-gutter" data-action="revert-git" title="Revert Git changes in this block" aria-label="Revert Git changes in this block"></button>` : ""}
     ${changedExternally ? `<div class="external-review-bar"><span>External update</span><button class="small-button" data-action="accept-external">Accept</button><button class="small-button" data-action="undo-external">Undo</button></div>` : ""}
-    <div class="block-controls" data-controls-placeholder></div>
+    <button class="block-select" data-action="select-block" draggable="true" aria-pressed="${selected}" title="Select block. Shift-click for range, Ctrl/Cmd-click for multiple." aria-label="Select block ${index + 1}"><span aria-hidden="true">${selected ? "✓" : ""}</span></button>
     <div class="block-body">${blockBody(block, index)}</div>
     ${codePeeks.has(index) ? `<div class="code-peek"><div class="code-peek-header"><span>${escapeHtml(codePeeks.get(index)!.filePath)} L${codePeeks.get(index)!.startLine}-L${codePeeks.get(index)!.endLine}</span><span>${codePeeks.get(index)!.diagnosticCount} diagnostics</span><button class="icon-button" data-action="close-code-peek" aria-label="Close code preview">×</button></div><pre>${escapeHtml(codePeeks.get(index)!.code)}</pre></div>` : ""}
     <button class="add-inline" data-action="add-after" title="Add block after" aria-label="Add block after">+</button>
   </section>`;
 }
 
-function hydrateBlockControls(target: Element): void {
-  const owner = target.closest<HTMLElement>(".document-block");
-  const placeholder = owner?.querySelector<HTMLElement>("[data-controls-placeholder]");
-  if (!owner || !placeholder) return;
-  const index = Number(owner.dataset.index);
-  const block = blocks[index];
-  if (!block) return;
-  placeholder.outerHTML = blockControls(index, block);
+function selectionActionBar(): string {
+  if (selectedBlockIndexes.size === 0 || slideMode) return "";
+  const selectedTypes = new Set([...selectedBlockIndexes].map((index) => blocks[index]?.type).filter((type): type is string => Boolean(type)));
+  const count = selectedBlockIndexes.size;
+  const first = Math.min(...selectedBlockIndexes);
+  const last = Math.max(...selectedBlockIndexes);
+  return `<div class="selection-bar" role="toolbar" aria-label="Selected block actions">
+    <span class="selection-count"><strong>${count}</strong> ${count === 1 ? "block" : "blocks"} selected</span>
+    <select class="selection-type" data-selection-type aria-label="Change selected block type">${blockTypeOptions(selectedTypes)}</select>
+    <span class="selection-spacer"></span>
+    <button class="icon-button" data-selection-action="up" title="Move selected blocks up (Alt+Up)" aria-label="Move selected blocks up" ${first === 0 ? "disabled" : ""}>↑</button>
+    <button class="icon-button" data-selection-action="down" title="Move selected blocks down (Alt+Down)" aria-label="Move selected blocks down" ${last === blocks.length - 1 ? "disabled" : ""}>↓</button>
+    <button class="icon-button" data-selection-action="duplicate" title="Duplicate selected blocks (Ctrl/Cmd+Shift+D)" aria-label="Duplicate selected blocks">⧉</button>
+    <button class="icon-button danger" data-selection-action="delete" title="Delete selected blocks" aria-label="Delete selected blocks">×</button>
+    <button class="icon-button" data-selection-action="clear" title="Clear selection (Escape)" aria-label="Clear selection">Esc</button>
+  </div>`;
+}
+
+function applySelectionResult(result: { blocks: Block[]; selection: Set<number> }, focusSelection = false): void {
+  blocks = result.blocks;
+  selectedBlockIndexes = normalizeBlockSelection(result.selection, blocks.length);
+  selectionAnchorIndex = selectedBlockIndexes.size > 0 ? Math.min(...selectedBlockIndexes) : -1;
+  render();
+  queueUpdate();
+  if (focusSelection) {
+    requestAnimationFrame(() => {
+      const index = Math.min(...selectedBlockIndexes);
+      app.querySelector<HTMLElement>(`.document-block[data-index="${index}"] .block-select`)?.focus();
+    });
+  }
 }
 
 function setMermaidFocusEnabled(preview: HTMLElement, enabled: boolean): void {
@@ -626,6 +645,7 @@ async function renderMermaidPreviews(): Promise<void> {
 
 function render(): void {
   applyDocumentSettings();
+  selectedBlockIndexes = normalizeBlockSelection(selectedBlockIndexes, blocks.length);
   hiddenBlockIndexes = sectionHiddenIndexes(blocks, collapsedSections);
   focusedBlockIndexes = focusMode ? activeSectionIndexes(blocks, focusAnchorIndex) : new Set();
   slideIndexes = buildSlideIndexes(blocks);
@@ -658,9 +678,10 @@ function render(): void {
       <button class="icon-button" data-search-action="close" title="Close search" aria-label="Close search">×</button>
     </div>
   </header>
-  <main class="document-canvas${slideMode ? " slide-mode" : ""}" aria-label="Markdown document">
+  <main class="document-canvas${slideMode ? " slide-mode" : ""}${selectedBlockIndexes.size > 0 ? " has-selection" : ""}" aria-label="Markdown document">
     ${blocks.length ? blocks.map(blockHtml).join("") : `<button class="empty-document" data-host-action="add">Add the first block</button>`}
   </main>
+  ${selectionActionBar()}
   ${slideMode ? `<div class="slide-hud"><button class="icon-button" data-slide-action="previous" aria-label="Previous slide">←</button><span>${activeSlide + 1} / ${Math.max(1, slideIndexes.filter((index) => index >= 0).reduce((maximum, index) => Math.max(maximum, index + 1), 0))}</span><button class="icon-button" data-slide-action="next" aria-label="Next slide">→</button><button class="small-button" data-slide-action="exit">Exit</button></div>` : ""}
   ${outlineItems.length >= 2 && !slideMode ? `<nav class="outline-minimap" aria-label="Document outline">${outlineItems.map(({ block, index }) => `<button class="outline-item level-${block.level ?? 1}" data-outline-index="${index}" title="${escapeHtml(block.text ?? "")}"><span></span><strong>${escapeHtml(block.text ?? "")}</strong></button>`).join("")}</nav>` : ""}`;
   refreshSearch();
@@ -796,12 +817,7 @@ function tableFromHtml(html: string): TableClipboardData | undefined {
   return normalizeHtmlTable(matrix);
 }
 
-app.addEventListener("pointerover", (event) => {
-  if (event.target instanceof Element) hydrateBlockControls(event.target);
-});
-
 app.addEventListener("focusin", (event) => {
-  if (event.target instanceof Element) hydrateBlockControls(event.target);
   if (!(event.target instanceof HTMLElement) || !focusMode) return;
   const owner = blockFromElement(event.target);
   if (!owner) return;
@@ -859,9 +875,14 @@ app.addEventListener("input", (event) => {
 app.addEventListener("change", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target instanceof HTMLSelectElement && target.matches("[data-selection-type]") && target.value) {
+    blocks = blocks.map((block, index) => selectedBlockIndexes.has(index) ? convertBlock(block, target.value) : block);
+    render();
+    queueUpdate();
+    return;
+  }
   const owner = blockFromElement(target);
   if (!owner) return;
-  if (target instanceof HTMLSelectElement && target.classList.contains("block-type")) blocks[owner.index] = convertBlock(owner.block, target.value);
   if (target instanceof HTMLSelectElement && target.dataset.alignment !== undefined) {
     owner.block.alignments ??= [];
     owner.block.alignments[Number(target.dataset.alignment)] = target.value as Alignment;
@@ -939,9 +960,34 @@ app.addEventListener("keydown", (event) => {
       return;
     }
   }
+  const editableTarget = event.target instanceof Element
+    ? event.target.closest("[contenteditable='true'], [contenteditable='plaintext-only'], input, textarea, select")
+    : null;
+  if (selectedBlockIndexes.size > 0 && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    event.preventDefault();
+    applySelectionResult(moveSelectedBlocks(blocks, selectedBlockIndexes, event.key === "ArrowUp" ? -1 : 1), true);
+    return;
+  }
+  if (selectedBlockIndexes.size > 0 && !editableTarget && (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "d") {
+    event.preventDefault();
+    applySelectionResult(duplicateSelectedBlocks(blocks, selectedBlockIndexes), true);
+    return;
+  }
+  if (selectedBlockIndexes.size > 0 && !editableTarget && (event.key === "Delete" || event.key === "Backspace")) {
+    event.preventDefault();
+    applySelectionResult(deleteSelectedBlocks(blocks, selectedBlockIndexes), true);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
     event.preventDefault();
     openSearch();
+    return;
+  }
+  if (event.key === "Escape" && selectedBlockIndexes.size > 0 && !searchOpen) {
+    event.preventDefault();
+    selectedBlockIndexes.clear();
+    selectionAnchorIndex = -1;
+    render();
     return;
   }
   if (event.key === "Escape" && searchOpen) {
@@ -1041,6 +1087,20 @@ app.addEventListener("paste", (event) => {
 app.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  const selectionAction = target.closest<HTMLElement>("[data-selection-action]");
+  if (selectionAction) {
+    const action = selectionAction.dataset.selectionAction;
+    if (action === "up") applySelectionResult(moveSelectedBlocks(blocks, selectedBlockIndexes, -1), true);
+    if (action === "down") applySelectionResult(moveSelectedBlocks(blocks, selectedBlockIndexes, 1), true);
+    if (action === "duplicate") applySelectionResult(duplicateSelectedBlocks(blocks, selectedBlockIndexes), true);
+    if (action === "delete") applySelectionResult(deleteSelectedBlocks(blocks, selectedBlockIndexes), true);
+    if (action === "clear") {
+      selectedBlockIndexes.clear();
+      selectionAnchorIndex = -1;
+      render();
+    }
+    return;
+  }
   const externalLink = target.closest<HTMLElement>("[data-external-link]");
   if (externalLink) {
     event.preventDefault();
@@ -1102,6 +1162,21 @@ app.addEventListener("click", (event) => {
   const owner = blockFromElement(target);
   if (!owner) return;
   const action = target.dataset.action;
+  if (action === "select-block") {
+    if (event.shiftKey && selectionAnchorIndex >= 0) {
+      selectedBlockIndexes = selectBlockRange(selectedBlockIndexes, owner.index, blocks.length, selectionAnchorIndex);
+    } else if (event.ctrlKey || event.metaKey) {
+      if (selectedBlockIndexes.has(owner.index)) selectedBlockIndexes.delete(owner.index);
+      else selectedBlockIndexes.add(owner.index);
+      selectionAnchorIndex = owner.index;
+    } else {
+      selectedBlockIndexes = new Set([owner.index]);
+      selectionAnchorIndex = owner.index;
+    }
+    render();
+    requestAnimationFrame(() => app.querySelector<HTMLElement>(`.document-block[data-index="${owner.index}"] .block-select`)?.focus());
+    return;
+  }
   if (action === "close-code-peek") {
     codePeeks.delete(owner.index);
     render();
@@ -1460,6 +1535,8 @@ window.addEventListener("message", (event) => {
       cancelTableResize?.();
       dragIndex = undefined;
       collapsedSections.clear();
+      selectedBlockIndexes.clear();
+      selectionAnchorIndex = -1;
       focusAnchorIndex = -1;
       codePeeks.clear();
     }

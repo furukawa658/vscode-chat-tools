@@ -7,6 +7,7 @@ import { clampMermaidViewerScale, fitMermaidViewerScale } from "../src/fastmd/me
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
 import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
+import { deleteSelectedBlocks, duplicateSelectedBlocks, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "../src/fastmd/selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
@@ -204,6 +205,42 @@ test("Fastmd finds case-insensitive text matches across rendered text nodes", ()
   ]);
   expect(findTextMatches(["one", "two"], "   ")).toEqual([]);
   expect(findTextMatches(["a.b axb"], "a.b")).toEqual([{ textIndex: 0, start: 0, length: 3 }]);
+});
+
+test("Fastmd selects contiguous block ranges and ignores invalid indexes", () => {
+  expect(selectBlockRange(new Set([2]), 4, 6, 2)).toEqual(new Set([2, 3, 4]));
+  expect(normalizeBlockSelection([4, 1, 1, -1, 9], 5)).toEqual(new Set([1, 4]));
+});
+
+test("Fastmd moves and duplicates selected blocks while preserving document order", () => {
+  const blocks = ["A", "B", "C", "D", "E"];
+  expect(moveSelectedBlocks(blocks, new Set([1, 2]), -1)).toEqual({
+    blocks: ["B", "C", "A", "D", "E"],
+    selection: new Set([0, 1]),
+  });
+  expect(duplicateSelectedBlocks(blocks, new Set([1, 3]))).toEqual({
+    blocks: ["A", "B", "B", "C", "D", "D", "E"],
+    selection: new Set([2, 5]),
+  });
+});
+
+test("Fastmd deletes selected blocks and keeps a useful nearby selection", () => {
+  expect(deleteSelectedBlocks(["A", "B", "C", "D"], new Set([1, 2]))).toEqual({
+    blocks: ["A", "D"],
+    selection: new Set([1]),
+  });
+  expect(deleteSelectedBlocks(["A"], new Set([0]))).toEqual({ blocks: [], selection: new Set() });
+});
+
+test("Fastmd exposes a persistent selected-block command bar", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(webview).toContain('data-selection-action="duplicate"');
+  expect(webview).toContain('data-selection-action="delete"');
+  expect(webview).toContain('data-selection-type');
+  expect(webview).toContain('moveSelectedBlocks(blocks, selectedBlockIndexes, -1)');
+  expect(css).toContain('.document-block.is-selected');
+  expect(css).toContain('.selection-bar');
 });
 
 test("Fastmd uses a variable-driven Mermaid theme by default", () => {
