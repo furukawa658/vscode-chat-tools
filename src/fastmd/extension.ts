@@ -106,7 +106,24 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       void this.sendDocument(document, state, "documentChanged");
     });
     disposables.push(documentChange);
-    webviewPanel.onDidDispose(() => vscode.Disposable.from(...disposables).dispose());
+    let diskRefreshTimer: NodeJS.Timeout | undefined;
+    if (document.uri.scheme === "file") {
+      const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(dirname(document.uri.fsPath), basename(document.uri.fsPath)),
+      );
+      const queueDiskRefresh = (): void => {
+        if (diskRefreshTimer) clearTimeout(diskRefreshTimer);
+        diskRefreshTimer = setTimeout(() => {
+          diskRefreshTimer = undefined;
+          void this.refreshDocumentFromDisk(document, state, "documentChanged");
+        }, 120);
+      };
+      disposables.push(watcher, watcher.onDidChange(queueDiskRefresh), watcher.onDidCreate(queueDiskRefresh));
+    }
+    webviewPanel.onDidDispose(() => {
+      if (diskRefreshTimer) clearTimeout(diskRefreshTimer);
+      vscode.Disposable.from(...disposables).dispose();
+    });
 
     try {
       const initialState = await this.createInitialState(document, state);
@@ -135,6 +152,14 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       relativePath?: string;
       svg?: string;
     };
+    if (message.type === "reload") {
+      await this.refreshDocumentFromDisk(document, state, "documentReloaded", true);
+      return;
+    }
+    if (message.type === "openLocalLink" && typeof message.relativePath === "string") {
+      await this.openLocalLink(document, message.relativePath);
+      return;
+    }
     if (message.type === "saveMermaidSvg") {
       if (document.uri.scheme !== "file" || typeof message.svg !== "string"
         || message.svg.length === 0 || message.svg.length > 10_000_000
@@ -394,6 +419,80 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     };
   }
 
+  private async refreshDocumentFromDisk(
+    document: vscode.TextDocument,
+    state: FastmdState,
+    type: "documentChanged" | "documentReloaded",
+    force = false,
+  ): Promise<void> {
+    if (document.uri.scheme !== "file" || state.applying) return;
+    try {
+      const bytes = await vscode.workspace.fs.readFile(document.uri);
+      const diskText = Buffer.from(bytes).toString("utf8");
+      if (!force && diskText === document.getText()) return;
+      this.core ??= await this.corePromise;
+      const blocks = this.core.markdownToBlocks(diskText);
+      const preserveConflict = document.isDirty;
+      const externalChanges = externalBlockChanges(state.lastBlocks, blocks);
+      if (!preserveConflict) state.lastBlocks = blocks;
+      await state.panel.webview.postMessage({
+        type,
+        revision: document.version,
+        blocks,
+        externalChanges,
+        preserveConflict,
+        gitHunks: await this.gitHunks(document),
+        zoom: normalizeZoom(this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1)) ?? 1,
+        tableLayouts: this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {}),
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      await state.panel.webview.postMessage({ type: "updateError", detail });
+    }
+  }
+
+  private async openLocalLink(document: vscode.TextDocument, rawPath: string): Promise<void> {
+    if (document.uri.scheme !== "file") return;
+    const withoutFragment = rawPath.trim().split("#", 1)[0];
+    const pathOnly = withoutFragment.split("?", 1)[0];
+    if (!pathOnly) return;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(pathOnly) && !/^file:/i.test(pathOnly)) return;
+    let decodedPath = pathOnly;
+    try {
+      decodedPath = decodeURIComponent(pathOnly.replace(/^<|>$/g, ""));
+    } catch {
+      return;
+    }
+    let targetUri: vscode.Uri;
+    if (/^file:/i.test(decodedPath)) {
+      targetUri = vscode.Uri.parse(decodedPath);
+    } else {
+      targetUri = vscode.Uri.file(isAbsolute(decodedPath)
+        ? decodedPath
+        : resolve(dirname(document.uri.fsPath), decodedPath));
+    }
+    try {
+      const stat = await vscode.workspace.fs.stat(targetUri);
+      if ((stat.type & vscode.FileType.Directory) !== 0) return;
+      if ([".md", ".markdown"].includes(extname(targetUri.fsPath).toLowerCase())) {
+        await vscode.commands.executeCommand("vscode.openWith", targetUri, "fastmd.editor");
+        return;
+      }
+      const lineMatch = rawPath.match(/#L(\d+)(?:-L(\d+))?$/i);
+      const targetDocument = await vscode.workspace.openTextDocument(targetUri);
+      const startLine = lineMatch ? Math.max(1, Math.min(Number(lineMatch[1]), targetDocument.lineCount)) - 1 : 0;
+      const endLine = lineMatch?.[2]
+        ? Math.max(startLine, Math.min(Number(lineMatch[2]), targetDocument.lineCount) - 1)
+        : startLine;
+      await vscode.window.showTextDocument(targetDocument, {
+        preview: true,
+        selection: lineMatch ? new vscode.Range(startLine, 0, endLine, 0) : undefined,
+      });
+    } catch {
+      return;
+    }
+  }
+
   private getBlocks(document: vscode.TextDocument, state: FastmdState): FastmdBlock[] {
     if (!this.core) return [];
     const key = document.uri.toString();
@@ -482,11 +581,16 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
-  private async sendDocument(document: vscode.TextDocument, state: FastmdState, type: string): Promise<void> {
+  private async sendDocument(
+    document: vscode.TextDocument,
+    state: FastmdState,
+    type: string,
+    preserveConflict = false,
+  ): Promise<void> {
     if (!this.core) return;
     state.revision = document.version;
     const blocks = this.getBlocks(document, state);
-    const externalChanges: ExternalBlockChange[] = type === "documentChanged"
+    const externalChanges: ExternalBlockChange[] = type === "documentChanged" || type === "documentReloaded"
       ? externalBlockChanges(state.lastBlocks, blocks)
       : [];
     state.lastBlocks = blocks;
@@ -495,6 +599,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       revision: document.version,
       blocks,
       externalChanges,
+      preserveConflict,
       gitHunks: await this.gitHunks(document),
       zoom: normalizeZoom(this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1)) ?? 1,
       tableLayouts: this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {}),

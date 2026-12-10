@@ -165,6 +165,16 @@ test("Fastmd parses local code references and presentation slides", () => {
     .toBe("flowchart TD\nA --> B");
 });
 
+test("Fastmd opens local links and refreshes external file changes", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  expect(webview).toContain('type: "openLocalLink"');
+  expect(webview).toContain('data-host-action="reload"');
+  expect(extension).toContain('message.type === "openLocalLink"');
+  expect(extension).toContain('message.type === "reload"');
+  expect(extension).toContain("createFileSystemWatcher");
+});
+
 test("Fastmd maps Git hunks and external edits to blocks", () => {
   const hunks = computeLineHunks("# A\n\nold\n", "# A\n\nnew\nextra\n");
   expect(hunks).toEqual([{
