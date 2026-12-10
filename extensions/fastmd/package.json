@@ -2,7 +2,7 @@
   "name": "fastmd",
   "displayName": "Fastmd - Fast Visual Markdown Editor",
   "description": "Select, transform, move, duplicate, and delete Markdown blocks in a fast visual editor with smart paste, navigation, Mermaid, Git review, and slides.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",

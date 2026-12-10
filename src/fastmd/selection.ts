@@ -3,6 +3,10 @@ export interface SelectedBlockOperation<T> {
   selection: Set<number>;
 }
 
+function frontMatterIndex<T>(blocks: readonly T[]): number {
+  return blocks.findIndex((block) => typeof block === "object" && block !== null && "type" in block && block.type === "frontMatter");
+}
+
 export function normalizeBlockSelection(indexes: Iterable<number>, blockCount: number): Set<number> {
   return new Set([...indexes]
     .filter((index) => Number.isInteger(index) && index >= 0 && index < blockCount)
@@ -45,6 +49,7 @@ export function moveSelectedBlocks<T>(
     ...selectedBlocks,
     ...remainingBlocks.slice(insertionIndex),
   ];
+  if (frontMatterIndex(blocks) !== frontMatterIndex(nextBlocks)) return { blocks: [...blocks], selection };
   const nextSelection = new Set(selectedBlocks.map((_block, offset) => insertionIndex + offset));
   return { blocks: nextBlocks, selection: nextSelection };
 }
@@ -54,7 +59,9 @@ export function duplicateSelectedBlocks<T>(
   indexes: Iterable<number>,
 ): SelectedBlockOperation<T> {
   const selection = normalizeBlockSelection(indexes, blocks.length);
-  if (selection.size === 0) return { blocks: [...blocks], selection };
+  if (selection.size === 0 || [...selection].some((index) => frontMatterIndex([blocks[index]]) === 0)) {
+    return { blocks: [...blocks], selection };
+  }
   const nextBlocks: T[] = [];
   const nextSelection = new Set<number>();
   blocks.forEach((block, index) => {
