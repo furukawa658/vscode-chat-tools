@@ -61,6 +61,7 @@ interface FastmdIncomingMessage {
   diagnosticCount?: number;
   saved?: boolean;
   cancelled?: boolean;
+  preserveConflict?: boolean;
 }
 
 type FastmdBootstrap = typeof globalThis & {
@@ -319,6 +320,30 @@ function renderInline(markdown: string): string {
     .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
     .replace(/_([^_\n]+)_/g, "<em>$1</em>")
     .replace(/\n/g, "<br>");
+}
+
+function headingAnchor(text: string): string {
+  return text.trim().toLowerCase()
+    .replace(/[^\p{Letter}\p{Number}\s-]/gu, "")
+    .replace(/\s+/g, "-");
+}
+
+function navigateToAnchor(fragment: string): void {
+  let decodedFragment = fragment.replace(/^#/, "");
+  try {
+    decodedFragment = decodeURIComponent(decodedFragment);
+  } catch {
+    return;
+  }
+  const targetIndex = blocks.findIndex((block) =>
+    block.type === "heading"
+    && (block.text?.trim() === decodedFragment || headingAnchor(block.text ?? "") === headingAnchor(decodedFragment)));
+  if (targetIndex < 0) return;
+  for (const headingIndex of [...collapsedSections]) {
+    if (activeSectionIndexes(blocks, headingIndex).has(targetIndex)) collapsedSections.delete(headingIndex);
+  }
+  render();
+  requestAnimationFrame(() => app.querySelectorAll<HTMLElement>(".document-block")[targetIndex]?.scrollIntoView({ block: "start" }));
 }
 
 function inlineToMarkdown(element: Node): string {
@@ -697,6 +722,7 @@ function render(): void {
       <span class="toolbar-divider"></span>
       <button class="icon-button" data-host-action="undo" title="Undo" aria-label="Undo">↶</button>
       <button class="icon-button" data-host-action="redo" title="Redo" aria-label="Redo">↷</button>
+      <button class="icon-button" data-host-action="reload" title="Reload from disk" aria-label="Reload from disk">↻</button>
       <button class="icon-button" data-zoom-action="out" title="Zoom out" aria-label="Zoom out">−</button>
       <button class="zoom-label" data-zoom-action="reset" data-zoom-label title="Reset zoom" aria-label="Reset zoom">${Math.round(activeZoom * 100)}%</button>
       <button class="icon-button" data-zoom-action="in" title="Zoom in" aria-label="Zoom in">+</button>
@@ -1189,9 +1215,14 @@ app.addEventListener("click", (event) => {
   const localLink = target.closest<HTMLElement>("[data-markdown-link]");
   if (localLink) {
     event.preventDefault();
+    const relativePath = localLink.dataset.markdownLink ?? "";
     if (event.altKey) {
       const owner = blockFromElement(localLink);
-      if (owner) vscode.postMessage({ type: "peekCode", blockIndex: owner.index, relativePath: localLink.dataset.markdownLink });
+      if (owner) vscode.postMessage({ type: "peekCode", blockIndex: owner.index, relativePath });
+    } else if (relativePath.startsWith("#")) {
+      navigateToAnchor(relativePath);
+    } else {
+      vscode.postMessage({ type: "openLocalLink", relativePath });
     }
     return;
   }
@@ -1583,9 +1614,10 @@ window.addEventListener("message", (event) => {
     app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not update the document.</strong><p>${escapeHtml(message.detail ?? "Unknown error")}</p></div>`;
     return;
   }
-  if (message.type === "initialize" || message.type === "documentChanged" || message.type === "gitReverted") {
-    if (message.type === "documentChanged") {
-      const hasPendingEdits = updateTimer !== undefined
+  if (message.type === "initialize" || message.type === "documentChanged" || message.type === "documentReloaded" || message.type === "gitReverted") {
+    if (message.type === "documentChanged" || message.type === "documentReloaded") {
+      const hasPendingEdits = Boolean(message.preserveConflict)
+        || updateTimer !== undefined
         || editGeneration > lastAppliedEditGeneration
         || hasTransientDraft();
       if (hasPendingEdits) {
