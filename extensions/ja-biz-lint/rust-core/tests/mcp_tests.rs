@@ -6,6 +6,14 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+fn write_pptx(path: &std::path::Path) {
+    let file = fs::File::create(path).unwrap();
+    let mut archive = zip::ZipWriter::new(file);
+    archive.start_file("ppt/slides/slide1.xml", zip::write::SimpleFileOptions::default()).unwrap();
+    archive.write_all(r#"<p:sld xmlns:p="x" xmlns:a="x"><p:cSld><p:spTree><a:p><a:r><a:t>API契約をシームレスにつなぎます。</a:t></a:r></a:p></p:spTree></p:cSld></p:sld>"#.as_bytes()).unwrap();
+    archive.finish().unwrap();
+}
+
 fn temp_dir() -> std::path::PathBuf {
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let path = std::env::temp_dir().join(format!("ja-biz-lint-mcp-{}-{nonce}", std::process::id()));
@@ -24,7 +32,9 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     let directory = fs::canonicalize(temp_dir()).unwrap();
     let log = directory.join("log.jsonl");
     let target = directory.join("doc.md");
+    let presentation = directory.join("deck.pptx");
     let outside = directory.parent().unwrap().join(format!("ja-biz-lint-outside-{}.md", std::process::id()));
+    write_pptx(&presentation);
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_ja-biz-lint"))
         .env("JA_BIZ_LINT_ROOTS", &directory)
@@ -72,6 +82,7 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
         (9, json!({"name":"verify_rewrite","arguments":{"original":"API２０２６を確認する。","rewritten":"API2026を確認する。"}})),
         (10, json!({"name":"write_japanese_document","arguments":{"path":target,"overwrite":true,"content":"設定は(**画面**)から変更してください。"}})),
         (11, json!({"name":"verify_rewrite","arguments":{"original":"請求対象は5件で、承認対象は1件です。","rewritten":"請求対象は1件で、承認対象は5件です。"}})),
+        (12, json!({"name":"lint_japanese","arguments":{"file_path":presentation,"vocabulary_preset":"slide-business-ja"}})),
     ];
     for (id, params) in scenarios {
         call(&mut stdin, id, "tools/call", Some(params));
@@ -108,6 +119,10 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     assert_eq!(replies[&9]["isError"].as_bool(), Some(false));
     assert_eq!(replies[&10]["isError"].as_bool(), Some(false));
     assert_eq!(replies[&11]["isError"].as_bool(), Some(true), "rewrite reply 11: {:?}", replies[&11]);
+    assert_eq!(replies[&12]["isError"].as_bool(), Some(false), "pptx reply 12: {:?}", replies[&12]);
+    let pptx_report = replies[&12]["content"][0]["text"].as_str().unwrap();
+    assert!(pptx_report.contains("\"container\": \"slide\""), "{pptx_report}");
+    assert!(pptx_report.contains("画像内文字"), "{pptx_report}");
 
     assert_eq!(fs::read_to_string(&target).unwrap(), "設定は(**画面**)から変更してください。");
     assert_eq!(fs::read_to_string(&log).unwrap().lines().count(), 3);
