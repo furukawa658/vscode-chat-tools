@@ -54,11 +54,19 @@ pub struct WriteRequest {
     #[serde(default)]
     pub overwrite: bool,
     #[serde(default)]
+    pub profile: Option<LintProfile>,
+    #[serde(default)]
+    pub disabled_rules: Option<Vec<String>>,
+    #[serde(default)]
+    pub custom_dictionary: Option<Vec<String>>,
+    #[serde(default)]
     pub original: Option<String>,
     #[serde(default)]
     pub original_path: Option<String>,
     #[serde(default)]
     pub allow: Option<Vec<AllowRequest>>,
+    #[serde(default)]
+    pub vocabulary_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -209,9 +217,16 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
 
     let (fixed_text, fixed_count) = autofix_bold(&request.content);
     let mut options = LintOptions { original: original.clone(), ..LintOptions::default() };
+    if let Some(profile) = request.profile { options.profile = profile; }
+    if let Some(rules) = request.disabled_rules { options.disabled_rules.extend(rules); }
+    if let Some(words) = request.custom_dictionary { options.custom_dictionary.extend(words); }
     if let Some(allow) = request.allow {
         options.allow = allow.into_iter().map(|item| Allowance { term: item.term, reason: item.reason }).collect();
     }
+    options.vocabulary_path = match request.vocabulary_path {
+        Some(path) => Some(safe_path(&path, false)?.to_string_lossy().into_owned()),
+        None => None,
+    };
     let report = analyze_text_with_options(&fixed_text, &options)
         .map_err(|error| McpError::internal_error(error, None))?;
 
@@ -351,5 +366,21 @@ mod tests {
         })).unwrap();
         assert_eq!(request.profile, Some(LintProfile::Business));
         assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
+    }
+
+    #[test]
+    fn write_request_accepts_the_same_lint_options() {
+        let request: WriteRequest = serde_json::from_value(serde_json::json!({
+            "path": "C:\\workspace\\document.md",
+            "content": "本文です。",
+            "profile": "technical",
+            "disabled_rules": ["BIZ-08"],
+            "custom_dictionary": ["API"],
+            "vocabulary_path": "C:\\workspace\\vocabulary.md"
+        })).unwrap();
+        assert_eq!(request.profile, Some(LintProfile::Technical));
+        assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
+        assert_eq!(request.custom_dictionary.as_ref().unwrap()[0], "API");
+        assert_eq!(request.vocabulary_path.as_deref(), Some("C:\\workspace\\vocabulary.md"));
     }
 }

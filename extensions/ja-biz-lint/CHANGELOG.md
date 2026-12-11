@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added checks for empty filler phrases, abstract metaphor verbs, translated "open question" wording, and continued assertions without an evidence marker.
+- Unified lint options across `lint_japanese` and `write_japanese_document`.
+- Preserved allowance reasons in reports and save logs.
+
 ## 0.3.0
 
 - Rebuilt the extension as an MCP-only quality gate for AI agents. The editor diagnostics, Quick Fix, status bar, commands, and settings were removed.
