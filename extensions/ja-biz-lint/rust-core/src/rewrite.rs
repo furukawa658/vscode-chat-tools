@@ -15,6 +15,7 @@ struct RewriteReport {
     marker_changes: Vec<String>,
     lost_words: Vec<String>,
     new_words: Vec<String>,
+    protected_changes: Vec<String>,
 }
 
 fn normalize(text: &str) -> String {
@@ -38,6 +39,7 @@ fn short(text: &str) -> String {
 }
 
 pub fn verify_request(request: RewriteRequest) -> Result<CallToolResult, McpError> {
+    let protected_values = request.protected_values.unwrap_or_default();
     let original = match (request.original, request.original_path) {
         (Some(text), _) => text,
         (_, Some(path)) => crate::read_text_safe(&path)?,
@@ -98,7 +100,24 @@ pub fn verify_request(request: RewriteRequest) -> Result<CallToolResult, McpErro
     lost_words.sort();
     new_words.sort();
 
-    let meaningful = !marker_changes.is_empty() || !lost_words.is_empty() || !new_words.is_empty();
+    let mut protected_changes = Vec::new();
+    for protected in protected_values {
+        let label = protected.label.trim();
+        let value = normalize(protected.value.trim());
+        if label.is_empty() || value.trim().is_empty() {
+            return Err(McpError::invalid_params("protected_values の label と value は空にできない", None));
+        }
+        let old_count = old_normal.matches(&value).count();
+        if old_count == 0 {
+            return Err(McpError::invalid_params(format!("protected_values [{label}] の value が原文にない"), None));
+        }
+        let new_count = new_normal.matches(&value).count();
+        if old_count != new_count {
+            protected_changes.push(format!("{label}: 元={old_count}／後={new_count} [{value}]"));
+        }
+    }
+
+    let meaningful = !marker_changes.is_empty() || !lost_words.is_empty() || !new_words.is_empty() || !protected_changes.is_empty();
     let status: &'static str = if meaningful { "reject" } else { "pass" };
     let mut lines = Vec::new();
     if meaningful {
@@ -106,11 +125,12 @@ pub fn verify_request(request: RewriteRequest) -> Result<CallToolResult, McpErro
         lines.extend(marker_changes.iter().map(|item| format!("- {item}")));
         if !lost_words.is_empty() { lines.push(format!("■ 消えた語: {}", lost_words.join("、"))); }
         if !new_words.is_empty() { lines.push(format!("■ 元にない語: {}", new_words.join("、"))); }
+        if !protected_changes.is_empty() { lines.push(format!("■ 保護値の変更: {}", protected_changes.join("、"))); }
     } else {
         lines.push("（意味差の候補なし）".to_string());
     }
     let summary = format!("status={status}\n{}", lines.join("\n"));
-    let report = RewriteReport { status, summary: short(&summary), marker_changes, lost_words, new_words };
+    let report = RewriteReport { status, summary: short(&summary), marker_changes, lost_words, new_words, protected_changes };
     let json = serde_json::to_string_pretty(&report).unwrap();
     let mut result = CallToolResult::success(vec![Content::text(json)]);
     if status == "reject" { result.is_error = Some(true); }

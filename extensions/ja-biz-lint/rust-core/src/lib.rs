@@ -48,6 +48,12 @@ pub struct DocumentLocation {
     pub paragraph: usize,
 }
 
+impl DocumentLocation {
+    pub fn source_key(&self) -> String {
+        format!("{}#paragraph={}", self.part, self.paragraph)
+    }
+}
+
 #[derive(Debug, Serialize, Default)]
 pub struct MetricsSummary {
     pub total_sentences: usize,
@@ -112,6 +118,9 @@ impl LintProfile {
 pub struct Allowance {
     pub term: String,
     pub reason: String,
+    pub path: Option<String>,
+    pub original: Option<String>,
+    pub source_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -130,6 +139,12 @@ pub struct LintOptions {
     pub vocabulary_path: Option<String>,
     #[serde(default)]
     pub vocabulary_preset: Option<String>,
+    #[serde(default)]
+    pub source_sha256: Option<String>,
+    #[serde(default)]
+    pub source_path: Option<String>,
+    #[serde(default)]
+    pub source_locations: HashMap<usize, String>,
 }
 
 #[derive(Debug, Serialize, Clone)]

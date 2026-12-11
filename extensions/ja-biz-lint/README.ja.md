@@ -38,11 +38,13 @@ AIが書きやすい日本語の不自然さを、修正方法が選べる3種�
 | `write_japanese_document` | 語を変えずに太字の記法を直してから検査し、`pass` のときだけ保存する。 |
 | `verify_rewrite` | `original` と `rewritten` を比べ、意味に関わる差があれば `reject` を返す。表記だけの差は無視する。 |
 
-`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow`（`term` と空でない `reason`）を受け付ける。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
+`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow` を受け付ける。従来の `term` と空でない `reason` に加え、構造化文書では `path`、`original`、`source_sha256` を同時に指定する。位置、全文、原稿hashのいずれかが変わった場合は例外を適用せずblockingに戻す。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
 
 `vocabulary_preset: "slide-business-ja"` を指定すると、スライド向けの禁止語とビッグワードを組込み語彙として検査する。個別辞書の `vocabulary_path` または `JA_BIZ_LINT_VOCABULARY` を指定した場合は、外部辞書をプリセットより優先する。同じ語句は1件のfindingへまとめる。
 
 PPTXではスライド本文と発表者ノートの表示文字だけを読み、画像内文字、SmartArt変換前文字、暗号化内容は未検査として報告する。図形の位置・重なり・文字切れは SLIDEX-RAY の対象であり、JA Biz Lintでは検査しない。
+
+`verify_rewrite` は `protected_values: [{ label, value }]` を受け付ける。担当者、期限、結論、確度表示などの指定値が原文から消えるか出現回数が変わると、`protected_changes` に名称と件数を返してrejectする。
 
 ## 合否の定義
 

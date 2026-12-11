@@ -47,6 +47,12 @@ pub struct LintRequest {
 pub struct AllowRequest {
     pub term: String,
     pub reason: String,
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub original: Option<String>,
+    #[serde(default)]
+    pub source_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -74,6 +80,12 @@ pub struct WriteRequest {
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ProtectedValue {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct RewriteRequest {
     #[serde(default)]
     pub original: Option<String>,
@@ -83,6 +95,8 @@ pub struct RewriteRequest {
     pub original_path: Option<String>,
     #[serde(default)]
     pub rewritten_path: Option<String>,
+    #[serde(default)]
+    pub protected_values: Option<Vec<ProtectedValue>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -222,13 +236,20 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
         return Err(McpError::invalid_params(format!("既にファイルがある。上書きするなら overwrite: true を指定する: {}", path.display()), None));
     }
 
-    let original = if let Some(path) = request.original_path.as_deref() {
-        Some(read_text_safe(path)?)
+    let (original, source_path, source_sha256) = if let Some(original_path) = request.original_path.as_deref() {
+        let original_path = safe_path(original_path, false)?;
+        let bytes = fs::read(&original_path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        let text = String::from_utf8(bytes.clone())
+            .map_err(|error| McpError::invalid_params(format!("original_path はUTF-8本文が必要: {error}"), None))?;
+        (Some(text), Some(original_path.to_string_lossy().into_owned()), Some(format!("{:x}", Sha256::digest(&bytes))))
     } else if let Some(text) = request.original {
-        Some(text)
+        (Some(text), None, None)
     } else if exists {
-        Some(fs::read_to_string(&path).map_err(|error| McpError::internal_error(error.to_string(), None))?)
-    } else { None };
+        let bytes = fs::read(&path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        let text = String::from_utf8(bytes.clone())
+            .map_err(|error| McpError::invalid_params(format!("保存先はUTF-8本文が必要: {error}"), None))?;
+        (Some(text), Some(path.to_string_lossy().into_owned()), Some(format!("{:x}", Sha256::digest(&bytes))))
+    } else { (None, None, None) };
 
     let (fixed_text, fixed_count) = autofix_bold(&request.content);
     let mut options = LintOptions { original: original.clone(), ..LintOptions::default() };
@@ -236,13 +257,21 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
     if let Some(rules) = request.disabled_rules { options.disabled_rules.extend(rules); }
     if let Some(words) = request.custom_dictionary { options.custom_dictionary.extend(words); }
     if let Some(allow) = request.allow {
-        options.allow = allow.into_iter().map(|item| Allowance { term: item.term, reason: item.reason }).collect();
+        options.allow = allow.into_iter().map(|item| Allowance {
+            term: item.term,
+            reason: item.reason,
+            path: item.path,
+            original: item.original,
+            source_sha256: item.source_sha256,
+        }).collect();
     }
     options.vocabulary_path = match request.vocabulary_path {
         Some(path) => Some(safe_path(&path, false)?.to_string_lossy().into_owned()),
         None => None,
     };
     options.vocabulary_preset = request.vocabulary_preset;
+    options.source_path = source_path;
+    options.source_sha256 = source_sha256;
     let report = analyze_text_with_options(&fixed_text, &options)
         .map_err(|error| McpError::internal_error(error, None))?;
 
@@ -296,16 +325,19 @@ impl JaBizLintServer {
     #[tool(name = "lint_japanese", description = "Lint Japanese text and return pass/reject status, blocking and advisory diagnostics")]
     async fn lint_japanese(&self, Parameters(request): Parameters<LintRequest>) -> Result<CallToolResult, McpError> {
         validate_vocabulary_preset(&request.vocabulary_preset)?;
-        let (text, pptx) = if let Some(text) = request.text {
-            (Some(text), None)
+        let (text, pptx, source_path, source_sha256) = if let Some(text) = request.text {
+            (Some(text), None, None, None)
         } else if let Some(file_path) = request.file_path {
             let path = safe_path(&file_path, false)?;
+            let bytes = fs::read(&path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+            let hash = format!("{:x}", Sha256::digest(&bytes));
+            let source_path = path.to_string_lossy().into_owned();
             if path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case("pptx")) {
-                let bytes = fs::read(path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
-                (None, Some(bytes))
+                (None, Some(bytes), Some(source_path), Some(hash))
             } else {
-                let text = fs::read_to_string(path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
-                (Some(text), None)
+                let text = String::from_utf8(bytes)
+                    .map_err(|error| McpError::invalid_params(format!("file_path はUTF-8本文が必要: {error}"), None))?;
+                (Some(text), None, Some(source_path), Some(hash))
             }
         } else {
             return Err(McpError::invalid_params("text or file_path is required", None));
@@ -315,7 +347,15 @@ impl JaBizLintServer {
         if let Some(profile) = request.profile { options.profile = profile; }
         if let Some(rules) = request.disabled_rules { options.disabled_rules.extend(rules); }
         if let Some(words) = request.custom_dictionary { options.custom_dictionary.extend(words); }
-        if let Some(allow) = request.allow { options.allow = allow.into_iter().map(|item| Allowance { term: item.term, reason: item.reason }).collect(); }
+        if let Some(allow) = request.allow {
+            options.allow = allow.into_iter().map(|item| Allowance {
+                term: item.term,
+                reason: item.reason,
+                path: item.path,
+                original: item.original,
+                source_sha256: item.source_sha256,
+            }).collect();
+        }
         if let Some(original_path) = request.original_path {
             options.original = Some(read_text_safe(&original_path)?);
         } else {
@@ -323,6 +363,8 @@ impl JaBizLintServer {
         }
         options.vocabulary_path = if let Some(path) = request.vocabulary_path { Some(safe_path(&path, false)?.to_string_lossy().into_owned()) } else { None };
         options.vocabulary_preset = request.vocabulary_preset;
+        options.source_path = source_path;
+        options.source_sha256 = source_sha256;
 
         let report = if let Some(bytes) = pptx {
             analyze_pptx_bytes(&bytes, &options)
