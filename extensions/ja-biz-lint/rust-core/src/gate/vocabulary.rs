@@ -65,6 +65,11 @@ pub fn parse(markdown: &str) -> Option<Vocabulary> {
 pub fn load(options: &LintOptions) -> Option<Vocabulary> {
     let path = options.vocabulary_path.clone()
         .or_else(|| env::var("JA_BIZ_LINT_VOCABULARY").ok());
-    let path = path?;
-    fs::read_to_string(path).ok().and_then(|text| parse(&text))
+    if let Some(path) = path {
+        return fs::read_to_string(path).ok().and_then(|text| parse(&text));
+    }
+    match options.vocabulary_preset.as_deref() {
+        Some("slide-business-ja") => parse(include_str!("../../../presets/slide-business-ja.md")),
+        Some(_) | None => None,
+    }
 }
