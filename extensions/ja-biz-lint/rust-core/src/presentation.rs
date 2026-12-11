@@ -1,6 +1,7 @@
 use crate::{analyze_text_with_options, DocumentLocation, LintOptions, LintReport};
 use quick_xml::events::Event;
 use quick_xml::Reader;
+use sha2::{Digest, Sha256};
 use std::io::{Cursor, Read};
 
 const MAX_PPTX_BYTES: u64 = 100 * 1024 * 1024;
@@ -170,7 +171,12 @@ pub fn analyze_pptx_bytes(bytes: &[u8], options: &LintOptions) -> Result<LintRep
         }
     }
 
-    let mut report = analyze_text_with_options(&lines.join("\n"), options)?;
+    let mut lint_options = options.clone();
+    lint_options.source_sha256 = Some(format!("{:x}", Sha256::digest(bytes)));
+    for (index, location) in locations.iter().enumerate() {
+        lint_options.source_locations.insert(index + 1, location.source_key());
+    }
+    let mut report = analyze_text_with_options(&lines.join("\n"), &lint_options)?;
     for diagnostic in report.blocking.iter_mut().chain(report.advisory.iter_mut()) {
         diagnostic.fix = None;
         diagnostic.location = diagnostic.line.checked_sub(1)

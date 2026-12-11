@@ -38,11 +38,13 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `write_japanese_document` | Fix bold markup without changing words, check the text, and save it only when the status is `pass`. |
 | `verify_rewrite` | Compare `original` and `rewritten` and reject meaning-relevant differences. Notation-only differences are ignored. |
 
-`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`, plus `allow` entries (`term` and a non-empty `reason`) for proper nouns and quotations. They also accept `original` or `original_path` so lines kept from the source are not rejected.
+`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`. Structured documents may extend `allow` beyond `term` and a non-empty `reason` with `path`, `original`, and `source_sha256`. JA Biz Lint applies the allowance only when all three values match the current file. They also accept `original` or `original_path` so lines kept from the source are not rejected.
 
 Set `vocabulary_preset: "slide-business-ja"` to lint slide-oriented banned terms and underspecified big words with an embedded vocabulary. `vocabulary_path` or `JA_BIZ_LINT_VOCABULARY` takes precedence over the preset. Duplicate matches for the same rule and line are emitted once.
 
 For PPTX, only displayed slide text and speaker notes are read. Image text, pre-conversion SmartArt text, and encrypted content are reported as uninspected. Shape placement, overlap, clipping, and text fitting belong to SLIDEX-RAY and are not checked by JA Biz Lint.
+
+`verify_rewrite` accepts `protected_values: [{ label, value }]`. If a protected owner, deadline, conclusion, certainty marker, or other value disappears or changes count, the tool rejects and returns the labeled difference in `protected_changes`.
 
 ## Pass and Reject
 

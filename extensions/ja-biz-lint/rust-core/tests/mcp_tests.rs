@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
@@ -33,8 +34,13 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     let log = directory.join("log.jsonl");
     let target = directory.join("doc.md");
     let presentation = directory.join("deck.pptx");
+    let allowance_document = directory.join("allowance.md");
     let outside = directory.parent().unwrap().join(format!("ja-biz-lint-outside-{}.md", std::process::id()));
     write_pptx(&presentation);
+    fs::write(&allowance_document, "関係部門とアラインしたうえで進めます。\n").unwrap();
+    let allowance_source = fs::read(&allowance_document).unwrap();
+    let allowance_hash = format!("{:x}", Sha256::digest(&allowance_source));
+    let allowance_path = fs::canonicalize(&allowance_document).unwrap();
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_ja-biz-lint"))
         .env("JA_BIZ_LINT_ROOTS", &directory)
@@ -81,8 +87,11 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
         (8, json!({"name":"verify_rewrite","arguments":{"original":"期間は5日です。","rewritten":"期間は1日です。"}})),
         (9, json!({"name":"verify_rewrite","arguments":{"original":"API２０２６を確認する。","rewritten":"API2026を確認する。"}})),
         (10, json!({"name":"write_japanese_document","arguments":{"path":target,"overwrite":true,"content":"設定は(**画面**)から変更してください。"}})),
-        (11, json!({"name":"verify_rewrite","arguments":{"original":"請求対象は5件で、承認対象は1件です。","rewritten":"請求対象は1件で、承認対象は5件です。"}})),
+        (11, json!({"name":"verify_rewrite","arguments":{"original":"請求対象は5件で、承認対象は1件です。","rewritten":"請求対象は1件で、承認対象は5件です。","protected_values":[{"label":"請求対象","value":"請求対象は5件"}]}})),
         (12, json!({"name":"lint_japanese","arguments":{"file_path":presentation,"vocabulary_preset":"slide-business-ja"}})),
+        (13, json!({"name":"verify_rewrite","arguments":{"original":"担当者は田中です。期限は2027年3月末です。","rewritten":"担当者は田中です。期限は2027年3月末です。","protected_values":[{"label":"担当","value":"担当者は田中"},{"label":"期限","value":"2027年3月末"}]}})),
+        (14, json!({"name":"lint_japanese","arguments":{"file_path":allowance_document.clone(),"vocabulary_path":std::env::var("JA_BIZ_LINT_VOCABULARY").ok(),"allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path.clone(),"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash.clone()}]}})),
+        (15, json!({"name":"write_japanese_document","arguments":{"path":allowance_document.clone(),"overwrite":true,"content":"関係部門とアラインしたうえで進めます。","allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path,"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash}]}})),
     ];
     for (id, params) in scenarios {
         call(&mut stdin, id, "tools/call", Some(params));
@@ -119,13 +128,22 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     assert_eq!(replies[&9]["isError"].as_bool(), Some(false));
     assert_eq!(replies[&10]["isError"].as_bool(), Some(false));
     assert_eq!(replies[&11]["isError"].as_bool(), Some(true), "rewrite reply 11: {:?}", replies[&11]);
+    let protected_report = replies[&11]["content"][0]["text"].as_str().unwrap();
+    assert!(protected_report.contains("protected_changes"), "{protected_report}");
+    assert!(protected_report.contains("請求対象"), "{protected_report}");
     assert_eq!(replies[&12]["isError"].as_bool(), Some(false), "pptx reply 12: {:?}", replies[&12]);
+    assert_eq!(replies[&13]["isError"].as_bool(), Some(false), "protected rewrite reply 13: {:?}", replies[&13]);
+    let structured_report: Value = serde_json::from_str(replies[&14]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(structured_report["status"], "pass");
+    assert_eq!(structured_report["allowed_terms"].as_array().unwrap().len(), 1);
+    assert_eq!(replies[&15]["isError"].as_bool(), Some(false), "structured write reply 15: {:?}", replies[&15]);
     let pptx_report = replies[&12]["content"][0]["text"].as_str().unwrap();
     assert!(pptx_report.contains("\"container\": \"slide\""), "{pptx_report}");
     assert!(pptx_report.contains("画像内文字"), "{pptx_report}");
 
     assert_eq!(fs::read_to_string(&target).unwrap(), "設定は(**画面**)から変更してください。");
-    assert_eq!(fs::read_to_string(&log).unwrap().lines().count(), 3);
+    assert_eq!(fs::read_to_string(&allowance_document).unwrap(), "関係部門とアラインしたうえで進めます。");
+    assert_eq!(fs::read_to_string(&log).unwrap().lines().count(), 4);
 
     let _ = fs::remove_file(outside);
     let _ = fs::remove_dir_all(directory);
