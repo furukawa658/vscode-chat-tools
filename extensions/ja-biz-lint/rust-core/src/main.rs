@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_text_with_options, autofix_bold, Allowance, LintOptions, LintProfile};
+use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, Allowance, LintOptions, LintProfile};
 use rmcp::{
     ErrorData as McpError,
     ServerHandler,
@@ -296,10 +296,17 @@ impl JaBizLintServer {
     #[tool(name = "lint_japanese", description = "Lint Japanese text and return pass/reject status, blocking and advisory diagnostics")]
     async fn lint_japanese(&self, Parameters(request): Parameters<LintRequest>) -> Result<CallToolResult, McpError> {
         validate_vocabulary_preset(&request.vocabulary_preset)?;
-        let text = if let Some(text) = request.text {
-            text
+        let (text, pptx) = if let Some(text) = request.text {
+            (Some(text), None)
         } else if let Some(file_path) = request.file_path {
-            fs::read_to_string(safe_path(&file_path, false)?).map_err(|error| McpError::internal_error(error.to_string(), None))?
+            let path = safe_path(&file_path, false)?;
+            if path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case("pptx")) {
+                let bytes = fs::read(path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+                (None, Some(bytes))
+            } else {
+                let text = fs::read_to_string(path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+                (Some(text), None)
+            }
         } else {
             return Err(McpError::invalid_params("text or file_path is required", None));
         };
@@ -317,8 +324,11 @@ impl JaBizLintServer {
         options.vocabulary_path = if let Some(path) = request.vocabulary_path { Some(safe_path(&path, false)?.to_string_lossy().into_owned()) } else { None };
         options.vocabulary_preset = request.vocabulary_preset;
 
-        let report = analyze_text_with_options(&text, &options)
-            .map_err(|error| McpError::internal_error(error, None))?;
+        let report = if let Some(bytes) = pptx {
+            analyze_pptx_bytes(&bytes, &options)
+        } else {
+            analyze_text_with_options(text.as_deref().unwrap_or(""), &options)
+        }.map_err(|error| McpError::invalid_params(error, None))?;
         let json = serde_json::to_string_pretty(&report)
             .map_err(|error| McpError::internal_error(error.to_string(), None))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))
