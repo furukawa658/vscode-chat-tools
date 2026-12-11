@@ -10,6 +10,24 @@
 
 English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.md)
 
+## 0.4.0の更新内容
+
+AIが書きやすい日本語の不自然さを、修正方法が選べる3種類へ分けて検出する。
+
+- **空句**: 事実を増やさず「鍵となる」などの強調だけを加える表現。
+- **翻訳調・擬人化**: 抽象的な対象が何かを「運ぶ」「開く」、欠陥が「掘り出される」などの表現。
+- **根拠を超えた断定候補**: 確認した範囲や根拠を示さない継続表現。
+
+空句と翻訳調・擬人化は保存を止める `blocking` とする。根拠を超えた断定候補は、根拠を人が確認してから表現を弱められるよう `advisory` とする。
+
+## クイックスタート
+
+1. VS Code Marketplaceから `ShunsukeF.ja-biz-lint` をインストールする。
+2. ワークスペースを信頼し、AIエージェントへ `JA Biz Lint MCP` サーバーの利用を許可する。
+3. AIエージェントに、`lint_japanese` へ `text` または `file_path` を渡させる。`blocking` を直した後、`status` が `pass` になるまで再検査する。
+
+合格した `.md` または `.txt` だけを保存させる場合は、`write_japanese_document` を使う。
+
 ## MCPツール
 
 拡張機能は `JA Biz Lint MCP` サーバーを登録する。0.3.0以降、エディターの診断表示・コマンド・設定はない。

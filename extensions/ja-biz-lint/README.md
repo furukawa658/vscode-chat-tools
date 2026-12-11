@@ -10,6 +10,24 @@ Analysis runs locally in a bundled Rust binary with Lindera's embedded dictionar
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
+## New in 0.4.0
+
+JA Biz Lint now separates common AI-writing symptoms so agents can choose a concrete repair:
+
+- **Empty filler**: `鍵となる`-style phrases that add emphasis without facts.
+- **Translationese and personification**: abstract subjects that "carry" or "open" something, or findings that are "dug out."
+- **Unsupported assertion candidates**: continued claims with no stated scope or evidence marker.
+
+Empty filler and metaphor/translation patterns block the save gate. Unsupported assertions are advisory so a human can check the evidence before deciding whether to weaken the claim.
+
+## Quick Start
+
+1. Install `ShunsukeF.ja-biz-lint` from VS Code Marketplace.
+2. Trust the workspace and approve the `JA Biz Lint MCP` server for the agent.
+3. Let the agent call `lint_japanese` with `text` or `file_path`, fix `blocking` findings, and call it again until `status` is `pass`.
+
+Use `write_japanese_document` when the agent should save only a passing `.md` or `.txt` file.
+
 ## MCP Tools
 
 The extension registers the `JA Biz Lint MCP` server. It has no editor UI, commands, or settings since 0.3.0.
