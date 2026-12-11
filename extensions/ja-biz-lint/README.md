@@ -38,7 +38,9 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `write_japanese_document` | Fix bold markup without changing words, check the text, and save it only when the status is `pass`. |
 | `verify_rewrite` | Compare `original` and `rewritten` and reject meaning-relevant differences. Notation-only differences are ignored. |
 
-`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, and `vocabulary_path`, plus `allow` entries (`term` and a non-empty `reason`) for proper nouns and quotations. They also accept `original` or `original_path` so lines kept from the source are not rejected.
+`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`, plus `allow` entries (`term` and a non-empty `reason`) for proper nouns and quotations. They also accept `original` or `original_path` so lines kept from the source are not rejected.
+
+Set `vocabulary_preset: "slide-business-ja"` to lint slide-oriented banned terms and underspecified big words with an embedded vocabulary. `vocabulary_path` or `JA_BIZ_LINT_VOCABULARY` takes precedence over the preset. Duplicate matches for the same rule and line are emitted once.
 
 ## Pass and Reject
 

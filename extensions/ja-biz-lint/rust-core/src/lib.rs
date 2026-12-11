@@ -116,6 +116,8 @@ pub struct LintOptions {
     pub original: Option<String>,
     #[serde(default)]
     pub vocabulary_path: Option<String>,
+    #[serde(default)]
+    pub vocabulary_preset: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone)]

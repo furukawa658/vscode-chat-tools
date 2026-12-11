@@ -38,7 +38,9 @@ AIが書きやすい日本語の不自然さを、修正方法が選べる3種�
 | `write_japanese_document` | 語を変えずに太字の記法を直してから検査し、`pass` のときだけ保存する。 |
 | `verify_rewrite` | `original` と `rewritten` を比べ、意味に関わる差があれば `reject` を返す。表記だけの差は無視する。 |
 
-`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path` に加え、固有名詞や引用のための `allow`（`term` と空でない `reason`）を受け付ける。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
+`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow`（`term` と空でない `reason`）を受け付ける。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
+
+`vocabulary_preset: "slide-business-ja"` を指定すると、スライド向けの禁止語とビッグワードを組込み語彙として検査する。個別辞書の `vocabulary_path` または `JA_BIZ_LINT_VOCABULARY` を指定した場合は、外部辞書をプリセットより優先する。同じ語句は1件のfindingへまとめる。
 
 ## 合否の定義
 
