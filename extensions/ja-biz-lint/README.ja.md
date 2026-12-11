@@ -20,12 +20,12 @@ English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/
 | `write_japanese_document` | 語を変えずに太字の記法を直してから検査し、`pass` のときだけ保存する。 |
 | `verify_rewrite` | `original` と `rewritten` を比べ、意味に関わる差があれば `reject` を返す。表記だけの差は無視する。 |
 
-`lint_japanese` と `write_japanese_document` は、固有名詞や引用のための `allow`（`term` と空でない `reason`）と、原文から残した行を不合格にしないための `original` または `original_path` を受け付ける。
+`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path` に加え、固有名詞や引用のための `allow`（`term` と空でない `reason`）を受け付ける。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
 
 ## 合否の定義
 
-- `blocking` が1件でもあれば `reject` になる。対象は、AIらしい型（前置きの常套句、翻訳調、数の宣言、構成の予告、ダッシュ、絵文字、行末のコロン、中身のない文末の反復、対比の反復、太字ラベルの箇条書き）、使わない語、具体化されていないビッグワード、二重敬語（BIZ-07）、表記揺れ（BIZ-11）である。
-- `advisory` は合否に影響しない。BIZ-01〜BIZ-06、BIZ-08〜BIZ-10の読みやすさの信号と、弱い文体の信号を含む。
+- `blocking` が1件でもあれば `reject` になる。対象は、AIらしい型（空句、翻訳調、抽象対象への比喩動詞、数の宣言、構成の予告、ダッシュ、絵文字、行末のコロン、中身のない文末の反復、対比の反復、太字ラベルの箇条書き）、使わない語、具体化されていないビッグワード、二重敬語（BIZ-07）、表記揺れ（BIZ-11）である。
+- `advisory` は合否に影響しない。BIZ-01〜BIZ-06、BIZ-08〜BIZ-10の読みやすさの信号、弱い文体の信号、確認範囲や根拠の表示がない断定候補を含む。
 - `score` は1,000字あたりの指摘数から求める0〜100の参考値である。合否は `score` ではなく `status` で判断する。
 
 ## 保存ゲートの設定

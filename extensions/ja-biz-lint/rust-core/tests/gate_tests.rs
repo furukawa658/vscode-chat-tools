@@ -58,6 +58,39 @@ fn ai_pattern_cases_are_detected() {
 }
 
 #[test]
+fn article_classification_examples_are_detected_without_false_positives() {
+    let classified = analyze_text_with_options(
+        "ここで大事なのは、担当者を決めることです。\n\nベクトルが選好を運びます。\n\nこれは開かれた問いです。\n\n欠陥が掘り出されました。\n\nこの設定は破棄され続けていました。",
+        &LintOptions::default(),
+    ).unwrap();
+
+    assert!(classified.blocking.iter().any(|item| item.rule_id == "filler_phrase" && item.line == 1));
+    assert!(classified.blocking.iter().any(|item| item.rule_id == "metaphor_verb" && item.line == 3));
+    assert!(classified.blocking.iter().any(|item| item.rule_id == "translationese" && item.line == 5));
+    assert!(classified.blocking.iter().any(|item| item.rule_id == "metaphor_verb" && item.line == 7));
+    assert!(classified.advisory.iter().any(|item| item.rule_id == "unsupported_assertion" && item.line == 9));
+
+    for unsupported in [
+        "日本では設定が破棄され続けていました。",
+        "このエラーは毎日発生し続けています。",
+    ] {
+        let report = analyze_text_with_options(unsupported, &LintOptions::default()).unwrap();
+        assert!(report.advisory.iter().any(|item| item.rule_id == "unsupported_assertion"), "{unsupported}");
+    }
+
+    for normal in [
+        "担当者が荷物を倉庫へ運びます。",
+        "担当者が会議を開きます。",
+        "作業員が地面を掘ります。",
+        "ログを破棄した期間は2026年1月から3月までです。",
+    ] {
+        let report = analyze_text_with_options(normal, &LintOptions::default()).unwrap();
+        assert!(report.blocking.is_empty(), "{normal}");
+        assert!(!report.advisory.iter().any(|item| item.rule_id == "unsupported_assertion"), "{normal}");
+    }
+}
+
+#[test]
 fn ai_like_types_are_blocked_line_by_line() {
     for (text, rule) in [
         ("関係部門とアラインしたうえで進めます。", "banned_term"),

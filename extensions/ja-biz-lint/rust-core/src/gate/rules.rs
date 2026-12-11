@@ -11,6 +11,10 @@ static COUNT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(理由|ポイン�
 static VAGUE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(が期待され|が求められ|にも?寄与し|にも?寄与する|を図り|を図る|に(繋|つな)がり|に(繋|つな)がる|を実現し|を実現する|を推進し|を推進する|を強化し|を強化する|に取り組み|に取り組んでいき)(ます|ています|ていきます|ている|ていく|です|である|となります|となる)?$").expect("vague regex"));
 static ANTITHESIS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"ではなく|だけでなく.{0,10}も").expect("antithesis regex"));
 static LEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(さらに|また|加えて|したがって|そのため|結果として|これにより|その結果|一方で?|つまり)、").expect("leading regex"));
+static ABSTRACT_CARRY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(ベクトル|情報|データ|メッセージ|意味|意図|選好|価値|知見).{0,20}(運ぶ|運び|運んで)").expect("abstract carry regex"));
+static OPEN_QUESTION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"開かれた(問い|課題|議論|可能性)").expect("open question regex"));
+static ABSTRACT_DIG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(欠陥|原因|問題|論点|事実).{0,12}(掘り出|発掘)").expect("abstract dig regex"));
+static CONTINUED_ASSERTION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(破棄|無視|放置|却下|失敗|削除|発生)(され|し)?続けてい(た|る|ます|ました)").expect("continued assertion regex"));
 
 fn finding(line: &ScanLine, rule_id: &str, code: &str, severity: &str, message: &str, suggestion: &str, excerpt: &str, do_not: &str) -> GateFinding {
     GateFinding {
@@ -33,8 +37,14 @@ fn is_emoji(character: char) -> bool {
     matches!(character as u32, 0x1f000..=0x1faff | 0x2600..=0x2604 | 0x2607..=0x27bf | 0x2300..=0x23ff | 0x2b50..=0x2b55)
 }
 
+fn has_evidence_marker(text: &str) -> bool {
+    text.chars().any(|character| character.is_ascii_digit() || ('０'..='９').contains(&character))
+        || ["ログ", "記録", "資料", "集計", "確認した", "によると", "調査結果"]
+            .iter().any(|marker| text.contains(marker))
+}
+
 pub fn scan_line(line: &ScanLine, vocabulary: &Option<Vocabulary>, _options: &LintOptions, result: &mut GateResult) {
-    let filler = ["と言えるでしょう", "と言えるだろう", "と言えます", "ということになるでしょう", "のではないでしょうか", "大切なのは", "結論から言うと", "結論として", "いかがでしたか", "いかがでしょうか", "まとめると", "総じて", "非常に重要", "極めて重要", "言うまでもなく", "言うまでもありません", "まさしく", "それでは、", "このような中", "ここで注目したいのは", "見ていきましょう", "紹介していきます", "解説していきます", "深掘りしていきます", "個人差がありますが", "あくまで一例ですが", "について見ていく", "を探求する", "正直に言うと、", "に他なりません", "と言っても過言ではありません"];
+    let filler = ["と言えるでしょう", "と言えるだろう", "と言えます", "ということになるでしょう", "のではないでしょうか", "大切なのは", "ここで大事なのは", "ここで重要なのは", "ここで肝心なのは", "結論から言うと", "結論として", "いかがでしたか", "いかがでしょうか", "まとめると", "総じて", "非常に重要", "極めて重要", "言うまでもなく", "言うまでもありません", "まさしく", "それでは、", "このような中", "ここで注目したいのは", "見ていきましょう", "紹介していきます", "解説していきます", "深掘りしていきます", "個人差がありますが", "あくまで一例ですが", "について見ていく", "を探求する", "正直に言うと、", "に他なりません", "と言っても過言ではありません"];
     for phrase in filler {
         if line.text.contains(phrase) { push(result, finding(line, "filler_phrase", "B2", "warning", &format!("AI文体の型「{phrase}」を検出しました。"), "前置きや常套句を削り、本題から書く", &line.text, "原文の強さや意味を変える場合は元のまま残す")); }
     }
@@ -54,6 +64,15 @@ pub fn scan_line(line: &ScanLine, vocabulary: &Option<Vocabulary>, _options: &Li
     }
     for phrase in ["地味に効か", "よく効か", "じわじわ効か", "データが壊れ", "仕様が壊れ", "設計が壊れ", "環境が壊れ", "ビルドが壊れ", "システムが壊れ", "秩序が壊れ", "静かに壊れ", "静かに落ち", "黙って無視", "黙って捨て", "側に倒す", "時間を溶か", "一つずつ潰", "議論が収斂", "前提が崩れ", "点と点を繋", "点と点をつな"] {
         if line.text.contains(phrase) { push(result, finding(line, "metaphor_verb", "D3", "warning", &format!("比喩的動詞「{phrase}」を検出しました。"), "ふだん使う動詞にする", &line.text, "比喩が意味を担う場合")); }
+    }
+    if ABSTRACT_CARRY.is_match(&line.text) || ABSTRACT_DIG.is_match(&line.text) {
+        push(result, finding(line, "metaphor_verb", "D3", "warning", "抽象的な対象へ物理的な動詞を使っています。", "抽象的な対象がどう変わったかを具体的な動詞で書く", &line.text, "対象と動詞の組合せが専門用語として定着している場合"));
+    }
+    if OPEN_QUESTION.is_match(&line.text) {
+        push(result, finding(line, "translationese", "D1", "warning", "英語表現を直訳した可能性がある語句を検出しました。", "未解決の問い、確認が必要な課題など、日本語で状態を書く", &line.text, "固有表現や引用として残す場合"));
+    }
+    if CONTINUED_ASSERTION.is_match(&line.text) && !has_evidence_marker(&line.text) {
+        push(result, finding(line, "unsupported_assertion", "A3", "info", "確かめた範囲を示さず、継続を強く断定しています。", "確認した期間・対象・件数を示すか、その範囲まで弱める", &line.text, "直前の文または同じ段落に確認範囲と根拠が明記されている場合"));
     }
     if COUNT.is_match(&line.text) || line.text.contains("導入のメリットは次の") && line.text.contains("つ") {
         push(result, finding(line, "count_declaration", "E3", "warning", "項目数を宣言しています。", "数を宣言せず、項目をそのまま書く", &line.text, "項目数自体が読者に必要な情報の場合"));

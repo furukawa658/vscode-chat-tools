@@ -20,12 +20,12 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `write_japanese_document` | Fix bold markup without changing words, check the text, and save it only when the status is `pass`. |
 | `verify_rewrite` | Compare `original` and `rewritten` and reject meaning-relevant differences. Notation-only differences are ignored. |
 
-`lint_japanese` and `write_japanese_document` accept `allow` entries (`term` and a non-empty `reason`) for proper nouns and quotations, and `original` or `original_path` so lines kept from the source are not rejected.
+`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, and `vocabulary_path`, plus `allow` entries (`term` and a non-empty `reason`) for proper nouns and quotations. They also accept `original` or `original_path` so lines kept from the source are not rejected.
 
 ## Pass and Reject
 
-- `blocking` findings set `status` to `reject`. They include AI-style patterns (filler phrases, translationese, count declarations, structure announcements, dashes, emoji, trailing colons, repeated vague endings, repeated antithesis, bold label lists), banned vocabulary, unconcrete big words, double honorifics (BIZ-07), and orthographic variants (BIZ-11).
-- `advisory` findings do not change `status`. They include BIZ-01 to BIZ-06 and BIZ-08 to BIZ-10 readability signals and weaker style signals.
+- `blocking` findings set `status` to `reject`. They include AI-style patterns (empty filler phrases, translationese, abstract metaphors, count declarations, structure announcements, dashes, emoji, trailing colons, repeated vague endings, repeated antithesis, bold label lists), banned vocabulary, unconcrete big words, double honorifics (BIZ-07), and orthographic variants (BIZ-11).
+- `advisory` findings do not change `status`. They include BIZ-01 to BIZ-06 and BIZ-08 to BIZ-10 readability signals, weaker style signals, and unsupported-assertion candidates that lack a stated scope or evidence marker.
 - `score` is a reference value from 0 to 100 based on findings per 1,000 characters. Use `status`, not `score`, to decide.
 
 ## Save Gate Settings
