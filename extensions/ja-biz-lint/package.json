@@ -1,8 +1,8 @@
 {
   "name": "ja-biz-lint",
   "displayName": "JA Biz Lint - Business Japanese Readability",
-  "description": "Rust MCP gate for Japanese business-writing checks with blocking and advisory findings.",
-  "version": "0.3.0",
+  "description": "MCP quality gate for Japanese business writing, AI-style patterns, readability, and unsupported claims.",
+  "version": "0.4.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -35,6 +35,9 @@
     "model context protocol",
     "copilot chat",
     "ai agent",
+    "ai writing",
+    "translationese",
+    "unsupported claims",
     "self-repair",
     "rust",
     "lindera"

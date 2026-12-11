@@ -13,7 +13,7 @@ describe("JA Biz Lint MCP extension", () => {
 
   test("Marketplace metadata exposes MCP provider only", async () => {
     const manifest = await Bun.file(join(extensionRoot, "package.json")).json();
-    expect(manifest.version).toBe("0.3.0");
+    expect(manifest.version).toBe("0.4.0");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.ja-biz-lint");
     expect(manifest.contributes.commands).toBeUndefined();
     expect(manifest.contributes.configuration).toBeUndefined();

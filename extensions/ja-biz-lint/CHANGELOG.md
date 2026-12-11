@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Added checks for empty filler phrases, abstract metaphor verbs, translated "open question" wording, and continued assertions without an evidence marker.
 - Unified lint options across `lint_japanese` and `write_japanese_document`.
-- Preserved allowance reasons in reports and save logs.
+- Added English and Japanese Marketplace guidance for the three AI-writing symptom classes.
 
 ## 0.3.0
 
