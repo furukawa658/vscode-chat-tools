@@ -11,10 +11,12 @@ use std::sync::OnceLock;
 
 mod corpus;
 mod gate;
+mod integration;
 mod presentation;
 mod storyline;
 
 pub use corpus::{lint_corpus_documents, CorpusDocument, CorpusTerm};
+pub use integration::{validate_slide_run, SlideArtifactInput, SlideFindingInput, SlideGateInput, SlideLayer, SlideProducer, SlideReportInput, SlideRunInput};
 pub use presentation::{analyze_pptx_bytes, extract_pptx_text, pptx_storyline_design};
 pub use storyline::{evaluate_storyline_formula, lint_storyline_text};
 

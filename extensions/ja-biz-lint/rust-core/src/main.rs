@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, extract_pptx_text, lint_corpus_documents, lint_storyline_text, pptx_storyline_design, Allowance, CorpusDocument, CorpusTerm, LintOptions, LintProfile};
+use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, extract_pptx_text, lint_corpus_documents, lint_storyline_text, pptx_storyline_design, validate_slide_run as validate_slide_run_contract, Allowance, CorpusDocument, CorpusTerm, LintOptions, LintProfile, SlideRunInput};
 use rmcp::{
     ErrorData as McpError,
     ServerHandler,
@@ -509,6 +509,15 @@ impl JaBizLintServer {
             .map(|term| CorpusTerm { preferred: term.preferred, variants: term.variants })
             .collect::<Vec<_>>();
         let report = lint_corpus_documents(&documents, &terms);
+        let json = serde_json::to_string_pretty(&report)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        Ok(CallToolResult::success(vec![Content::text(json)]))
+    }
+
+    #[tool(name = "validate_slide_run", description = "Normalize JA Biz Lint and SLIDEX-RAY reports into content, layout, visual, and human-pending gates")]
+    async fn validate_slide_run(&self, Parameters(request): Parameters<SlideRunInput>) -> Result<CallToolResult, McpError> {
+        let report = validate_slide_run_contract(request)
+            .map_err(|error| McpError::invalid_params(error, None))?;
         let json = serde_json::to_string_pretty(&report)
             .map_err(|error| McpError::internal_error(error.to_string(), None))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))

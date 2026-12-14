@@ -123,6 +123,7 @@ claims:
         (15, json!({"name":"write_japanese_document","arguments":{"path":allowance_document.clone(),"overwrite":true,"content":"関係部門とアラインしたうえで進めます。","allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path,"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash}]}})),
         (16, json!({"name":"lint_storyline","arguments":{"file_path":storyline}})),
         (17, json!({"name":"lint_corpus","arguments":{"paths":[corpus_markdown, corpus_yaml, corpus_pptx],"terms":[{"preferred":"申込者","variants":["申請者"]}]}})),
+        (18, json!({"name":"validate_slide_run","arguments":{"schema_version":"1.0","run_id":"run-mcp","artifact":{"path":"deck.pptx","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"reports":[{"producer":"ja-biz-lint","report_path":"reports/ja.json","artifact_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","gates":[{"layer":"content","status":"passed"}]},{"producer":"slidex-ray","report_path":"reports/slidex.json","artifact_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","gates":[{"layer":"layout","status":"passed"},{"layer":"visual","status":"passed"}]}],"human_pending":[]}})),
     ];
     for (id, params) in scenarios {
         call(&mut stdin, id, "tools/call", Some(params));
@@ -151,6 +152,7 @@ claims:
     assert!(names.contains(&"verify_rewrite"));
     assert!(names.contains(&"lint_storyline"));
     assert!(names.contains(&"lint_corpus"));
+    assert!(names.contains(&"validate_slide_run"));
 
     assert_eq!(replies[&3]["isError"].as_bool(), Some(true), "reply 3: {:?}", replies[&3]);
     assert_eq!(replies[&4]["isError"].as_bool(), Some(false));
@@ -181,6 +183,10 @@ claims:
     assert_eq!(corpus_report["formats"].as_array().unwrap().len(), 3);
     assert!(corpus_report["findings"].as_array().unwrap().iter().any(|finding| finding["classification"] == "confirmed" && finding["category"] == "term"));
     assert!(corpus_report["findings"].as_array().unwrap().iter().any(|finding| finding["classification"] == "candidate" && finding["category"] == "date"));
+    assert_eq!(replies[&18]["isError"].as_bool(), Some(false), "slide-run reply 18: {:?}", replies[&18]);
+    let slide_run_report: Value = serde_json::from_str(replies[&18]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(slide_run_report["status"], "passed");
+    assert_eq!(slide_run_report["gates"].as_array().unwrap().len(), 4);
     let pptx_report = replies[&12]["content"][0]["text"].as_str().unwrap();
     assert!(pptx_report.contains("\"container\": \"slide\""), "{pptx_report}");
     assert!(pptx_report.contains("画像内文字"), "{pptx_report}");
