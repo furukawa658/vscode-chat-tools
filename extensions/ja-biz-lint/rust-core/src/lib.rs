@@ -11,8 +11,10 @@ use std::sync::OnceLock;
 
 mod gate;
 mod presentation;
+mod storyline;
 
-pub use presentation::analyze_pptx_bytes;
+pub use presentation::{analyze_pptx_bytes, extract_pptx_text, pptx_storyline_design};
+pub use storyline::{evaluate_storyline_formula, lint_storyline_text};
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]

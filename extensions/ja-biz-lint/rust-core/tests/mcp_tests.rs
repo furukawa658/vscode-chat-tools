@@ -35,9 +35,27 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     let target = directory.join("doc.md");
     let presentation = directory.join("deck.pptx");
     let allowance_document = directory.join("allowance.md");
+    let storyline = directory.join("storyline.yaml");
     let outside = directory.parent().unwrap().join(format!("ja-biz-lint-outside-{}.md", std::process::id()));
     write_pptx(&presentation);
     fs::write(&allowance_document, "関係部門とアラインしたうえで進めます。\n").unwrap();
+    fs::write(&storyline, r#"meta:
+  title: 利用開始手順
+  doc_type: explanation
+  internal: true
+  audience: 利用者
+  purpose: 利用開始日を決める
+  approved: true
+claims:
+  - id: P1
+    section: purpose
+    placement: main
+    lead: 利用者は金曜までに初期設定を完了する。
+    logic: 週末前に設定を終える必要がある。
+    evidence: [設定手順書1節]
+    sources: [利用手順書 p.1]
+    kind: fact
+"#).unwrap();
     let allowance_source = fs::read(&allowance_document).unwrap();
     let allowance_hash = format!("{:x}", Sha256::digest(&allowance_source));
     let allowance_path = fs::canonicalize(&allowance_document).unwrap();
@@ -92,6 +110,7 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
         (13, json!({"name":"verify_rewrite","arguments":{"original":"担当者は田中です。期限は2027年3月末です。","rewritten":"担当者は田中です。期限は2027年3月末です。","protected_values":[{"label":"担当","value":"担当者は田中"},{"label":"期限","value":"2027年3月末"}]}})),
         (14, json!({"name":"lint_japanese","arguments":{"file_path":allowance_document.clone(),"vocabulary_path":std::env::var("JA_BIZ_LINT_VOCABULARY").ok(),"allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path.clone(),"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash.clone()}]}})),
         (15, json!({"name":"write_japanese_document","arguments":{"path":allowance_document.clone(),"overwrite":true,"content":"関係部門とアラインしたうえで進めます。","allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path,"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash}]}})),
+        (16, json!({"name":"lint_storyline","arguments":{"file_path":storyline}})),
     ];
     for (id, params) in scenarios {
         call(&mut stdin, id, "tools/call", Some(params));
@@ -118,6 +137,7 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     assert!(names.contains(&"lint_japanese"));
     assert!(names.contains(&"write_japanese_document"));
     assert!(names.contains(&"verify_rewrite"));
+    assert!(names.contains(&"lint_storyline"));
 
     assert_eq!(replies[&3]["isError"].as_bool(), Some(true), "reply 3: {:?}", replies[&3]);
     assert_eq!(replies[&4]["isError"].as_bool(), Some(false));
@@ -137,6 +157,10 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     assert_eq!(structured_report["status"], "pass");
     assert_eq!(structured_report["allowed_terms"].as_array().unwrap().len(), 1);
     assert_eq!(replies[&15]["isError"].as_bool(), Some(false), "structured write reply 15: {:?}", replies[&15]);
+    assert_eq!(replies[&16]["isError"].as_bool(), Some(false), "storyline reply 16: {:?}", replies[&16]);
+    let storyline_report: Value = serde_json::from_str(replies[&16]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(storyline_report["status"], "passed");
+    assert_eq!(storyline_report["story"].as_array().unwrap().len(), 1);
     let pptx_report = replies[&12]["content"][0]["text"].as_str().unwrap();
     assert!(pptx_report.contains("\"container\": \"slide\""), "{pptx_report}");
     assert!(pptx_report.contains("画像内文字"), "{pptx_report}");

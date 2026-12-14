@@ -37,6 +37,7 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `lint_japanese` | Check `text`, a Markdown/Text `file_path`, or a PPTX `file_path`. Returns `status`, `blocking`, `advisory`, `score`, and `summary`. PPTX findings include the slide number, slide or notes container, and paragraph position. |
 | `write_japanese_document` | Fix bold markup without changing words, check the text, and save it only when the status is `pass`. |
 | `verify_rewrite` | Compare `original` and `rewritten` and reject meaning-relevant differences. Notation-only differences are ignored. |
+| `lint_storyline` | Validate storyline YAML for required sections, evidence, calculations, unconfirmed decisions, role/schedule/risk/alternative detail, and optional design JSON or PPTX lead tracing. |
 
 `lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`. Structured documents may extend `allow` beyond `term` and a non-empty `reason` with `path`, `original`, and `source_sha256`. JA Biz Lint applies the allowance only when all three values match the current file. They also accept `original` or `original_path` so lines kept from the source are not rejected.
 
@@ -45,6 +46,8 @@ Set `vocabulary_preset: "slide-business-ja"` to lint slide-oriented banned terms
 For PPTX, only displayed slide text and speaker notes are read. Image text, pre-conversion SmartArt text, and encrypted content are reported as uninspected. Shape placement, overlap, clipping, and text fitting belong to SLIDEX-RAY and are not checked by JA Biz Lint.
 
 `verify_rewrite` accepts `protected_values: [{ label, value }]`. If a protected owner, deadline, conclusion, certainty marker, or other value disappears or changes count, the tool rejects and returns the labeled difference in `protected_changes`.
+
+`lint_storyline` accepts `text` or an absolute UTF-8 YAML `file_path`. It also accepts one of inline `design`, a `design_path`, or a `pptx_path`; placement checks trace each main claim to displayed text, require hypothesis or unconfirmed markers, and require calculation values and decision/review slides. PPTX geometry is still owned by SLIDEX-RAY.
 
 ## Pass and Reject
 

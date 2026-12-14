@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, Allowance, LintOptions, LintProfile};
+use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, lint_storyline_text, pptx_storyline_design, Allowance, LintOptions, LintProfile};
 use rmcp::{
     ErrorData as McpError,
     ServerHandler,
@@ -97,6 +97,20 @@ pub struct RewriteRequest {
     pub rewritten_path: Option<String>,
     #[serde(default)]
     pub protected_values: Option<Vec<ProtectedValue>>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct StorylineRequest {
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub design: Option<serde_json::Value>,
+    #[serde(default)]
+    pub design_path: Option<String>,
+    #[serde(default)]
+    pub pptx_path: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -286,17 +300,20 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
 
     if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|error| McpError::internal_error(error.to_string(), None))?; }
     let parent = path.parent().unwrap_or(Path::new("."));
-    let mut temp = tempfile::Builder::new()
-        .prefix(".ja-biz-lint-")
-        .suffix(".tmp")
-        .tempfile_in(parent)
-        .map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
-    temp.write_all(fixed_text.as_bytes()).map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
-    temp.as_file().sync_all().map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|value| value.as_nanos()).unwrap_or(0);
+    let temp = parent.join(format!(".ja-biz-lint-{}-{nonce}.tmp", std::process::id()));
+    {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temp)
+            .map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+        file.write_all(fixed_text.as_bytes()).map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+        file.sync_all().map_err(|error| McpError::internal_error(format!("保存用一時ファイルに失敗: {error}"), None))?;
+    }
     if request.overwrite {
-        temp.persist(&path).map_err(|error| McpError::internal_error(format!("保存先の置換に失敗: {}", error.error), None))?;
+        if path.exists() { fs::remove_file(&path).map_err(|error| McpError::internal_error(error.to_string(), None))?; }
+        fs::rename(&temp, &path).map_err(|error| { let _ = fs::remove_file(&temp); McpError::internal_error(error.to_string(), None) })?;
     } else {
-        temp.persist_noclobber(&path).map_err(|error| McpError::invalid_params(format!("保存先が競合した: {}", error.error), None))?;
+        fs::hard_link(&temp, &path).map_err(|error| { let _ = fs::remove_file(&temp); McpError::invalid_params(format!("保存先が競合した: {error}"), None) })?;
+        let _ = fs::remove_file(&temp);
     }
     let log_error = record_write(&path, report.status, &report, &fixed_text).err();
 
@@ -400,6 +417,38 @@ impl JaBizLintServer {
                 Ok(result)
             }
         }
+    }
+
+    #[tool(name = "lint_storyline", description = "Validate storyline YAML structure, evidence, calculations, unconfirmed items and optional design or PPTX content tracing")]
+    async fn lint_storyline(&self, Parameters(request): Parameters<StorylineRequest>) -> Result<CallToolResult, McpError> {
+        let source = match (request.text, request.file_path) {
+            (Some(text), None) => text,
+            (None, Some(file_path)) => fs::read_to_string(safe_path(&file_path, false)?)
+                .map_err(|error| McpError::invalid_params(format!("storylineはUTF-8 YAMLが必要: {error}"), None))?,
+            (Some(_), Some(_)) => return Err(McpError::invalid_params("text と file_path は同時に指定しない", None)),
+            (None, None) => return Err(McpError::invalid_params("text or file_path is required", None)),
+        };
+        let design = match (request.design, request.design_path, request.pptx_path) {
+            (Some(design), None, None) => Some(design),
+            (None, Some(design_path), None) => {
+                let bytes = fs::read(safe_path(&design_path, false)?)
+                    .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+                Some(serde_json::from_slice(&bytes)
+                    .map_err(|error| McpError::invalid_params(format!("design_pathはJSONが必要: {error}"), None))?)
+            }
+            (None, None, Some(pptx_path)) => {
+                let bytes = fs::read(safe_path(&pptx_path, false)?)
+                    .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+                Some(pptx_storyline_design(&bytes).map_err(|error| McpError::invalid_params(error, None))?)
+            }
+            (None, None, None) => None,
+            _ => return Err(McpError::invalid_params("design、design_path、pptx_path は1つだけ指定する", None)),
+        };
+        let report = lint_storyline_text(&source, design.as_ref())
+            .map_err(|error| McpError::invalid_params(error, None))?;
+        let json = serde_json::to_string_pretty(&report)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        Ok(CallToolResult::success(vec![Content::text(json)]))
     }
 }
 
