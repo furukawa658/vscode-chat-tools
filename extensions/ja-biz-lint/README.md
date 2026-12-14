@@ -10,15 +10,14 @@ Analysis runs locally in a bundled Rust binary with Lindera's embedded dictionar
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
-## New in 0.4.0
+## New in 0.5.0
 
-JA Biz Lint now separates common AI-writing symptoms so agents can choose a concrete repair:
+JA Biz Lint now checks the content side of slide-document work as one workflow:
 
-- **Empty filler**: `鍵となる`-style phrases that add emphasis without facts.
-- **Translationese and personification**: abstract subjects that "carry" or "open" something, or findings that are "dug out."
-- **Unsupported assertion candidates**: continued claims with no stated scope or evidence marker.
-
-Empty filler and metaphor/translation patterns block the save gate. Unsupported assertions are advisory so a human can check the evidence before deciding whether to weaken the claim.
+- **Storyline validation**: required sections, evidence, calculations, unconfirmed items, decisions, and displayed-text tracing.
+- **Cross-document consistency**: confirmed terminology variants and candidate differences in numbers, dates, states, milestones, page references, and business days across Markdown, YAML, and PPTX.
+- **Purpose-specific profiles**: proposal, plan, approval, report, and presentation requirements while preserving business, technical, and casual behavior.
+- **One quality result**: a shared contract for JA Biz Lint content checks, SLIDEX-RAY layout/visual reports, and human-pending decisions.
 
 ## Quick Start
 

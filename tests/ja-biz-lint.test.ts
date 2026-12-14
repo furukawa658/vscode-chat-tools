@@ -13,10 +13,30 @@ describe("JA Biz Lint MCP extension", () => {
 
   test("Marketplace metadata exposes MCP provider only", async () => {
     const manifest = await Bun.file(join(extensionRoot, "package.json")).json();
-    expect(manifest.version).toBe("0.4.0");
+    expect(manifest.version).toBe("0.5.0");
+    expect(manifest.description).toContain("slide documents");
+    expect(manifest.keywords).toEqual(expect.arrayContaining(["pptx", "slide", "storyline"]));
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.ja-biz-lint");
     expect(manifest.contributes.commands).toBeUndefined();
     expect(manifest.contributes.configuration).toBeUndefined();
+  });
+
+  test("release metadata and slide tools agree on 0.5.0", async () => {
+    const cargo = await Bun.file(join(extensionRoot, "rust-core", "Cargo.toml")).text();
+    const server = await Bun.file(join(extensionRoot, "rust-core", "src", "main.rs")).text();
+    const changelog = await Bun.file(join(extensionRoot, "CHANGELOG.md")).text();
+    const readme = await Bun.file(join(extensionRoot, "README.md")).text();
+    const readmeJa = await Bun.file(join(extensionRoot, "README.ja.md")).text();
+
+    expect(cargo).toContain('version = "0.5.0"');
+    expect(server).toContain('version: "0.5.0".to_string()');
+    expect(changelog).toContain("## 0.5.0");
+    expect(readme).toContain("## New in 0.5.0");
+    expect(readmeJa).toContain("## 0.5.0の更新内容");
+    for (const tool of ["lint_storyline", "lint_corpus", "validate_slide_run"]) {
+      expect(readme).toContain(tool);
+      expect(readmeJa).toContain(tool);
+    }
   });
 
   test("extension passes roots as env and cwd", async () => {
