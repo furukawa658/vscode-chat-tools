@@ -40,7 +40,7 @@ AIが書きやすい日本語の不自然さを、修正方法が選べる3種�
 | `lint_storyline` | storyline YAMLの必須章、根拠、計算、未確認事項、体制・工程・リスク・代替案を検査し、指定時はdesign JSONまたはPPTXの本文と照合する。 |
 | `lint_corpus` | Markdown、YAML、PPTXを2件以上まとめ、用語・数値・日付・状態・参照の不一致候補を返す。 |
 
-`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow` を受け付ける。従来の `term` と空でない `reason` に加え、構造化文書では `path`、`original`、`source_sha256` を同時に指定する。位置、全文、原稿hashのいずれかが変わった場合は例外を適用せずblockingに戻す。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
+`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow` を受け付ける。文書目的の `proposal`、`plan`、`approval`、`report`、`presentation` では、`PROFILE-STRUCTURE` と `PROFILE-EVIDENCE` に加え、目的別の文章長を適用する。根拠不足は `proposal` と `approval` でblocking、`plan`、`report`、`presentation` でadvisoryとする。従来の `business`、`technical`、`casual` は既存動作を維持する。`presentation` は本文だけを検査し、文字サイズ、座標、配色、配置は扱わない。従来の `term` と空でない `reason` に加え、構造化文書では `path`、`original`、`source_sha256` を同時に指定する。位置、全文、原稿hashのいずれかが変わった場合は例外を適用せずblockingに戻す。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
 
 `vocabulary_preset: "slide-business-ja"` を指定すると、スライド向けの禁止語とビッグワードを組込み語彙として検査する。個別辞書の `vocabulary_path` または `JA_BIZ_LINT_VOCABULARY` を指定した場合は、外部辞書をプリセットより優先する。同じ語句は1件のfindingへまとめる。
 

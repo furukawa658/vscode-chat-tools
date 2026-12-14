@@ -553,6 +553,15 @@ mod tests {
     }
 
     #[test]
+    fn document_purpose_profile_uses_mcp_fields() {
+        let request: LintRequest = serde_json::from_value(serde_json::json!({
+            "text": "# 目的\n# 課題\n# 提案\n# 効果\n# 根拠\n本文です。",
+            "profile": "proposal"
+        })).unwrap();
+        assert_eq!(request.profile, Some(LintProfile::Proposal));
+    }
+
+    #[test]
     fn unknown_vocabulary_preset_is_rejected() {
         let result = validate_vocabulary_preset(&Some("unknown".to_string()));
         assert!(result.is_err());
