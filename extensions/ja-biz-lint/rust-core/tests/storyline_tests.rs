@@ -113,7 +113,7 @@ calculations:
 
 #[test]
 fn slide_reference_example_matches_the_rust_checker() {
-    let source = include_str!("../../../../../.github/skills/slide/examples/storyline-good.yaml");
+    let source = include_str!("fixtures/storyline-good.yaml");
     let report = lint_storyline_text(source, None).unwrap();
     assert_eq!(report.status, "passed", "errors: {:?}", report.errors);
     assert!(report.errors.is_empty(), "errors: {:?}", report.errors);
