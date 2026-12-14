@@ -38,6 +38,7 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `write_japanese_document` | Fix bold markup without changing words, check the text, and save it only when the status is `pass`. |
 | `verify_rewrite` | Compare `original` and `rewritten` and reject meaning-relevant differences. Notation-only differences are ignored. |
 | `lint_storyline` | Validate storyline YAML for required sections, evidence, calculations, unconfirmed decisions, role/schedule/risk/alternative detail, and optional design JSON or PPTX lead tracing. |
+| `lint_corpus` | Compare two or more Markdown, YAML, and PPTX files for terminology, numeric, date, state, and reference inconsistencies. |
 
 `lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`. Structured documents may extend `allow` beyond `term` and a non-empty `reason` with `path`, `original`, and `source_sha256`. JA Biz Lint applies the allowance only when all three values match the current file. They also accept `original` or `original_path` so lines kept from the source are not rejected.
 
@@ -48,6 +49,8 @@ For PPTX, only displayed slide text and speaker notes are read. Image text, pre-
 `verify_rewrite` accepts `protected_values: [{ label, value }]`. If a protected owner, deadline, conclusion, certainty marker, or other value disappears or changes count, the tool rejects and returns the labeled difference in `protected_changes`.
 
 `lint_storyline` accepts `text` or an absolute UTF-8 YAML `file_path`. It also accepts one of inline `design`, a `design_path`, or a `pptx_path`; placement checks trace each main claim to displayed text, require hypothesis or unconfirmed markers, and require calculation values and decision/review slides. PPTX geometry is still owned by SLIDEX-RAY.
+
+`lint_corpus` accepts at least two absolute `paths` and optional `terms: [{ preferred, variants }]`. Explicit dictionary variants are reported as `confirmed`; differences in dates, amounts, units, state labels, milestones, page references, or business-day counts are reported as `candidate`. Findings separate `within-document` from `cross-file` relations and list missing documents. The tool does not decide which value or term is business-correct and does not rewrite files.
 
 ## Pass and Reject
 

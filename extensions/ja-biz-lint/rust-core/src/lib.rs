@@ -9,10 +9,12 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+mod corpus;
 mod gate;
 mod presentation;
 mod storyline;
 
+pub use corpus::{lint_corpus_documents, CorpusDocument, CorpusTerm};
 pub use presentation::{analyze_pptx_bytes, extract_pptx_text, pptx_storyline_design};
 pub use storyline::{evaluate_storyline_formula, lint_storyline_text};
 

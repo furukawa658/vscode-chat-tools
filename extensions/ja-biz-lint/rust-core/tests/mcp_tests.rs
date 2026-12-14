@@ -7,12 +7,17 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-fn write_pptx(path: &std::path::Path) {
+fn write_pptx_with_text(path: &std::path::Path, text: &str) {
     let file = fs::File::create(path).unwrap();
     let mut archive = zip::ZipWriter::new(file);
     archive.start_file("ppt/slides/slide1.xml", zip::write::SimpleFileOptions::default()).unwrap();
-    archive.write_all(r#"<p:sld xmlns:p="x" xmlns:a="x"><p:cSld><p:spTree><a:p><a:r><a:t>API契約をシームレスにつなぎます。</a:t></a:r></a:p></p:spTree></p:cSld></p:sld>"#.as_bytes()).unwrap();
+    let xml = format!(r#"<p:sld xmlns:p="x" xmlns:a="x"><p:cSld><p:spTree><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:spTree></p:cSld></p:sld>"#);
+    archive.write_all(xml.as_bytes()).unwrap();
     archive.finish().unwrap();
+}
+
+fn write_pptx(path: &std::path::Path) {
+    write_pptx_with_text(path, "API契約をシームレスにつなぎます。");
 }
 
 fn temp_dir() -> std::path::PathBuf {
@@ -36,9 +41,15 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     let presentation = directory.join("deck.pptx");
     let allowance_document = directory.join("allowance.md");
     let storyline = directory.join("storyline.yaml");
+    let corpus_markdown = directory.join("corpus.md");
+    let corpus_yaml = directory.join("corpus.yaml");
+    let corpus_pptx = directory.join("corpus.pptx");
     let outside = directory.parent().unwrap().join(format!("ja-biz-lint-outside-{}.md", std::process::id()));
     write_pptx(&presentation);
+    write_pptx_with_text(&corpus_pptx, "申込者の期限は2027年3月31日、状態は承認待ち、3営業日を要する。");
     fs::write(&allowance_document, "関係部門とアラインしたうえで進めます。\n").unwrap();
+    fs::write(&corpus_markdown, "申込者の手順。\n期限: 2027-03-31\n状態: 承認待ち\n営業日: 3営業日\n").unwrap();
+    fs::write(&corpus_yaml, "申請者の手順。\n期限: 2027年4月1日\n状態: 承認待ち\n営業日: 3営業日\n").unwrap();
     fs::write(&storyline, r#"meta:
   title: 利用開始手順
   doc_type: explanation
@@ -111,6 +122,7 @@ claims:
         (14, json!({"name":"lint_japanese","arguments":{"file_path":allowance_document.clone(),"vocabulary_path":std::env::var("JA_BIZ_LINT_VOCABULARY").ok(),"allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path.clone(),"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash.clone()}]}})),
         (15, json!({"name":"write_japanese_document","arguments":{"path":allowance_document.clone(),"overwrite":true,"content":"関係部門とアラインしたうえで進めます。","allow":[{"term":"アライン","reason":"原稿の固有仕様名","path":allowance_path,"original":"関係部門とアラインしたうえで進めます。","source_sha256":allowance_hash}]}})),
         (16, json!({"name":"lint_storyline","arguments":{"file_path":storyline}})),
+        (17, json!({"name":"lint_corpus","arguments":{"paths":[corpus_markdown, corpus_yaml, corpus_pptx],"terms":[{"preferred":"申込者","variants":["申請者"]}]}})),
     ];
     for (id, params) in scenarios {
         call(&mut stdin, id, "tools/call", Some(params));
@@ -138,6 +150,7 @@ claims:
     assert!(names.contains(&"write_japanese_document"));
     assert!(names.contains(&"verify_rewrite"));
     assert!(names.contains(&"lint_storyline"));
+    assert!(names.contains(&"lint_corpus"));
 
     assert_eq!(replies[&3]["isError"].as_bool(), Some(true), "reply 3: {:?}", replies[&3]);
     assert_eq!(replies[&4]["isError"].as_bool(), Some(false));
@@ -161,6 +174,13 @@ claims:
     let storyline_report: Value = serde_json::from_str(replies[&16]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(storyline_report["status"], "passed");
     assert_eq!(storyline_report["story"].as_array().unwrap().len(), 1);
+    assert_eq!(replies[&17]["isError"].as_bool(), Some(false), "corpus reply 17: {:?}", replies[&17]);
+    let corpus_report: Value = serde_json::from_str(replies[&17]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(corpus_report["status"], "review");
+    assert_eq!(corpus_report["document_count"], 3);
+    assert_eq!(corpus_report["formats"].as_array().unwrap().len(), 3);
+    assert!(corpus_report["findings"].as_array().unwrap().iter().any(|finding| finding["classification"] == "confirmed" && finding["category"] == "term"));
+    assert!(corpus_report["findings"].as_array().unwrap().iter().any(|finding| finding["classification"] == "candidate" && finding["category"] == "date"));
     let pptx_report = replies[&12]["content"][0]["text"].as_str().unwrap();
     assert!(pptx_report.contains("\"container\": \"slide\""), "{pptx_report}");
     assert!(pptx_report.contains("画像内文字"), "{pptx_report}");

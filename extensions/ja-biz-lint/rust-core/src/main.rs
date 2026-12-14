@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, lint_storyline_text, pptx_storyline_design, Allowance, LintOptions, LintProfile};
+use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, extract_pptx_text, lint_corpus_documents, lint_storyline_text, pptx_storyline_design, Allowance, CorpusDocument, CorpusTerm, LintOptions, LintProfile};
 use rmcp::{
     ErrorData as McpError,
     ServerHandler,
@@ -111,6 +111,20 @@ pub struct StorylineRequest {
     pub design_path: Option<String>,
     #[serde(default)]
     pub pptx_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct CorpusTermRequest {
+    pub preferred: String,
+    #[serde(default)]
+    pub variants: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct CorpusRequest {
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub terms: Option<Vec<CorpusTermRequest>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -446,6 +460,55 @@ impl JaBizLintServer {
         };
         let report = lint_storyline_text(&source, design.as_ref())
             .map_err(|error| McpError::invalid_params(error, None))?;
+        let json = serde_json::to_string_pretty(&report)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        Ok(CallToolResult::success(vec![Content::text(json)]))
+    }
+
+    #[tool(name = "lint_corpus", description = "Compare Markdown, YAML and PPTX for terminology, numeric, date, state and reference inconsistencies")]
+    async fn lint_corpus(&self, Parameters(request): Parameters<CorpusRequest>) -> Result<CallToolResult, McpError> {
+        if request.paths.len() < 2 {
+            return Err(McpError::invalid_params("paths には2件以上の文書を指定する", None));
+        }
+        let mut seen = std::collections::HashSet::new();
+        let mut documents = Vec::new();
+        for requested in request.paths {
+            let path = safe_path(&requested, false)?;
+            if !seen.insert(path.clone()) {
+                return Err(McpError::invalid_params(format!("同じ文書が重複している: {}", path.display()), None));
+            }
+            let extension = path.extension()
+                .and_then(|value| value.to_str())
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_default();
+            let bytes = fs::read(&path)
+                .map_err(|error| McpError::invalid_params(format!("文書を読めない {}: {error}", path.display()), None))?;
+            let (format, text) = match extension.as_str() {
+                "md" | "markdown" => ("markdown".to_string(), String::from_utf8(bytes)
+                    .map_err(|error| McpError::invalid_params(format!("{} はUTF-8 Markdownが必要: {error}", path.display()), None))?),
+                "yaml" | "yml" => ("yaml".to_string(), String::from_utf8(bytes)
+                    .map_err(|error| McpError::invalid_params(format!("{} はUTF-8 YAMLが必要: {error}", path.display()), None))?),
+                "pptx" => {
+                    let text = extract_pptx_text(&bytes)
+                        .map_err(|error| McpError::invalid_params(format!("PPTXを抽出できない: {error}"), None))?
+                        .into_iter()
+                        .map(|paragraph| format!("{}: {}", paragraph.location.source_key(), paragraph.text))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    ("pptx".to_string(), text)
+                }
+                _ => return Err(McpError::invalid_params("Markdown、YAML、PPTXだけを指定する", None)),
+            };
+            documents.push(CorpusDocument {
+                id: path.to_string_lossy().into_owned(),
+                format,
+                text,
+            });
+        }
+        let terms = request.terms.unwrap_or_default().into_iter()
+            .map(|term| CorpusTerm { preferred: term.preferred, variants: term.variants })
+            .collect::<Vec<_>>();
+        let report = lint_corpus_documents(&documents, &terms);
         let json = serde_json::to_string_pretty(&report)
             .map_err(|error| McpError::internal_error(error.to_string(), None))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))

@@ -38,6 +38,7 @@ AIが書きやすい日本語の不自然さを、修正方法が選べる3種�
 | `write_japanese_document` | 語を変えずに太字の記法を直してから検査し、`pass` のときだけ保存する。 |
 | `verify_rewrite` | `original` と `rewritten` を比べ、意味に関わる差があれば `reject` を返す。表記だけの差は無視する。 |
 | `lint_storyline` | storyline YAMLの必須章、根拠、計算、未確認事項、体制・工程・リスク・代替案を検査し、指定時はdesign JSONまたはPPTXの本文と照合する。 |
+| `lint_corpus` | Markdown、YAML、PPTXを2件以上まとめ、用語・数値・日付・状態・参照の不一致候補を返す。 |
 
 `lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow` を受け付ける。従来の `term` と空でない `reason` に加え、構造化文書では `path`、`original`、`source_sha256` を同時に指定する。位置、全文、原稿hashのいずれかが変わった場合は例外を適用せずblockingに戻す。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
 
@@ -48,6 +49,8 @@ PPTXではスライド本文と発表者ノートの表示文字だけを読み�
 `verify_rewrite` は `protected_values: [{ label, value }]` を受け付ける。担当者、期限、結論、確度表示などの指定値が原文から消えるか出現回数が変わると、`protected_changes` に名称と件数を返してrejectする。
 
 `lint_storyline` は `text` または絶対パスのUTF-8 YAML `file_path` を受け付ける。任意でインラインの `design`、`design_path`、`pptx_path` の1つを指定すると、主張の完全一致、推測・未確認の目印、計算値、判断事項・レビュー依頼スライドを表示文字に照合する。PPTXの図形位置・重なり・文字切れはSLIDEX-RAYの責務であり、JA Biz Lintでは検査しない。
+
+`lint_corpus` は絶対パスの `paths` を2件以上と、任意の `terms: [{ preferred, variants }]` を受け付ける。明示辞書の表記違いは `confirmed`、日付・金額・単位・状態・マイルストーン・ページ参照・営業日数の値差は `candidate` として返す。検出結果は `within-document` と `cross-file` を分け、欠落した文書も示す。どの用語や値が業務上正しいかは判定せず、文書を自動書換えしない。
 
 ## 合否の定義
 
