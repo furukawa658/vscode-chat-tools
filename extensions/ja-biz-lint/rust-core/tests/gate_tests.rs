@@ -32,6 +32,36 @@ fn vocabulary_table_is_loaded_and_stems_are_removed() {
 }
 
 #[test]
+fn slide_preset_detects_slide_terms_without_duplicate_findings() {
+    let options = LintOptions {
+        vocabulary_preset: Some("slide-business-ja".to_string()),
+        ..LintOptions::default()
+    };
+    let report = analyze_text_with_options(
+        "API契約をシームレスにつなぎ、北極星へアラインします。",
+        &options,
+    ).unwrap();
+    assert!(report.vocabulary_loaded);
+    assert_eq!(
+        report.blocking.iter().filter(|item| item.rule_id == "banned_term").count(),
+        1
+    );
+    assert_eq!(
+        report.advisory.iter().filter(|item| item.rule_id == "caution_term").count(),
+        1
+    );
+}
+
+#[test]
+fn vocabulary_path_takes_precedence_over_preset() {
+    let mut options = vocabulary_options();
+    options.vocabulary_preset = Some("slide-business-ja".to_string());
+    let report = analyze_text_with_options("担当者へアウトプットを渡します。", &options).unwrap();
+    assert!(report.vocabulary_loaded);
+    assert!(!report.blocking.iter().any(|item| item.rule_id == "banned_term"));
+}
+
+#[test]
 fn natural_fixture_passes() {
     let report = analyze_text_with_options(&fixture("natural.md"), &LintOptions::default()).unwrap();
     assert_eq!(report.status, LintStatus::Pass);

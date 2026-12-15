@@ -44,13 +44,17 @@ fn has_evidence_marker(text: &str) -> bool {
 }
 
 pub fn scan_line(line: &ScanLine, vocabulary: &Option<Vocabulary>, _options: &LintOptions, result: &mut GateResult) {
+    let mut built_in_matches = Vec::new();
     let filler = ["と言えるでしょう", "と言えるだろう", "と言えます", "ということになるでしょう", "のではないでしょうか", "大切なのは", "ここで大事なのは", "ここで重要なのは", "ここで肝心なのは", "結論から言うと", "結論として", "いかがでしたか", "いかがでしょうか", "まとめると", "総じて", "非常に重要", "極めて重要", "言うまでもなく", "言うまでもありません", "まさしく", "それでは、", "このような中", "ここで注目したいのは", "見ていきましょう", "紹介していきます", "解説していきます", "深掘りしていきます", "個人差がありますが", "あくまで一例ですが", "について見ていく", "を探求する", "正直に言うと、", "に他なりません", "と言っても過言ではありません"];
     for phrase in filler {
         if line.text.contains(phrase) { push(result, finding(line, "filler_phrase", "B2", "warning", &format!("AI文体の型「{phrase}」を検出しました。"), "前置きや常套句を削り、本題から書く", &line.text, "原文の強さや意味を変える場合は元のまま残す")); }
     }
     let empty_words = ["正面から扱う", "正面から見る", "正面から書く", "正面から立てる", "正面から回収する", "核心的", "鍵となる", "根本的な", "多角的", "包括的", "総合的", "掘り下げる", "深掘りする", "言語化する", "手触り", "肌感", "温度感", "血の通った", "泥臭", "解像度", "腹落ち", "メンタルモデル", "本質的", "地に足のついた", "等身大", "意思決定OS", "土台", "羅針盤", "起爆剤", "触媒", "真理", "虚飾", "境地", "美学", "深淵", "冷徹", "禁欲的", "優美", "極致", "宿命", "価値を最大化", "車の両輪", "潤滑油", "精鋭", "豊富な実績", "万全の", "北極星", "レバレッジ"];
     for phrase in empty_words {
-        if line.text.contains(phrase) { push(result, finding(line, "empty_word", "D2", "warning", &format!("具体性のない語「{phrase}」を検出しました。"), "指している事実を書く。材料がなければ削る", &line.text, "定着した専門用語や原文の意図を変える表現の場合")); }
+        if line.text.contains(phrase) {
+            built_in_matches.push(phrase);
+            push(result, finding(line, "empty_word", "D2", "warning", &format!("具体性のない語「{phrase}」を検出しました。"), "指している事実を書く。材料がなければ削る", &line.text, "定着した専門用語や原文の意図を変える表現の場合"));
+        }
     }
     if line.text.contains("一概には言え") || line.text.contains("ケースバイケース")
         || line.text.contains("状況に応じて判断することが重要") {
@@ -87,24 +91,31 @@ pub fn scan_line(line: &ScanLine, vocabulary: &Option<Vocabulary>, _options: &Li
         push(result, finding(line, "emoji", "E2", "warning", "絵文字を検出しました。", "絵文字を削る", &line.text, "絵文字自体がステータス記号として必要な場合"));
     }
     for phrase in ["アラインする", "アラインした", "アラインは", "アライン", "解き放つ", "解き放ち", "シームレスな", "ドライブする", "ペインポイント", "オポチュニティ", "ナビゲートする", "レバレッジをかける"] {
-        if line.text.contains(phrase) { push(result, finding(line, "banned_term", "D2", "warning", "使わない語を検出しました。", "文脈に合う日本語の語に置き換える", &line.text, "固有名詞・製品名・規格名・引用として残す語はallowで理由を付ける")); }
+        if line.text.contains(phrase) {
+            built_in_matches.push(phrase);
+            push(result, finding(line, "banned_term", "D2", "warning", "使わない語を検出しました。", "文脈に合う日本語の語に置き換える", &line.text, "固有名詞・製品名・規格名・引用として残す語はallowで理由を付ける"));
+        }
     }
     for phrase in ["シナジー", "イノベーション", "エコシステム", "コアコンピタンス", "付加価値", "パラダイムシフト", "最適化"] {
-        if line.text.contains(phrase) && !line.text.chars().any(|ch| ch.is_ascii_digit() || ('０'..='９').contains(&ch)) { push(result, finding(line, "big_word", "A5", "warning", "具体化されていないビッグワードを検出しました。", "誰が何をどうするか、どの数値や状態が変わるかを書く", &line.text, "定義や一般論として使う場合")); }
+        if line.text.contains(phrase) {
+            built_in_matches.push(phrase);
+            if !line.text.chars().any(|ch| ch.is_ascii_digit() || ('０'..='９').contains(&ch)) { push(result, finding(line, "big_word", "A5", "warning", "具体化されていないビッグワードを検出しました。", "誰が何をどうするか、どの数値や状態が変わるかを書く", &line.text, "定義や一般論として使う場合")); }
+        }
     }
     if line.kind != "table" && (line.text.ends_with(':') || line.text.ends_with('：')) {
         let severity = if line.kind == "list" || line.text.chars().count() <= 8 { "info" } else { "warning" };
         push(result, finding(line, "trailing_colon", "E2", severity, "行末のコロンを検出しました。", "句点で終えるか、前置きを削る", &line.text, "ラベルと値をつなぐコロンは残す"));
     }
     if let Some(vocabulary) = vocabulary {
+        let is_builtin_match = |regex: &fancy_regex::Regex| built_in_matches.iter().any(|term| regex.is_match(term).unwrap_or(false));
         for (regex, hint) in &vocabulary.banned {
-            if regex.is_match(&line.text).unwrap_or(false) { push(result, finding(line, "banned_term", "D2", "warning", "使わない語を検出しました。", hint, &line.text, "固有名詞・製品名・規格名・引用として残す語はallowで理由を付ける")); }
+            if regex.is_match(&line.text).unwrap_or(false) && !is_builtin_match(regex) { push(result, finding(line, "banned_term", "D2", "warning", "使わない語を検出しました。", hint, &line.text, "固有名詞・製品名・規格名・引用として残す語はallowで理由を付ける")); }
         }
         for (regex, hint) in &vocabulary.caution {
-            if regex.is_match(&line.text).unwrap_or(false) { push(result, finding(line, "caution_term", "D2", "info", "文脈によっては使える語を検出しました。", hint, &line.text, "文脈を確認できている場合")); }
+            if regex.is_match(&line.text).unwrap_or(false) && !is_builtin_match(regex) { push(result, finding(line, "caution_term", "D2", "info", "文脈によっては使える語を検出しました。", hint, &line.text, "文脈を確認できている場合")); }
         }
         for (regex, hint) in &vocabulary.big_words {
-            if regex.is_match(&line.text).unwrap_or(false) && !line.text.chars().any(|ch| ch.is_ascii_digit() || ('０'..='９').contains(&ch)) { push(result, finding(line, "big_word", "A5", "warning", "具体化されていないビッグワードを検出しました。", hint, &line.text, "定義や一般論として使う場合")); }
+            if regex.is_match(&line.text).unwrap_or(false) && !is_builtin_match(regex) && !line.text.chars().any(|ch| ch.is_ascii_digit() || ('０'..='９').contains(&ch)) { push(result, finding(line, "big_word", "A5", "warning", "具体化されていないビッグワードを検出しました。", hint, &line.text, "定義や一般論として使う場合")); }
         }
     }
     for (phrase, rule, code, suggestion) in [("重要なのは", "weak_signal", "D2", "前置きや飾りなら削る。意味を担っていれば残す"), ("という点で", "translationese", "D1", "人や状況を主語にし、動詞を日本語の形に戻す"), ("場合による", "hedge", "A3", "条件と結論を書く"), ("した瞬間", "metaphor_verb", "D3", "「〜すると」「〜したとき」を検討する"), ("劇的に", "empty_word", "D2", "数値や比較がなければ削る"), ("画期的", "empty_word", "D2", "数値や比較がなければ削る")] {

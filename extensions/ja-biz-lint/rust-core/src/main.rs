@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_text_with_options, autofix_bold, Allowance, LintOptions, LintProfile};
+use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, Allowance, LintOptions, LintProfile};
 use rmcp::{
     ErrorData as McpError,
     ServerHandler,
@@ -39,6 +39,8 @@ pub struct LintRequest {
     pub original_path: Option<String>,
     #[serde(default)]
     pub vocabulary_path: Option<String>,
+    #[serde(default)]
+    pub vocabulary_preset: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -67,6 +69,8 @@ pub struct WriteRequest {
     pub allow: Option<Vec<AllowRequest>>,
     #[serde(default)]
     pub vocabulary_path: Option<String>,
+    #[serde(default)]
+    pub vocabulary_preset: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -96,6 +100,16 @@ struct WriteLog {
 struct AllowedLog {
     term: String,
     reason: String,
+}
+
+fn validate_vocabulary_preset(preset: &Option<String>) -> Result<(), McpError> {
+    if preset.as_deref().is_some_and(|value| value != "slide-business-ja") {
+        return Err(McpError::invalid_params(
+            "vocabulary_preset は slide-business-ja を指定する",
+            None,
+        ));
+    }
+    Ok(())
 }
 
 fn canonical_roots() -> Result<Vec<PathBuf>, McpError> {
@@ -201,6 +215,7 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
     if request.content.trim().is_empty() {
         return Err(McpError::invalid_params("content に本文を指定する", None));
     }
+    validate_vocabulary_preset(&request.vocabulary_preset)?;
     let path = safe_path(&request.path, true)?;
     let exists = path.exists();
     if exists && !request.overwrite {
@@ -227,6 +242,7 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
         Some(path) => Some(safe_path(&path, false)?.to_string_lossy().into_owned()),
         None => None,
     };
+    options.vocabulary_preset = request.vocabulary_preset;
     let report = analyze_text_with_options(&fixed_text, &options)
         .map_err(|error| McpError::internal_error(error, None))?;
 
@@ -279,10 +295,18 @@ impl JaBizLintServer {
 
     #[tool(name = "lint_japanese", description = "Lint Japanese text and return pass/reject status, blocking and advisory diagnostics")]
     async fn lint_japanese(&self, Parameters(request): Parameters<LintRequest>) -> Result<CallToolResult, McpError> {
-        let text = if let Some(text) = request.text {
-            text
+        validate_vocabulary_preset(&request.vocabulary_preset)?;
+        let (text, pptx) = if let Some(text) = request.text {
+            (Some(text), None)
         } else if let Some(file_path) = request.file_path {
-            fs::read_to_string(safe_path(&file_path, false)?).map_err(|error| McpError::internal_error(error.to_string(), None))?
+            let path = safe_path(&file_path, false)?;
+            if path.extension().and_then(|value| value.to_str()).is_some_and(|value| value.eq_ignore_ascii_case("pptx")) {
+                let bytes = fs::read(path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+                (None, Some(bytes))
+            } else {
+                let text = fs::read_to_string(path).map_err(|error| McpError::internal_error(error.to_string(), None))?;
+                (Some(text), None)
+            }
         } else {
             return Err(McpError::invalid_params("text or file_path is required", None));
         };
@@ -298,9 +322,13 @@ impl JaBizLintServer {
             options.original = request.original;
         }
         options.vocabulary_path = if let Some(path) = request.vocabulary_path { Some(safe_path(&path, false)?.to_string_lossy().into_owned()) } else { None };
+        options.vocabulary_preset = request.vocabulary_preset;
 
-        let report = analyze_text_with_options(&text, &options)
-            .map_err(|error| McpError::internal_error(error, None))?;
+        let report = if let Some(bytes) = pptx {
+            analyze_pptx_bytes(&bytes, &options)
+        } else {
+            analyze_text_with_options(text.as_deref().unwrap_or(""), &options)
+        }.map_err(|error| McpError::invalid_params(error, None))?;
         let json = serde_json::to_string_pretty(&report)
             .map_err(|error| McpError::internal_error(error.to_string(), None))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))
@@ -362,10 +390,18 @@ mod tests {
             "text": "確認を行う。確認を行なう。",
             "profile": "business",
             "disabled_rules": ["BIZ-08"],
-            "custom_dictionary": ["API"]
+            "custom_dictionary": ["API"],
+            "vocabulary_preset": "slide-business-ja"
         })).unwrap();
         assert_eq!(request.profile, Some(LintProfile::Business));
         assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
+        assert_eq!(request.vocabulary_preset.as_deref(), Some("slide-business-ja"));
+    }
+
+    #[test]
+    fn unknown_vocabulary_preset_is_rejected() {
+        let result = validate_vocabulary_preset(&Some("unknown".to_string()));
+        assert!(result.is_err());
     }
 
     #[test]
@@ -376,11 +412,13 @@ mod tests {
             "profile": "technical",
             "disabled_rules": ["BIZ-08"],
             "custom_dictionary": ["API"],
-            "vocabulary_path": "C:\\workspace\\vocabulary.md"
+            "vocabulary_path": "C:\\workspace\\vocabulary.md",
+            "vocabulary_preset": "slide-business-ja"
         })).unwrap();
         assert_eq!(request.profile, Some(LintProfile::Technical));
         assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
         assert_eq!(request.custom_dictionary.as_ref().unwrap()[0], "API");
         assert_eq!(request.vocabulary_path.as_deref(), Some("C:\\workspace\\vocabulary.md"));
+        assert_eq!(request.vocabulary_preset.as_deref(), Some("slide-business-ja"));
     }
 }
