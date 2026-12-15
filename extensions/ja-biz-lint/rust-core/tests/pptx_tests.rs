@@ -1,4 +1,5 @@
-use ja_biz_lint_core::{analyze_pptx_bytes, LintOptions, LintStatus};
+use ja_biz_lint_core::{analyze_pptx_bytes, Allowance, LintOptions, LintStatus};
+use sha2::{Digest, Sha256};
 use std::io::Write;
 
 fn pptx(entries: &[(&str, &str)]) -> Vec<u8> {
@@ -47,6 +48,28 @@ fn pptx_slide_and_notes_use_japanese_lint_with_locations() {
     );
     assert!(findings.iter().all(|item| item.fix.is_none()));
     assert!(report.limitations.iter().any(|item| item.contains("画像内文字")));
+}
+
+#[test]
+fn pptx_structured_allowance_uses_part_paragraph_and_archive_hash() {
+    let original = "API契約をシームレスにつなぎます。";
+    let xml = format!(r#"<p:sld xmlns:p="x" xmlns:a="x"><a:p><a:t>{original}</a:t></a:p></p:sld>"#);
+    let data = pptx(&[("ppt/slides/slide1.xml", &xml)]);
+    let hash = format!("{:x}", Sha256::digest(&data));
+    let mut options = LintOptions {
+        vocabulary_preset: Some("slide-business-ja".to_string()),
+        ..LintOptions::default()
+    };
+    options.allow.push(Allowance {
+        term: "シームレス".to_string(),
+        reason: "原稿の固有仕様名".to_string(),
+        path: Some("ppt/slides/slide1.xml#paragraph=1".to_string()),
+        original: Some(original.to_string()),
+        source_sha256: Some(hash),
+    });
+    let report = analyze_pptx_bytes(&data, &options).unwrap();
+    assert!(!report.blocking.iter().any(|item| item.rule_id == "banned_term"));
+    assert_eq!(report.allowed_terms.len(), 1);
 }
 
 #[test]

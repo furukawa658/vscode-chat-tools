@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Added slide-oriented Japanese vocabulary presets and safe PPTX slide/note text extraction with source locations.
+- Added structured source allowances, protected rewrite values, and storyline validation for evidence, calculations, unconfirmed items, decisions, and PPTX text tracing.
+- Added cross-document comparison for terminology, numeric units, dates, state labels, references, and missing values across Markdown, YAML, and PPTX.
+- Added proposal, plan, approval, report, and presentation profiles while preserving business, technical, and casual compatibility.
+- Added a shared slide-run contract for JA Biz Lint content, SLIDEX-RAY layout/visual, and human-pending gates.
+- Updated English and Japanese Marketplace guidance for the complete slide-document workflow.
+
 ## 0.4.0
 
 - Added checks for empty filler phrases, abstract metaphor verbs, translated "open question" wording, and continued assertions without an evidence marker.

@@ -1,0 +1,176 @@
+# ストーリー工程のお手本（良い例）。数値・部署名はすべて説明用の架空の値である。
+meta:
+  title: 申請書類の確認作業を専用画面へ移す計画
+  doc_type: plan
+  internal: true
+  audience: 業務部の部長（予算の決裁者）
+  purpose: 2027年度の開発予算300万円を承認してもらう
+  approved: true
+claims:
+  - id: C1
+    section: purpose
+    placement: main
+    lead: 申請書類の確認を専用画面へ移すため、開発予算300万円の承認をお願いする。
+    logic: 確認作業の6割が表計算への転記と照合であり、画面で自動照合すれば転記と照合の時間がなくなる。
+    evidence: ["2026年9月の作業記録で、確認1件あたり平均12分のうち7分が転記と照合だった"]
+    sources: ["業務部 作業記録 2026-09"]
+    kind: fact
+  - id: C2
+    section: current-issues
+    placement: main
+    lead: 担当者3名が毎月約400件の申請を表計算へ転記し、目で照合している。
+    logic: 転記の誤りは照合でしか見つからず、9月は差し戻し18件のうち11件が転記誤りだった。
+    evidence: ["9月の差し戻し記録 18件中11件が転記誤り"]
+    sources: ["業務部 差し戻し記録 2026-09"]
+    kind: fact
+    questions: ["転記誤りは研修で減らせないのか"]
+  - id: C3
+    section: requirements
+    placement: main
+    lead: 現行の申請様式を変えず、2027年10月の繁忙期までに稼働させる必要がある。
+    logic: 様式を変えると申請者300名への周知が必要になり、繁忙期前の稼働に間に合わない。
+    evidence: ["申請者数 約300名（2026年度名簿）"]
+    sources: ["申請者名簿 2026年度"]
+    kind: fact
+  - id: C4
+    section: alternatives
+    placement: main
+    lead: 表計算の照合マクロを作る案は採用せず、専用画面を開発する。
+    logic: マクロは転記を減らせないため、差し戻しの原因の6割を占める転記誤りが残る。
+    evidence: ["差し戻し18件中11件が転記誤り"]
+    sources: ["業務部 差し戻し記録 2026-09"]
+    kind: fact
+    addresses: [C2]
+    options:
+      - option: 照合マクロを作る
+        adopted: false
+        reason: 転記作業が残り、転記誤りを減らせない
+      - option: 申請データを直接読む専用画面を作る
+        adopted: true
+        reason: 転記がなくなり、照合を画面が行う
+  - id: C5
+    section: financials
+    placement: main
+    lead: 開発費300万円に対し、人件費の削減で3年間に差し引き204万円の効果が出る。
+    logic: 削減額は確認1件あたり7分の短縮に、月400件、時給換算と36か月を掛けて算出した。3年間の削減額504万円から開発費300万円を引くと204万円である。
+    evidence: ["削減額の内訳は付録A1に示す"]
+    sources: ["業務部 作業記録 2026-09", "見積書 2026-10-15"]
+    kind: calc
+    calc: P1
+  - id: C6
+    section: schedule
+    placement: main
+    lead: 2027年4月に設計を始め、9月の並行稼働で確認結果が一致してから切り替える。
+    logic: 繁忙期の10月より前に1か月の並行稼働を置き、旧手順と同じ結果になるかを確かめる。
+    evidence: ["見積書の工程表"]
+    sources: ["見積書 2026-10-15"]
+    kind: fact
+    phases:
+      - name: 設計
+        done: 業務部が画面の項目一覧を承認している
+        deliverables: [画面項目一覧]
+      - name: 開発と試験
+        depends_on: [設計]
+        done: 9月分の申請400件で照合結果が旧手順と一致する
+        deliverables: [試験結果記録]
+        critical: true
+      - name: 切り替え
+        depends_on: [開発と試験]
+        done: 担当者3名が新画面だけで1週間の確認を終えている
+        deliverables: [切り替え判定記録]
+    stop_criteria: 並行稼働で不一致が5件を超えた場合は切り替えを延期し、旧手順を続ける。
+  - id: C7
+    section: team
+    placement: main
+    lead: 業務部の担当者1名が照合ルールを書き出し、情報システム課の2名が画面を作る。
+    logic: 照合ルールは担当者の経験に頼っており、書き出さないと画面へ移せない。
+    evidence: ["照合ルールの文書は現在ない（業務部への聞き取り 2026-10-20）"]
+    sources: ["業務部 聞き取り 2026-10-20"]
+    kind: fact
+    roles:
+      - role: 業務部 確認担当
+        tasks: ["現在の照合手順を40項目の確認表に書き出す", "試験で照合結果の一致を1件ずつ確認する"]
+        skills: ["申請様式の全項目を説明できる"]
+      - role: 情報システム課 開発担当
+        tasks: ["申請データの読み込みと照合ルールを画面に実装する", "不一致の一覧を出力する機能を作る"]
+        skills: ["申請データベースの構造を読める"]
+    customer_inputs: ["業務部長が9月末に切り替え可否を判断する"]
+    backup: 開発担当が欠けた場合は、情報システム課の課長が週次で引き継ぎ先を決める。
+  - id: C8
+    section: risks
+    placement: main
+    lead: 照合ルールの書き出しが遅れると開発が止まるため、5月末を期限とする。
+    logic: 照合ルールがないと画面の判定条件を決められず、開発と試験の全工程が後ろへずれる。
+    evidence: ["工程表で照合ルールの確定が開発開始の前提になっている"]
+    sources: ["見積書 2026-10-15"]
+    kind: fact
+    risks:
+      - risk: 照合ルールの書き出しが遅れる
+        probability: 中（担当者は通常業務と兼務する）
+        impact: 開発開始が遅れ、10月の稼働に間に合わない
+        trigger: 5月20日時点で書き出しが30項目未満
+        response: 業務部長が担当者の通常業務を2週間減らす
+  - id: C9
+    section: risks
+    placement: main
+    lead: 申請者からの問い合わせは月20件増えると仮定し、業務部の担当者1名が対応する。
+    logic: 申請様式は変えないため、問い合わせは画面の操作方法に限られると考えた。過去の類似事例の記録はない。
+    kind: hypothesis
+    risks:
+      - risk: 稼働直後に申請者からの問い合わせが増える
+        probability: 不明（類似事例の記録がない）
+        impact: 確認担当の作業時間が月7時間程度増える
+        trigger: 10月の問い合わせが月20件を超える
+        response: 操作手順を1枚にまとめて申請者へ配布する
+  - id: C10
+    section: next-steps
+    placement: main
+    lead: 承認後、業務部の担当者が12月中に照合ルールの書き出しを始める。
+    kind: unconfirmed
+    decider: 業務部長
+    due: 2026-11-30
+  - id: A1
+    section: financials
+    placement: appendix
+    lead: 3年間の削減額504万円は、確認時間の短縮分を人件費に換算して算出した。
+    logic: 7分×400件×36か月を時間に直し、時給換算額を掛けた。
+    evidence: ["時給換算 3,000円（人事部の標準単価、法定福利費込み）"]
+    sources: ["人事部 標準単価表 2026"]
+    kind: calc
+    calc: S1
+    answers: [C5]
+  - id: A2
+    section: current-issues
+    placement: appendix
+    lead: 研修では転記の回数が変わらないため、転記誤りは減りきらない。
+    logic: 2025年度に研修を2回行ったが、差し戻し件数は月15件前後で変わらなかった。
+    evidence: ["2025年度 差し戻し件数の推移"]
+    sources: ["業務部 差し戻し記録 2025年度"]
+    kind: fact
+    answers: [C2]
+  - id: D1
+    section: roadmap
+    placement: decision
+    lead: 他部署の申請にも同じ画面を使えるかは、今回の目的に含めるか判断が要る。
+    kind: unconfirmed
+    decider: 業務部長
+    due: 2026-11-30
+calculations:
+  - id: S1
+    label: 3年間の削減額
+    formula: 分 * 件数 * 月数 / 60 * 時給 / 10000
+    inputs:
+      分: { value: 7, source: 業務部 作業記録 2026-09 }
+      件数: { value: 400, source: 業務部 作業記録 2026-09 }
+      月数: { value: 36, source: 計画期間 }
+      時給: { value: 3000, source: 人事部 標準単価表 2026 }
+    unit: 万円
+    digits: 0
+  - id: P1
+    label: 3年間の差し引き効果
+    formula: 削減額 - 開発費
+    inputs:
+      削減額: { value: 504, source: 計算S1 }
+      開発費: { value: 300, source: 見積書 2026-10-15 }
+    unit: 万円
+    digits: 0

@@ -1,6 +1,9 @@
 use crate::{analyze_text_with_options, DocumentLocation, LintOptions, LintReport};
 use quick_xml::events::Event;
 use quick_xml::Reader;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
 const MAX_PPTX_BYTES: u64 = 100 * 1024 * 1024;
@@ -153,24 +156,54 @@ fn extract_parts(bytes: &[u8]) -> Result<Vec<ExtractedPart>, String> {
     Ok(parts)
 }
 
-pub fn analyze_pptx_bytes(bytes: &[u8], options: &LintOptions) -> Result<LintReport, String> {
-    let parts = extract_parts(bytes)?;
-    let mut lines = Vec::new();
-    let mut locations = Vec::new();
-    for part in parts {
+#[derive(Debug, Clone)]
+pub struct PresentationParagraph {
+    pub location: DocumentLocation,
+    pub text: String,
+}
+
+pub fn extract_pptx_text(bytes: &[u8]) -> Result<Vec<PresentationParagraph>, String> {
+    let mut paragraphs = Vec::new();
+    for part in extract_parts(bytes)? {
         for (index, paragraph) in part.paragraphs.into_iter().enumerate() {
             if paragraph.trim().is_empty() {
                 continue;
             }
-            lines.push(paragraph.replace(['\r', '\n'], " "));
-            locations.push(DocumentLocation {
-                paragraph: index + 1,
-                ..part.location.clone()
+            paragraphs.push(PresentationParagraph {
+                location: DocumentLocation { paragraph: index + 1, ..part.location.clone() },
+                text: paragraph.replace(['\r', '\n'], " "),
             });
         }
     }
+    Ok(paragraphs)
+}
 
-    let mut report = analyze_text_with_options(&lines.join("\n"), options)?;
+pub fn pptx_storyline_design(bytes: &[u8]) -> Result<Value, String> {
+    let mut grouped: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    for paragraph in extract_pptx_text(bytes)? {
+        grouped.entry(paragraph.location.slide).or_default().push(paragraph.text);
+    }
+    let slides = grouped.into_iter().map(|(number, texts)| {
+        let title = texts.first().cloned().unwrap_or_else(|| format!("slide-{number}"));
+        json!({ "title": title, "body": texts.join(" "), "speaker_notes": "" })
+    }).collect::<Vec<_>>();
+    Ok(json!({ "slides": slides }))
+}
+
+pub fn analyze_pptx_bytes(bytes: &[u8], options: &LintOptions) -> Result<LintReport, String> {
+    let mut lines = Vec::new();
+    let mut locations = Vec::new();
+    for paragraph in extract_pptx_text(bytes)? {
+        lines.push(paragraph.text);
+        locations.push(paragraph.location);
+    }
+
+    let mut lint_options = options.clone();
+    lint_options.source_sha256 = Some(format!("{:x}", Sha256::digest(bytes)));
+    for (index, location) in locations.iter().enumerate() {
+        lint_options.source_locations.insert(index + 1, location.source_key());
+    }
+    let mut report = analyze_text_with_options(&lines.join("\n"), &lint_options)?;
     for diagnostic in report.blocking.iter_mut().chain(report.advisory.iter_mut()) {
         diagnostic.fix = None;
         diagnostic.location = diagnostic.line.checked_sub(1)

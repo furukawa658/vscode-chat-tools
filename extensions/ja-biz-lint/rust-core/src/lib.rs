@@ -9,10 +9,16 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+mod corpus;
 mod gate;
+mod integration;
 mod presentation;
+mod storyline;
 
-pub use presentation::analyze_pptx_bytes;
+pub use corpus::{lint_corpus_documents, CorpusDocument, CorpusTerm};
+pub use integration::{validate_slide_run, SlideArtifactInput, SlideFindingInput, SlideGateInput, SlideLayer, SlideProducer, SlideReportInput, SlideRunInput};
+pub use presentation::{analyze_pptx_bytes, extract_pptx_text, pptx_storyline_design};
+pub use storyline::{evaluate_storyline_formula, lint_storyline_text};
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -48,6 +54,12 @@ pub struct DocumentLocation {
     pub paragraph: usize,
 }
 
+impl DocumentLocation {
+    pub fn source_key(&self) -> String {
+        format!("{}#paragraph={}", self.part, self.paragraph)
+    }
+}
+
 #[derive(Debug, Serialize, Default)]
 pub struct MetricsSummary {
     pub total_sentences: usize,
@@ -67,6 +79,11 @@ pub enum LintProfile {
     Business,
     Technical,
     Casual,
+    Proposal,
+    Plan,
+    Approval,
+    Report,
+    Presentation,
 }
 
 impl Default for LintProfile {
@@ -104,6 +121,18 @@ impl LintProfile {
                 katakana_ratio_limit: 0.35,
                 max_commas: 4,
             },
+            Self::Proposal | Self::Plan | Self::Approval | Self::Report => ProfileThresholds {
+                max_sentence_chars: 100,
+                katakana_count_limit: 4,
+                katakana_ratio_limit: 0.35,
+                max_commas: 4,
+            },
+            Self::Presentation => ProfileThresholds {
+                max_sentence_chars: 60,
+                katakana_count_limit: 4,
+                katakana_ratio_limit: 0.35,
+                max_commas: 3,
+            },
         }
     }
 }
@@ -112,6 +141,9 @@ impl LintProfile {
 pub struct Allowance {
     pub term: String,
     pub reason: String,
+    pub path: Option<String>,
+    pub original: Option<String>,
+    pub source_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -130,6 +162,12 @@ pub struct LintOptions {
     pub vocabulary_path: Option<String>,
     #[serde(default)]
     pub vocabulary_preset: Option<String>,
+    #[serde(default)]
+    pub source_sha256: Option<String>,
+    #[serde(default)]
+    pub source_path: Option<String>,
+    #[serde(default)]
+    pub source_locations: HashMap<usize, String>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -208,6 +246,112 @@ pub fn autofix_bold(source: &str) -> (String, usize) {
     gate::bold::autofix(source)
 }
 
+#[derive(Clone, Copy)]
+struct ProfileSection {
+    label: &'static str,
+    markers: &'static [&'static str],
+}
+
+const PROFILE_EVIDENCE_MARKERS: &[&str] = &["根拠", "出典", "調査", "実績", "データ", "見積", "前提"];
+const PROPOSAL_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "目的", markers: &["目的"] },
+    ProfileSection { label: "課題", markers: &["課題", "現状"] },
+    ProfileSection { label: "提案", markers: &["提案", "方針", "打ち手"] },
+    ProfileSection { label: "効果", markers: &["効果", "費用", "予算"] },
+];
+const PLAN_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "目的", markers: &["目的"] },
+    ProfileSection { label: "現状・課題", markers: &["課題", "現状"] },
+    ProfileSection { label: "工程", markers: &["工程", "スケジュール", "日程"] },
+    ProfileSection { label: "体制", markers: &["体制", "担当"] },
+    ProfileSection { label: "リスク", markers: &["リスク"] },
+];
+const APPROVAL_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "判断事項", markers: &["判断", "承認"] },
+    ProfileSection { label: "費用", markers: &["金額", "費用", "予算"] },
+    ProfileSection { label: "期限", markers: &["期限", "期日"] },
+    ProfileSection { label: "リスク", markers: &["リスク", "条件"] },
+];
+const REPORT_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "概要", markers: &["概要", "要約", "結論"] },
+    ProfileSection { label: "結果", markers: &["結果", "事実", "実績"] },
+    ProfileSection { label: "課題", markers: &["課題"] },
+    ProfileSection { label: "次の対応", markers: &["次の", "対応", "次回"] },
+];
+const PRESENTATION_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "結論", markers: &["結論", "主張", "提案", "判断", "お願い"] },
+];
+
+fn profile_policy(profile: LintProfile) -> Option<(&'static [ProfileSection], bool)> {
+    match profile {
+        LintProfile::Proposal => Some((PROPOSAL_SECTIONS, true)),
+        LintProfile::Plan => Some((PLAN_SECTIONS, false)),
+        LintProfile::Approval => Some((APPROVAL_SECTIONS, true)),
+        LintProfile::Report => Some((REPORT_SECTIONS, false)),
+        LintProfile::Presentation => Some((PRESENTATION_SECTIONS, false)),
+        LintProfile::Business | LintProfile::Technical | LintProfile::Casual => None,
+    }
+}
+
+fn profile_diagnostic(rule_id: &str, severity: &str, text: &str, message: String) -> Diagnostic {
+    Diagnostic {
+        rule_id: rule_id.to_string(),
+        code: rule_id.to_string(),
+        do_not_fix_when: "文書目的に必要な項目の扱いは人が確認する。".to_string(),
+        severity: severity.to_string(),
+        line: 1,
+        column: 1,
+        length: 1,
+        message,
+        suggestion: "文書の目的に対応する見出しまたは明示的な記載を追加してください。".to_string(),
+        excerpt: text.lines().find(|line| !line.trim().is_empty()).unwrap_or("").trim().to_string(),
+        fix: None,
+        location: None,
+    }
+}
+
+fn analyze_document_profile(text: &str, profile: LintProfile, disabled_rules: &HashSet<String>) -> Vec<Diagnostic> {
+    let Some((sections, evidence_blocking)) = profile_policy(profile) else {
+        return Vec::new();
+    };
+    let is_disabled = |rule_id: &str| {
+        disabled_rules
+            .iter()
+            .any(|value| value.eq_ignore_ascii_case(rule_id))
+    };
+    let mut diagnostics = Vec::new();
+    if !is_disabled("PROFILE-STRUCTURE") {
+        for section in sections {
+            if !section.markers.iter().any(|marker| text.contains(marker)) {
+                diagnostics.push(profile_diagnostic(
+                    "PROFILE-STRUCTURE",
+                    "error",
+                    text,
+                    format!("{}の記載がない。", section.label),
+                ));
+            }
+        }
+    }
+    if !is_disabled("PROFILE-EVIDENCE")
+        && !PROFILE_EVIDENCE_MARKERS.iter().any(|marker| text.contains(marker))
+    {
+        diagnostics.push(profile_diagnostic(
+            "PROFILE-EVIDENCE",
+            if evidence_blocking { "error" } else { "info" },
+            text,
+            format!("{}では根拠を示す箇所がない。", match profile {
+                LintProfile::Proposal => "提案書",
+                LintProfile::Plan => "計画書",
+                LintProfile::Approval => "承認依頼",
+                LintProfile::Report => "報告書",
+                LintProfile::Presentation => "プレゼンテーション",
+                _ => "文書",
+            }),
+        ));
+    }
+    diagnostics
+}
+
 pub fn analyze_text(text: &str) -> Result<LintReport, String> {
     analyze_text_with_options(text, &LintOptions::default())
 }
@@ -259,7 +403,12 @@ pub fn analyze_text_with_options(text: &str, options: &LintOptions) -> Result<Li
             diagnostics.push(gate_diagnostic(finding));
         }
     }
+    diagnostics.extend(analyze_document_profile(text, options.profile, &options.disabled_rules));
+    diagnostics.retain(|diagnostic| {
+        !options.disabled_rules.iter().any(|rule| rule.eq_ignore_ascii_case(&diagnostic.rule_id))
+    });
     let blocking = diagnostics.iter().filter(|diagnostic| matches!(diagnostic.rule_id.as_str(), "BIZ-07" | "BIZ-11")
+        || (diagnostic.rule_id.starts_with("PROFILE-") && diagnostic.severity == "error")
         || gate.blocking.iter().any(|item| item.rule_id == diagnostic.rule_id && item.line == diagnostic.line)).cloned().collect::<Vec<_>>();
     let mut advisory = diagnostics.iter().filter(|diagnostic| !blocking.iter().any(|item| item.rule_id == diagnostic.rule_id && item.line == diagnostic.line)).cloned().collect::<Vec<_>>();
     advisory.extend(gate.allowed.iter().map(gate_diagnostic));
@@ -554,7 +703,7 @@ fn analyze_business_japanese(sentences: &[Sentence], options: &LintOptions) -> (
 
     analyze_extended_rules(sentences, options, &mut diagnostics);
     diagnostics.retain(|item| {
-        if options.disabled_rules.contains(&item.rule_id) {
+        if options.disabled_rules.iter().any(|rule| rule.eq_ignore_ascii_case(&item.rule_id)) {
             return false;
         }
         if matches!(item.rule_id.as_str(), "BIZ-07" | "BIZ-11") {

@@ -10,15 +10,14 @@ Analysis runs locally in a bundled Rust binary with Lindera's embedded dictionar
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
-## New in 0.4.0
+## New in 0.5.0
 
-JA Biz Lint now separates common AI-writing symptoms so agents can choose a concrete repair:
+JA Biz Lint now checks the content side of slide-document work as one workflow:
 
-- **Empty filler**: `鍵となる`-style phrases that add emphasis without facts.
-- **Translationese and personification**: abstract subjects that "carry" or "open" something, or findings that are "dug out."
-- **Unsupported assertion candidates**: continued claims with no stated scope or evidence marker.
-
-Empty filler and metaphor/translation patterns block the save gate. Unsupported assertions are advisory so a human can check the evidence before deciding whether to weaken the claim.
+- **Storyline validation**: required sections, evidence, calculations, unconfirmed items, decisions, and displayed-text tracing.
+- **Cross-document consistency**: confirmed terminology variants and candidate differences in numbers, dates, states, milestones, page references, and business days across Markdown, YAML, and PPTX.
+- **Purpose-specific profiles**: proposal, plan, approval, report, and presentation requirements while preserving business, technical, and casual behavior.
+- **One quality result**: a shared contract for JA Biz Lint content checks, SLIDEX-RAY layout/visual reports, and human-pending decisions.
 
 ## Quick Start
 
@@ -37,12 +36,23 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `lint_japanese` | Check `text`, a Markdown/Text `file_path`, or a PPTX `file_path`. Returns `status`, `blocking`, `advisory`, `score`, and `summary`. PPTX findings include the slide number, slide or notes container, and paragraph position. |
 | `write_japanese_document` | Fix bold markup without changing words, check the text, and save it only when the status is `pass`. |
 | `verify_rewrite` | Compare `original` and `rewritten` and reject meaning-relevant differences. Notation-only differences are ignored. |
+| `lint_storyline` | Validate storyline YAML for required sections, evidence, calculations, unconfirmed decisions, role/schedule/risk/alternative detail, and optional design JSON or PPTX lead tracing. |
+| `lint_corpus` | Compare two or more Markdown, YAML, and PPTX files for terminology, numeric, date, state, and reference inconsistencies. |
+| `validate_slide_run` | Normalize JA Biz Lint and SLIDEX-RAY reports into content, layout, visual, and human-pending gates. |
 
-`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`, plus `allow` entries (`term` and a non-empty `reason`) for proper nouns and quotations. They also accept `original` or `original_path` so lines kept from the source are not rejected.
+`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`. Purpose profiles `proposal`, `plan`, `approval`, `report`, and `presentation` add `PROFILE-STRUCTURE` and `PROFILE-EVIDENCE` checks with different evidence severity and text thresholds. Missing evidence is blocking for `proposal` and `approval`, and advisory for `plan`, `report`, and `presentation`. Legacy `business`, `technical`, and `casual` profiles keep their existing behavior. The `presentation` profile checks text content only, not font size, coordinates, colors, or layout. Structured documents may extend `allow` beyond `term` and a non-empty `reason` with `path`, `original`, and `source_sha256`. JA Biz Lint applies the allowance only when all three values match the current file. They also accept `original` or `original_path` so lines kept from the source are not rejected.
 
 Set `vocabulary_preset: "slide-business-ja"` to lint slide-oriented banned terms and underspecified big words with an embedded vocabulary. `vocabulary_path` or `JA_BIZ_LINT_VOCABULARY` takes precedence over the preset. Duplicate matches for the same rule and line are emitted once.
 
 For PPTX, only displayed slide text and speaker notes are read. Image text, pre-conversion SmartArt text, and encrypted content are reported as uninspected. Shape placement, overlap, clipping, and text fitting belong to SLIDEX-RAY and are not checked by JA Biz Lint.
+
+`verify_rewrite` accepts `protected_values: [{ label, value }]`. If a protected owner, deadline, conclusion, certainty marker, or other value disappears or changes count, the tool rejects and returns the labeled difference in `protected_changes`.
+
+`lint_storyline` accepts `text` or an absolute UTF-8 YAML `file_path`. It also accepts one of inline `design`, a `design_path`, or a `pptx_path`; placement checks trace each main claim to displayed text, require hypothesis or unconfirmed markers, and require calculation values and decision/review slides. PPTX geometry is still owned by SLIDEX-RAY.
+
+`lint_corpus` accepts at least two absolute `paths` and optional `terms: [{ preferred, variants }]`. Explicit dictionary variants are reported as `confirmed`; differences in dates, amounts, units, state labels, milestones, page references, or business-day counts are reported as `candidate`. Findings separate `within-document` from `cross-file` relations and list missing documents. The tool does not decide which value or term is business-correct and does not rewrite files.
+
+At the end of `/slide`, run `lint_storyline` and `lint_corpus` for content, run SLIDEX-RAY for `layout` and `visual`, and pass the shared `run_id`, artifact path and SHA-256, both `report_path` values, and human-pending items to `validate_slide_run`. Its `1.0` contract preserves each producer and report path and returns `content`, `layout`, `visual`, and `human_pending` gates. A stale hash, unsupported gate, rollback failure, or missing required report cannot produce `passed`. Overflow, overlap, and safe-margin repair stays within the SLIDEX-RAY allowlist; when structural intent is unclear, regenerate instead of letting JA Biz Lint edit geometry.
 
 ## Pass and Reject
 

@@ -172,6 +172,46 @@ fn nonblocking_cases_are_preserved() {
 }
 
 #[test]
+fn structured_allowance_rejects_stale_source_hash() {
+    let text = "関係部門とアラインしたうえで進めます。";
+    let mut options = vocabulary_options();
+    options.source_sha256 = Some("current".to_string());
+    options.source_locations.insert(1, "slides.1.body.0".to_string());
+    options.allow = vec![Allowance {
+        term: "アライン".to_string(),
+        reason: "原稿の固有仕様名".to_string(),
+        path: Some("slides.1.body.0".to_string()),
+        original: Some(text.to_string()),
+        source_sha256: Some("stale".to_string()),
+    }];
+    let report = analyze_text_with_options(text, &options).unwrap();
+    assert!(report.blocking.iter().any(|item| item.rule_id == "banned_term"));
+    assert!(report.allowed_terms.is_empty());
+}
+
+#[test]
+fn structured_allowance_accepts_only_an_exact_source_snapshot() {
+    let text = "関係部門とアラインしたうえで進めます。";
+    let mut options = vocabulary_options();
+    options.source_sha256 = Some("current".to_string());
+    options.source_locations.insert(1, "slides.1.body.0".to_string());
+    options.allow = vec![Allowance {
+        term: "アライン".to_string(),
+        reason: "原稿の固有仕様名".to_string(),
+        path: Some("slides.1.body.0".to_string()),
+        original: Some(text.to_string()),
+        source_sha256: Some("current".to_string()),
+    }];
+    let report = analyze_text_with_options(text, &options).unwrap();
+    assert!(!report.blocking.iter().any(|item| item.rule_id == "banned_term"));
+    assert_eq!(report.allowed_terms.len(), 1);
+
+    options.allow[0].path = None;
+    let report = analyze_text_with_options(text, &options).unwrap();
+    assert!(report.blocking.iter().any(|item| item.rule_id == "banned_term"));
+}
+
+#[test]
 fn original_and_allowance_behavior_is_preserved() {
     let text = "関係部門とアラインしたうえで進めます。\n\nチームの力を解き放ちます。";
     let mut options = vocabulary_options();
@@ -180,7 +220,7 @@ fn original_and_allowance_behavior_is_preserved() {
     assert_eq!(original.blocking.iter().map(|item| item.line).collect::<Vec<_>>(), vec![3]);
 
     let mut options = vocabulary_options();
-    options.allow = vec![Allowance { term: "アライン".to_string(), reason: "製品名".to_string() }, Allowance { term: "解き放".to_string(), reason: "".to_string() }];
+    options.allow = vec![Allowance { term: "アライン".to_string(), reason: "製品名".to_string(), ..Allowance::default() }, Allowance { term: "解き放".to_string(), reason: "".to_string(), ..Allowance::default() }];
     let allowed = analyze_text_with_options(text, &options).unwrap();
     assert_eq!(allowed.blocking.iter().map(|item| item.line).collect::<Vec<_>>(), vec![3]);
     assert_eq!(allowed.allowed_terms.len(), 1);
@@ -190,14 +230,14 @@ fn original_and_allowance_behavior_is_preserved() {
 
 #[test]
 fn allowance_does_not_mask_other_violations() {
-    let allow = vec![Allowance { term: "製品ABC".to_string(), reason: "製品名".to_string() }, Allowance { term: "アライン".to_string(), reason: "製品名".to_string() }];
+    let allow = vec![Allowance { term: "製品ABC".to_string(), reason: "製品名".to_string(), ..Allowance::default() }, Allowance { term: "アライン".to_string(), reason: "製品名".to_string(), ..Allowance::default() }];
     let mut options = vocabulary_options();
     options.allow = allow.clone();
     assert_eq!(analyze_text_with_options("製品ABCは設定を変更することができます。", &options).unwrap().status, LintStatus::Reject);
     let result = analyze_text_with_options("アラインは設定を変更することができます。", &options).unwrap();
     assert_eq!(result.allowed_terms.iter().filter(|item| item.rule == "banned_term").count(), 1);
     assert!(result.blocking.iter().any(|item| item.rule_id == "translationese"));
-    options.allow = vec![Allowance { term: "製品アライン".to_string(), reason: "製品名".to_string() }];
+    options.allow = vec![Allowance { term: "製品アライン".to_string(), reason: "製品名".to_string(), ..Allowance::default() }];
     assert_eq!(analyze_text_with_options("関係者とアラインする。", &options).unwrap().status, LintStatus::Reject);
     assert_eq!(analyze_text_with_options("製品アラインとアライン", &options).unwrap().status, LintStatus::Reject);
 }

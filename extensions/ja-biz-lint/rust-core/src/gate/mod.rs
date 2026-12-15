@@ -54,7 +54,7 @@ pub fn analyze(text: &str, options: &LintOptions) -> GateResult {
         let allowed = options.allow.iter().find(|item| {
             let term = item.term.trim();
             let vocabulary_finding = matches!(finding.rule_id.as_str(), "banned_term" | "caution_term" | "big_word");
-            !item.reason.trim().is_empty()
+            let basic_match = !item.reason.trim().is_empty()
                 && !term.is_empty()
                 && vocabulary_finding
                 && raw_line.matches(term).count() == 1
@@ -63,7 +63,24 @@ pub fn analyze(text: &str, options: &LintOptions) -> GateResult {
                     let tail_len = chars.len().min(4);
                     let tail = chars[chars.len().saturating_sub(tail_len)..].iter().collect::<String>();
                     raw_line.matches(&tail).count() == 1
-                }
+                };
+            if !basic_match {
+                return false;
+            }
+            let structured = item.path.is_some() || item.original.is_some() || item.source_sha256.is_some();
+            if !structured {
+                return true;
+            }
+            let Some(path) = item.path.as_deref().filter(|value| !value.trim().is_empty()) else { return false; };
+            let Some(original) = item.original.as_deref().filter(|value| !value.is_empty()) else { return false; };
+            let Some(source_sha256) = item.source_sha256.as_deref().filter(|value| !value.trim().is_empty()) else { return false; };
+            let expected_path = options.source_locations.get(&finding.line)
+                .map(String::as_str)
+                .or(options.source_path.as_deref())
+                .unwrap_or("");
+            path == expected_path
+                && original == raw_line
+                && options.source_sha256.as_deref() == Some(source_sha256)
         });
         if let Some(allowance) = allowed {
             let mut allowed_finding = finding.clone();
