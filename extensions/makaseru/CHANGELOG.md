@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6
+
+- Register one routed MCP server for multi-root VS Code workspaces so parent and child calls cannot select different task databases.
+- Preserve per-workspace state isolation while allowing dispatch to select a workspace by path, unique label, or hash.
+
 ## 0.3.5
 
 - Replace the Marketplace icon with the new Makaseru artwork.

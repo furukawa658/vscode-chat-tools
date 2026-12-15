@@ -71,9 +71,9 @@ Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of compl
 
 For a new or unverified lightweight worker, the parent may call `makaseru_create_qualification_suite` before production delegation. The generated three tasks are explicitly marked as qualification mode, contain only virtual context, and never grant workspace access. Use `makaseru_get_agent_profile` after the suite; its recommendation never expands production `allowedScope` or bypasses plan and verification gates.
 
-Makaseru responses include a `nextStepHint` so the parent and child can continue the lifecycle without selecting an unrelated file-editing tool. For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. Use the Makaseru server for the same workspace. Makaseru reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId`, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
+Makaseru responses include a `nextStepHint` so the parent and child can continue the lifecycle without selecting an unrelated file-editing tool. For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. In a multi-root window, dispatch may set `workspace` to an exact root path, unique folder label, or 12-character workspace hash. Omit it to use the primary workspace. Parent and child calls use the same single Makaseru MCP connection; the server routes the task ID to its workspace database. Makaseru reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId` in that workspace, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
 
-If Makaseru reports `PARENT_IDENTITY_MISMATCH`, recover by repeating the call with the original dispatch result on the correct workspace server. If the dispatch result is no longer available, dispatch a new task instead of inventing a replacement secret.
+If Makaseru reports `PARENT_IDENTITY_MISMATCH`, repeat the call with the original task ID, parent secret, and parent session ID from the dispatch result. If that result is no longer available, dispatch a new task instead of inventing a replacement secret.
 
 ## MCP Tools
 
@@ -115,7 +115,7 @@ Verification commands are restricted to the command names configured by `makaser
 
 ## Workspace Isolation and Status
 
-Each VS Code workspace receives a distinct MCP server definition and SQLite-compatible database keyed by the resolved workspace path. Cross-process file locking protects state transitions. Schema checks migrate supported databases while stopping on unknown future versions without modifying them.
+A VS Code window registers one Makaseru MCP server definition. That server routes task and parent identities to a distinct SQLite-compatible database for each resolved workspace path, so callers cannot accidentally select a different server definition for the parent and child. Cross-process file locking protects state transitions. Schema checks migrate supported databases while stopping on unknown future versions without modifying them.
 
 The status bar shows the number of tasks waiting for a parent answer, waiting for review, and escalated. Makaseru publishes these counts to a secret-free status file and refreshes the display periodically.
 

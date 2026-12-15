@@ -30,6 +30,8 @@ Copilotエージェントへ作業を委譲する親が、対象範囲と完了�
 ## 要件、プライバシー、制限
 
 - VS Code 1.105.0以降、GitHub Copilot ChatのMCPツール承認、信頼済みワークスペースが必要である。
+- VS CodeウィンドウごとにMakaseru MCP接続を1つ登録し、タスクIDから対象ワークスペースのDBへ振り分ける。
+- マルチルートでは`makaseru_dispatch_subtask`の`workspace`へ絶対パス、一意のフォルダー名、12桁のワークスペースハッシュを指定できる。省略時は先頭ワークスペースを使う。
 - タスク状態、範囲、証跡、ステータスはワークスペースごとのローカル保存領域に置く。
 - 検証コマンドは`makaseru.allowedCommands`の名前だけ実行できる。任意のコマンド実行を許可する一般シェルではない。
 - `parentSecret`は親の文脈に置き、子へ渡さない。子へ渡すのは`childHandoffPrompt`だけにする。資源応答もsecretとhandoff tokenを返さない。

@@ -399,6 +399,19 @@ export class MakaseruStore {
     };
   }
 
+  async ownsTask(taskId: string): Promise<boolean> {
+    return this.withDb((db) => {
+      const task = this.readTask(db, taskId);
+      return Boolean(task && task.workspaceHash === this.workspaceHash);
+    });
+  }
+
+  async ownsParentSession(parentSessionId: string, parentSecret: string): Promise<boolean> {
+    return this.withDb((db) => this.allTasks(db).some((task) =>
+      task.workspaceHash === this.workspaceHash && task.parentSessionId === parentSessionId && task.parentSecret === parentSecret,
+    ));
+  }
+
   async getAgentQualificationProfile(parentSessionId: string, parentSecret: string, agentLabel: string, targetRole?: QualificationRole) {
     return this.withDb((db) => {
       const parentTasks = this.allTasks(db).filter((task) =>

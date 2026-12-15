@@ -28,13 +28,13 @@ export function activate(ctx: vscode.ExtensionContext) {
   const provider = {
     provideMcpServerDefinitions() {
       const Definition = (vscode as unknown as { McpStdioServerDefinition: new (label: string, command: string, args?: string[], env?: Record<string, string | number | null>, version?: string) => unknown }).McpStdioServerDefinition;
-      return databases.map(({ workspaceRoot, databasePath }) => new Definition(
-        `Makaseru MCP - ${workspaceLabel(workspaceRoot)} (${workspaceHash(workspaceRoot).slice(0, 6)})`,
+      return [new Definition(
+        `Makaseru MCP - ${workspaceRoots.length} workspace${workspaceRoots.length === 1 ? "" : "s"}`,
         process.execPath,
-        [serverPath, "--workspace", workspaceRoot, "--db", databasePath],
+        [serverPath, "--storage", storagePath, ...workspaceRoots.flatMap((workspaceRoot) => ["--workspace", workspaceRoot])],
         { ELECTRON_RUN_AS_NODE: "1", MAKASERU_ALLOWED_CMDS: allowedCommands, MAKASERU_SQL_WASM_PATH: wasmPath },
-        "0.3.5",
-      ));
+        "0.3.6",
+      )];
     },
   };
 
