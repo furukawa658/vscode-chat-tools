@@ -10,15 +10,14 @@
 
 English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.md)
 
-## 0.4.0の更新内容
+## 0.5.0の更新内容
 
-AIが書きやすい日本語の不自然さを、修正方法が選べる3種類へ分けて検出する。
+スライド文書の内容検査を一連の工程で行えるようになった。
 
-- **空句**: 事実を増やさず「鍵となる」などの強調だけを加える表現。
-- **翻訳調・擬人化**: 抽象的な対象が何かを「運ぶ」「開く」、欠陥が「掘り出される」などの表現。
-- **根拠を超えた断定候補**: 確認した範囲や根拠を示さない継続表現。
-
-空句と翻訳調・擬人化は保存を止める `blocking` とする。根拠を超えた断定候補は、根拠を人が確認してから表現を弱められるよう `advisory` とする。
+- **storyline検査**: 必須章、根拠、計算、未確認事項、判断事項、表示本文を追跡する。
+- **文書間照合**: Markdown、YAML、PPTX間の用語差を確定し、数値、日付、状態、マイルストーン、ページ参照、営業日数の差を候補として返す。
+- **文書目的profile**: proposal、plan、approval、report、presentation向けの基準を追加し、既存のbusiness、technical、casualは維持する。
+- **品質結果の統合**: JA Biz Lintの内容検査、SLIDEX-RAYのlayout・visual、人間判断待ちを一つのgate schemaで扱う。
 
 ## クイックスタート
 

@@ -528,7 +528,7 @@ impl JaBizLintServer {
 impl ServerHandler for JaBizLintServer {
     fn get_info(&self) -> ServerInfo {
         ServerInfo {
-            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.3.0".to_string(), ..Default::default() },
+            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.5.0".to_string(), ..Default::default() },
             capabilities: ServerCapabilities::builder().enable_tools().build(),
             instructions: Some("日本語文書の作成・修正後に lint_japanese を実行し、status が reject なら blocking を修正して再実行する。修正では意味を変えない。情報を足さない。".to_string()),
             ..Default::default()

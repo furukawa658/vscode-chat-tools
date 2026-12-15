@@ -1,8 +1,8 @@
 {
   "name": "ja-biz-lint",
   "displayName": "JA Biz Lint - Business Japanese Readability",
-  "description": "MCP quality gate for Japanese business writing, AI-style patterns, readability, and unsupported claims.",
-  "version": "0.4.0",
+  "description": "MCP quality gate for Japanese business and slide documents: readability, evidence, storyline, and PPTX consistency.",
+  "version": "0.5.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -38,6 +38,10 @@
     "ai writing",
     "translationese",
     "unsupported claims",
+    "presentation",
+    "slide",
+    "storyline",
+    "pptx",
     "self-repair",
     "rust",
     "lindera"
