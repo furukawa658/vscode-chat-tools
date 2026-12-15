@@ -1,4 +1,5 @@
 src/**
 rust-core/**
+dist/mcp-server.js
 .vscode/**
 icon-source.jpg

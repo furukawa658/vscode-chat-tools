@@ -26,6 +26,11 @@ fn complete_structure(profile: &str) -> String {
             "# 概要\n# 結果\n# 課題\n# 次の対応\n担当者は金曜までに設定を終える。".to_string()
         }
         "presentation" => "# 結論\n担当者は金曜までに設定を終える。".to_string(),
+        "minutes" => "# 開催日時\n# 議題\n# 決定事項\n# 担当と期限\n担当者は金曜までに設定を終える。".to_string(),
+        "guide" => "# 目的\n# 手順\n# 注意事項\n担当者は金曜までに設定を終える。".to_string(),
+        "manual" => "# 対象操作\n# 操作手順\n# 例外・エラー\n担当者は金曜までに設定を終える。".to_string(),
+        "memo" => "# 主題\n# 主張\n# 根拠\n担当者は金曜までに設定を終える。".to_string(),
+        "email" => "確認の結果、設定を更新した。金曜までにご回答ください。".to_string(),
         _ => unreachable!(),
     }
 }
@@ -38,6 +43,11 @@ fn all_document_purpose_profiles_are_selectable() {
         ("approval", LintProfile::Approval),
         ("report", LintProfile::Report),
         ("presentation", LintProfile::Presentation),
+        ("minutes", LintProfile::Minutes),
+        ("guide", LintProfile::Guide),
+        ("manual", LintProfile::Manual),
+        ("memo", LintProfile::Memo),
+        ("email", LintProfile::Email),
     ] {
         let profile: LintProfile = serde_json::from_value(serde_json::json!(name)).unwrap();
         assert_eq!(profile, expected, "{name}");
@@ -59,6 +69,30 @@ fn proposal_and_approval_require_evidence_as_blocking() {
                 .any(|item| { item.rule_id == "PROFILE-EVIDENCE" && item.severity == "error" })
         );
     }
+}
+
+#[test]
+fn document_type_profiles_require_their_core_structure() {
+    for (name, profile) in [
+        ("minutes", LintProfile::Minutes),
+        ("guide", LintProfile::Guide),
+        ("manual", LintProfile::Manual),
+        ("memo", LintProfile::Memo),
+    ] {
+        let complete = report(&complete_structure(name), profile);
+        assert!(!complete.blocking.iter().any(|item| item.rule_id == "PROFILE-STRUCTURE"), "{name}");
+
+        let incomplete = report("本文です。", profile);
+        assert_eq!(incomplete.status, LintStatus::Reject, "{name}");
+        assert!(incomplete.blocking.iter().any(|item| item.rule_id == "PROFILE-STRUCTURE"), "{name}");
+    }
+}
+
+#[test]
+fn email_profile_uses_text_rules_without_forcing_a_template() {
+    let report = report(&complete_structure("email"), LintProfile::Email);
+    assert_eq!(report.status, LintStatus::Pass);
+    assert!(!report.blocking.iter().chain(&report.advisory).any(|item| item.rule_id.starts_with("PROFILE-")));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_pptx_bytes, Allowance, LintOptions, LintStatus};
+use ja_biz_lint_core::{analyze_pptx_bytes, attach_baseline_diff, Allowance, LintOptions, LintStatus};
 use sha2::{Digest, Sha256};
 use std::io::Write;
 
@@ -70,6 +70,28 @@ fn pptx_structured_allowance_uses_part_paragraph_and_archive_hash() {
     let report = analyze_pptx_bytes(&data, &options).unwrap();
     assert!(!report.blocking.iter().any(|item| item.rule_id == "banned_term"));
     assert_eq!(report.allowed_terms.len(), 1);
+}
+
+#[test]
+fn pptx_baseline_diff_uses_part_location_when_lines_shift() {
+    let slide2 = r#"<p:sld xmlns:p="x" xmlns:a="x"><a:p><a:t>設定を変更することができます。</a:t></a:p></p:sld>"#;
+    let baseline = pptx(&[
+        ("ppt/slides/slide1.xml", r#"<p:sld xmlns:p="x" xmlns:a="x"><a:p><a:t>背景です。</a:t></a:p></p:sld>"#),
+        ("ppt/slides/slide2.xml", slide2),
+    ]);
+    let current = pptx(&[
+        ("ppt/slides/slide1.xml", r#"<p:sld xmlns:p="x" xmlns:a="x"><a:p><a:t>背景です。</a:t></a:p><a:p><a:t>補足です。</a:t></a:p></p:sld>"#),
+        ("ppt/slides/slide2.xml", slide2),
+    ]);
+    let baseline_report = analyze_pptx_bytes(&baseline, &LintOptions::default()).unwrap();
+    let baseline_json = serde_json::to_value(&baseline_report).unwrap();
+    let mut current_report = analyze_pptx_bytes(&current, &LintOptions::default()).unwrap();
+
+    attach_baseline_diff(&mut current_report, &baseline_json).unwrap();
+    let diff = current_report.diff.unwrap();
+    assert!(diff.resolved.is_empty());
+    assert!(diff.new.is_empty());
+    assert!(diff.persisting.iter().any(|item| item.rule_id == "translationese" && item.location.as_ref().is_some_and(|location| location.slide == 2 && location.paragraph == 1)));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, autofix_bold, extract_pptx_text, lint_corpus_documents, lint_storyline_text, pptx_storyline_design, validate_slide_run as validate_slide_run_contract, Allowance, CorpusDocument, CorpusTerm, LintOptions, LintProfile, SlideRunInput};
+use ja_biz_lint_core::{analyze_pptx_bytes, analyze_text_with_options, attach_baseline_diff, autofix_bold, extract_pptx_text, lint_corpus_documents, lint_storyline_text, pptx_storyline_design, validate_slide_run as validate_slide_run_contract, Allowance, CorpusDocument, CorpusTerm, LintOptions, LintProfile, SlideRunInput};
 use rmcp::{
     ErrorData as McpError,
     ServerHandler,
@@ -41,6 +41,10 @@ pub struct LintRequest {
     pub vocabulary_path: Option<String>,
     #[serde(default)]
     pub vocabulary_preset: Option<String>,
+    #[serde(default)]
+    pub baseline_report: Option<serde_json::Value>,
+    #[serde(default)]
+    pub baseline_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -77,6 +81,10 @@ pub struct WriteRequest {
     pub vocabulary_path: Option<String>,
     #[serde(default)]
     pub vocabulary_preset: Option<String>,
+    #[serde(default)]
+    pub baseline_report: Option<serde_json::Value>,
+    #[serde(default)]
+    pub baseline_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -152,6 +160,20 @@ fn validate_vocabulary_preset(preset: &Option<String>) -> Result<(), McpError> {
         ));
     }
     Ok(())
+}
+
+fn load_baseline_report(report: Option<&serde_json::Value>, path: Option<&str>) -> Result<Option<serde_json::Value>, McpError> {
+    match (report, path) {
+        (Some(_), Some(_)) => Err(McpError::invalid_params("baseline_report と baseline_path は同時に指定しない", None)),
+        (Some(value), None) => Ok(Some(value.clone())),
+        (None, Some(path)) => {
+            let text = read_text_safe(path)?;
+            serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|error| McpError::invalid_params(format!("baseline_path はlint reportのJSONが必要: {error}"), None))
+        }
+        (None, None) => Ok(None),
+    }
 }
 
 fn canonical_roots() -> Result<Vec<PathBuf>, McpError> {
@@ -258,6 +280,7 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
         return Err(McpError::invalid_params("content に本文を指定する", None));
     }
     validate_vocabulary_preset(&request.vocabulary_preset)?;
+    let baseline = load_baseline_report(request.baseline_report.as_ref(), request.baseline_path.as_deref())?;
     let path = safe_path(&request.path, true)?;
     let exists = path.exists();
     if exists && !request.overwrite {
@@ -300,8 +323,12 @@ async fn write_document(request: WriteRequest) -> Result<CallToolResult, McpErro
     options.vocabulary_preset = request.vocabulary_preset;
     options.source_path = source_path;
     options.source_sha256 = source_sha256;
-    let report = analyze_text_with_options(&fixed_text, &options)
+    let mut report = analyze_text_with_options(&fixed_text, &options)
         .map_err(|error| McpError::internal_error(error, None))?;
+    if let Some(baseline) = baseline.as_ref() {
+        attach_baseline_diff(&mut report, baseline)
+            .map_err(|error| McpError::invalid_params(error, None))?;
+    }
 
     if report.status == ja_biz_lint_core::LintStatus::Reject {
         let log_error = record_write(&path, report.status, &report, &fixed_text).err();
@@ -356,6 +383,7 @@ impl JaBizLintServer {
     #[tool(name = "lint_japanese", description = "Lint Japanese text and return pass/reject status, blocking and advisory diagnostics")]
     async fn lint_japanese(&self, Parameters(request): Parameters<LintRequest>) -> Result<CallToolResult, McpError> {
         validate_vocabulary_preset(&request.vocabulary_preset)?;
+        let baseline = load_baseline_report(request.baseline_report.as_ref(), request.baseline_path.as_deref())?;
         let (text, pptx, source_path, source_sha256) = if let Some(text) = request.text {
             (Some(text), None, None, None)
         } else if let Some(file_path) = request.file_path {
@@ -397,11 +425,15 @@ impl JaBizLintServer {
         options.source_path = source_path;
         options.source_sha256 = source_sha256;
 
-        let report = if let Some(bytes) = pptx {
+        let mut report = if let Some(bytes) = pptx {
             analyze_pptx_bytes(&bytes, &options)
         } else {
             analyze_text_with_options(text.as_deref().unwrap_or(""), &options)
         }.map_err(|error| McpError::invalid_params(error, None))?;
+        if let Some(baseline) = baseline.as_ref() {
+            attach_baseline_diff(&mut report, baseline)
+                .map_err(|error| McpError::invalid_params(error, None))?;
+        }
         let json = serde_json::to_string_pretty(&report)
             .map_err(|error| McpError::internal_error(error.to_string(), None))?;
         Ok(CallToolResult::success(vec![Content::text(json)]))
@@ -528,9 +560,9 @@ impl JaBizLintServer {
 impl ServerHandler for JaBizLintServer {
     fn get_info(&self) -> ServerInfo {
         ServerInfo {
-            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.5.0".to_string(), ..Default::default() },
+            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.6.0".to_string(), ..Default::default() },
             capabilities: ServerCapabilities::builder().enable_tools().build(),
-            instructions: Some("日本語文書の作成・修正後に lint_japanese を実行し、status が reject なら blocking を修正して再実行する。修正では意味を変えない。情報を足さない。".to_string()),
+            instructions: Some("日本語文書の作成・修正後に lint_japanese を実行する。status が reject なら blocking を修正し、advisoryを文脈で判断する。再検査では前回reportをbaselineとして渡し、修正で意味を変えない。".to_string()),
             ..Default::default()
         }
     }
@@ -554,11 +586,13 @@ mod tests {
             "profile": "business",
             "disabled_rules": ["BIZ-08"],
             "custom_dictionary": ["API"],
-            "vocabulary_preset": "slide-business-ja"
+            "vocabulary_preset": "slide-business-ja",
+            "baseline_report": {"blocking": [], "advisory": []},
         })).unwrap();
         assert_eq!(request.profile, Some(LintProfile::Business));
         assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
         assert_eq!(request.vocabulary_preset.as_deref(), Some("slide-business-ja"));
+        assert!(request.baseline_report.is_some());
     }
 
     #[test]
@@ -577,6 +611,13 @@ mod tests {
     }
 
     #[test]
+    fn baseline_report_and_path_are_mutually_exclusive() {
+        let report = serde_json::json!({"blocking": [], "advisory": []});
+        let result = load_baseline_report(Some(&report), Some("C:\\workspace\\baseline.json"));
+        assert!(result.is_err());
+    }
+
+    #[test]
     fn write_request_accepts_the_same_lint_options() {
         let request: WriteRequest = serde_json::from_value(serde_json::json!({
             "path": "C:\\workspace\\document.md",
@@ -585,12 +626,14 @@ mod tests {
             "disabled_rules": ["BIZ-08"],
             "custom_dictionary": ["API"],
             "vocabulary_path": "C:\\workspace\\vocabulary.md",
-            "vocabulary_preset": "slide-business-ja"
+            "vocabulary_preset": "slide-business-ja",
+            "baseline_path": "C:\\workspace\\baseline.json"
         })).unwrap();
         assert_eq!(request.profile, Some(LintProfile::Technical));
         assert_eq!(request.disabled_rules.as_ref().unwrap()[0], "BIZ-08");
         assert_eq!(request.custom_dictionary.as_ref().unwrap()[0], "API");
         assert_eq!(request.vocabulary_path.as_deref(), Some("C:\\workspace\\vocabulary.md"));
         assert_eq!(request.vocabulary_preset.as_deref(), Some("slide-business-ja"));
+        assert_eq!(request.baseline_path.as_deref(), Some("C:\\workspace\\baseline.json"));
     }
 }
