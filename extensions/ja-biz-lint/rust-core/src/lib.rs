@@ -10,6 +10,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 mod gate;
+mod presentation;
+
+pub use presentation::analyze_pptx_bytes;
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -34,6 +37,15 @@ pub struct LintReport {
     pub score: u8,
     pub summary: MetricsSummary,
     pub vocabulary_loaded: bool,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct DocumentLocation {
+    pub slide: usize,
+    pub container: String,
+    pub part: String,
+    pub paragraph: usize,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -143,6 +155,8 @@ pub struct Diagnostic {
     pub excerpt: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<TextFix>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<DocumentLocation>,
 }
 
 #[derive(Debug)]
@@ -262,6 +276,7 @@ pub fn analyze_text_with_options(text: &str, options: &LintOptions) -> Result<Li
         score,
         summary,
         vocabulary_loaded: gate.vocabulary_loaded,
+        limitations: Vec::new(),
     })
 }
 
@@ -912,6 +927,7 @@ fn diagnostic(sentence: &Sentence, rule_id: &str, severity: &str, length: usize,
         suggestion: suggestion.to_string(),
         excerpt: sentence.text.clone(),
         fix: None,
+        location: None,
     }
 }
 
@@ -929,6 +945,7 @@ fn gate_diagnostic(finding: &gate::GateFinding) -> Diagnostic {
         suggestion: finding.suggestion.clone(),
         excerpt: finding.excerpt.clone(),
         fix,
+        location: None,
     }
 }
 
