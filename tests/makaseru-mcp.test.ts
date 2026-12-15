@@ -4,6 +4,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { workspaceHash } from "../src/makaseru/status";
 
 const dirs: string[] = [];
 
@@ -293,6 +294,73 @@ describe("Makaseru MCP stdio server", () => {
       expect(boardText).not.toContain(waiting.handoffToken);
     } finally {
       await client.close();
+    }
+  }, 30_000);
+
+  test("routes one MCP connection across multiple workspaces", async () => {
+    const firstWorkspace = mkdtempSync(join(tmpdir(), "makaseru-first-"));
+    const secondWorkspace = mkdtempSync(join(tmpdir(), "makaseru-second-"));
+    const storage = mkdtempSync(join(tmpdir(), "makaseru-storage-"));
+    dirs.push(firstWorkspace, secondWorkspace, storage);
+
+    const extensionRoot = join(import.meta.dir, "..", "extensions", "makaseru");
+    const createTransport = () => new StdioClientTransport({
+      command: process.execPath,
+      args: [
+        join(extensionRoot, "dist", "mcp-server.js"),
+        "--storage", storage,
+        "--workspace", firstWorkspace,
+        "--workspace", secondWorkspace,
+      ],
+      env: {
+        ...process.env,
+        MAKASERU_SQL_WASM_PATH: join(extensionRoot, "dist", "sql-wasm.wasm"),
+      } as Record<string, string>,
+      cwd: firstWorkspace,
+      stderr: "pipe",
+    });
+    const client = new Client({ name: "makaseru-multi-workspace-test", version: "1.0.0" });
+    let dispatched: { taskId: string; handoffToken: string; workspaceHash: string } | undefined;
+
+    try {
+      await client.connect(createTransport());
+      dispatched = parseText<{ taskId: string; handoffToken: string; workspaceHash: string }>(await client.callTool({
+        name: "makaseru_dispatch_subtask",
+        arguments: {
+          workspace: secondWorkspace,
+          parentSessionId: "parent-multi-workspace",
+          kind: "INSPECT",
+          goal: "Inspect the second workspace",
+          constraints: [],
+          allowedScope: [],
+          criteria: [{ id: "C1", description: "The second workspace is inspected" }],
+          contextRefs: [],
+          dependsOn: [],
+          maxAttempts: 1,
+          maxQuestions: 1,
+        },
+      }));
+      expect(dispatched.workspaceHash).toBe(workspaceHash(secondWorkspace));
+      const brief = parseText<{ taskId: string; singleGoal: string }>(await client.callTool({
+        name: "makaseru_accept_subtask",
+        arguments: { taskId: dispatched.taskId, handoffToken: dispatched.handoffToken },
+      }));
+      expect(brief).toMatchObject({ taskId: dispatched.taskId, singleGoal: "Inspect the second workspace" });
+    } finally {
+      await client.close();
+    }
+
+    const restartedClient = new Client({ name: "makaseru-restart-test", version: "1.0.0" });
+    try {
+      await restartedClient.connect(createTransport());
+      if (!dispatched) throw new Error("Expected the first MCP process to dispatch a task");
+      const resumedBrief = parseText<{ taskId: string; status: string }>(await restartedClient.callTool({
+        name: "makaseru_accept_subtask",
+        arguments: { taskId: dispatched.taskId, handoffToken: dispatched.handoffToken },
+      }));
+      expect(resumedBrief).toMatchObject({ taskId: dispatched.taskId, status: "IN_PROGRESS" });
+    } finally {
+      await restartedClient.close();
     }
   }, 30_000);
 });

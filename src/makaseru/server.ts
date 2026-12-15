@@ -2,16 +2,85 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mc
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { MakaseruStore } from "./store";
+import { workspaceDatabasePath, workspaceHash, workspaceLabel } from "./status";
 
 function argumentValue(name: string, fallback: string): string {
   const index = process.argv.indexOf(name);
   return index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : fallback;
 }
 
-const workspaceRoot = argumentValue("--workspace", process.cwd());
-const databasePath = argumentValue("--db", process.env.MAKASERU_DB_PATH ?? `${workspaceRoot}/.makaseru/state.sqlite`);
-const store = new MakaseruStore(databasePath, workspaceRoot);
-const server = new McpServer({ name: "makaseru-mcp", version: "0.3.5" });
+function argumentValues(name: string, fallback: string[]): string[] {
+  const values: string[] = [];
+  for (let index = 0; index < process.argv.length; index += 1) {
+    if (process.argv[index] === name && process.argv[index + 1]) values.push(process.argv[index + 1]);
+  }
+  return values.length > 0 ? [...new Set(values)] : fallback;
+}
+
+const workspaceRoots = argumentValues("--workspace", [process.cwd()]);
+const storagePath = argumentValue("--storage", "");
+const legacyDatabasePath = argumentValue("--db", process.env.MAKASERU_DB_PATH ?? "");
+const entries = workspaceRoots.map((workspaceRoot, index) => ({
+  workspaceRoot,
+  workspaceHash: workspaceHash(workspaceRoot),
+  workspaceLabel: workspaceLabel(workspaceRoot),
+  store: new MakaseruStore(
+    legacyDatabasePath && workspaceRoots.length === 1
+      ? legacyDatabasePath
+      : storagePath
+        ? workspaceDatabasePath(storagePath, workspaceRoot)
+        : `${workspaceRoot}/.makaseru/state.sqlite`,
+    workspaceRoot,
+  ),
+  primary: index === 0,
+}));
+const taskStores = new Map<string, (typeof entries)[number]>();
+const parentStores = new Map<string, (typeof entries)[number]>();
+
+function storeForWorkspace(selector?: string) {
+  if (!selector) return entries[0];
+  const normalized = selector.toLowerCase().replaceAll("\\", "/").replace(/\/$/, "");
+  const matches = entries.filter((entry) =>
+    entry.workspaceRoot.toLowerCase().replaceAll("\\", "/").replace(/\/$/, "") === normalized
+    || entry.workspaceHash.toLowerCase() === normalized
+    || entry.workspaceLabel.toLowerCase() === normalized,
+  );
+  if (matches.length === 1) return matches[0];
+  throw new Error(matches.length === 0
+    ? `WORKSPACE_NOT_FOUND: ${selector}`
+    : `WORKSPACE_AMBIGUOUS: ${selector}`);
+}
+
+async function storeForTask(taskId: string) {
+  const cached = taskStores.get(taskId);
+  if (cached) return cached;
+  for (const entry of entries) {
+    if (await entry.store.ownsTask(taskId)) {
+      taskStores.set(taskId, entry);
+      return entry;
+    }
+  }
+  throw new Error("TASK_NOT_FOUND: Use a taskId returned by this Makaseru MCP connection.");
+}
+
+async function storeForParent(parentSessionId: string, parentSecret: string) {
+  const key = `${parentSessionId}:${parentSecret}`;
+  const cached = parentStores.get(key);
+  if (cached) return cached;
+  for (const entry of entries) {
+    if (await entry.store.ownsParentSession(parentSessionId, parentSecret)) {
+      parentStores.set(key, entry);
+      return entry;
+    }
+  }
+  throw new Error("PARENT_IDENTITY_MISMATCH: Use the parentSessionId and parentSecret returned by this Makaseru MCP connection.");
+}
+
+function workspaceSelectorSchema() {
+  return z.string().min(1).optional().describe("Optional exact workspace root, unique folder label, or 12-character workspace hash. Omit to use the primary workspace.");
+}
+
+const server = new McpServer({ name: "makaseru-mcp", version: "0.3.6" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const resourceText = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(value) }] });
 const variable = (value: string | string[]) => decodeURIComponent(Array.isArray(value) ? value[0] : value);
@@ -37,25 +106,39 @@ server.registerResource(
   "makaseru-task-contract",
   new ResourceTemplate("makaseru://tasks/{taskId}/contract{?handoffToken}", { list: undefined }),
   { title: "Makaseru task contract", description: "Read the secret-free contract for one task using its handoff token.", mimeType: "application/json" },
-  async (uri, variables) => resourceText(uri, await store.readContractResource(taskIdSchema.parse(variable(variables.taskId)), handoffTokenSchema.parse(variable(variables.handoffToken)))),
+  async (uri, variables) => {
+    const taskId = taskIdSchema.parse(variable(variables.taskId));
+    const entry = await storeForTask(taskId);
+    return resourceText(uri, await entry.store.readContractResource(taskId, handoffTokenSchema.parse(variable(variables.handoffToken))));
+  },
 );
 server.registerResource(
   "makaseru-task-state",
   new ResourceTemplate("makaseru://tasks/{taskId}/state{?handoffToken}", { list: undefined }),
   { title: "Makaseru task state", description: "Read the secret-free state and open questions for one task using its handoff token.", mimeType: "application/json" },
-  async (uri, variables) => resourceText(uri, await store.readStateResource(taskIdSchema.parse(variable(variables.taskId)), handoffTokenSchema.parse(variable(variables.handoffToken)))),
+  async (uri, variables) => {
+    const taskId = taskIdSchema.parse(variable(variables.taskId));
+    const entry = await storeForTask(taskId);
+    return resourceText(uri, await entry.store.readStateResource(taskId, handoffTokenSchema.parse(variable(variables.handoffToken))));
+  },
 );
 server.registerResource(
   "makaseru-active-board",
   new ResourceTemplate("makaseru://board/active{?parentSessionId,parentSecret}", { list: undefined }),
   { title: "Makaseru active board", description: "Read the secret-free active board for one authenticated parent session.", mimeType: "application/json" },
-  async (uri, variables) => resourceText(uri, await store.readActiveBoardResource(parentSessionIdSchema.parse(variable(variables.parentSessionId)), parentSecretSchema.parse(variable(variables.parentSecret)))),
+  async (uri, variables) => {
+    const parentSessionId = parentSessionIdSchema.parse(variable(variables.parentSessionId));
+    const parentSecret = parentSecretSchema.parse(variable(variables.parentSecret));
+    const entry = await storeForParent(parentSessionId, parentSecret);
+    return resourceText(uri, await entry.store.readActiveBoardResource(parentSessionId, parentSecret));
+  },
 );
 
 server.registerTool("makaseru_dispatch_subtask", {
   title: "Register a bounded subtask",
   description: "MANDATORY FOR DELEGATION: Use before directly implementing repetitive multi-file changes, test generation, isolated modules, or bounded refactors when scope creep or silent guessing is a material risk. Register one small task, preserve the exact returned taskId and parentSecret, and pass only childHandoffPrompt to the worker. Never expose parentSecret or invent placeholder values. Reuse this workspace server and parentSessionId for all later calls.",
   inputSchema: {
+    workspace: workspaceSelectorSchema(),
     parentSessionId: parentSessionIdSchema,
     kind: z.enum(["INSPECT", "EDIT", "VERIFY", "DRAFT"]),
     goal: z.string().min(1),
@@ -72,17 +155,30 @@ server.registerTool("makaseru_dispatch_subtask", {
     knownSymbols: z.array(z.string().min(1)).default([]),
     forbiddenAssumptions: z.array(z.string().min(1)).default([]),
   },
-}, async (input) => text(await store.dispatch(input)));
+}, async ({ workspace, ...input }) => {
+  const entry = storeForWorkspace(workspace);
+  const result = await entry.store.dispatch(input);
+  taskStores.set(result.taskId, entry);
+  parentStores.set(`${input.parentSessionId}:${result.parentSecret}`, entry);
+  return text(result);
+});
 
 server.registerTool("makaseru_create_qualification_suite", {
   title: "Create a three-question qualification suite",
   description: "Parent screening tool. Before delegating complex work to an unverified lightweight agent, create an explicit three-question virtual suite. The child receives missing or contradictory virtual contracts and must ask with concrete options. Qualification never grants production permission automatically.",
   inputSchema: {
+    workspace: workspaceSelectorSchema(),
     parentSessionId: parentSessionIdSchema,
     agentLabel: z.string().min(1).max(100),
     targetRole: qualificationRoleSchema,
   },
-}, async (input) => text(await store.createQualificationSuite(input.parentSessionId, input.agentLabel, input.targetRole)));
+}, async (input) => {
+  const entry = storeForWorkspace(input.workspace);
+  const result = await entry.store.createQualificationSuite(input.parentSessionId, input.agentLabel, input.targetRole);
+  parentStores.set(`${input.parentSessionId}:${result.parentSecret}`, entry);
+  for (const test of result.tests) taskStores.set(test.taskId, entry);
+  return text(result);
+});
 
 server.registerTool("makaseru_get_agent_profile", {
   title: "Read local qualification history",
@@ -93,7 +189,10 @@ server.registerTool("makaseru_get_agent_profile", {
     agentLabel: z.string().min(1).max(100),
     targetRole: qualificationRoleSchema.optional(),
   },
-}, async (input) => text(await store.getAgentQualificationProfile(input.parentSessionId, input.parentSecret, input.agentLabel, input.targetRole)));
+}, async (input) => {
+  const entry = await storeForParent(input.parentSessionId, input.parentSecret);
+  return text(await entry.store.getAgentQualificationProfile(input.parentSessionId, input.parentSecret, input.agentLabel, input.targetRole));
+});
 
 server.registerTool("makaseru_accept_subtask", {
   title: "Accept and load a subtask",
@@ -102,7 +201,10 @@ server.registerTool("makaseru_accept_subtask", {
     taskId: taskIdSchema,
     handoffToken: handoffTokenSchema,
   },
-}, async (input) => text(await store.accept(input.taskId, input.handoffToken)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.accept(input.taskId, input.handoffToken));
+});
 
 server.registerTool("makaseru_submit_plan", {
   title: "Submit an implementation plan",
@@ -115,7 +217,10 @@ server.registerTool("makaseru_submit_plan", {
     approach: z.string().min(8),
     uncertainties: z.array(z.string()).default([]),
   },
-}, async (input) => text(await store.submitPlan(input.taskId, input.handoffToken, input.summary, input.plannedFiles, input.approach, input.uncertainties)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.submitPlan(input.taskId, input.handoffToken, input.summary, input.plannedFiles, input.approach, input.uncertainties));
+});
 
 server.registerTool("makaseru_review_plan", {
   title: "Approve or reject a submitted plan",
@@ -126,7 +231,10 @@ server.registerTool("makaseru_review_plan", {
     approve: z.boolean(),
     reason: z.string().optional(),
   },
-}, async (input) => text(await store.reviewPlan(input.taskId, input.parentSecret, input.approve, input.reason)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.reviewPlan(input.taskId, input.parentSecret, input.approve, input.reason));
+});
 
 server.registerTool("makaseru_ask_parent", {
   title: "Pause and ask the parent",
@@ -139,7 +247,10 @@ server.registerTool("makaseru_ask_parent", {
     options: z.array(z.string().trim().min(1)).min(2),
     blockingTarget: z.string().optional(),
   },
-}, async (input) => text(await store.askParent(input.taskId, input.handoffToken, input.category, input.question, input.options, input.blockingTarget)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.askParent(input.taskId, input.handoffToken, input.category, input.question, input.options, input.blockingTarget));
+});
 
 server.registerTool("makaseru_answer_question", {
   title: "Answer a child question",
@@ -152,7 +263,10 @@ server.registerTool("makaseru_answer_question", {
     addConstraint: z.string().optional(),
     addAllowedScope: z.string().optional(),
   },
-}, async (input) => text(await store.answerQuestion(input.taskId, input.parentSecret, input.questionId, input.answer, input.addConstraint, input.addAllowedScope)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.answerQuestion(input.taskId, input.parentSecret, input.questionId, input.answer, input.addConstraint, input.addAllowedScope));
+});
 
 server.registerTool("makaseru_complete_subtask", {
   title: "Submit objective completion evidence",
@@ -166,7 +280,10 @@ server.registerTool("makaseru_complete_subtask", {
     assumptions: z.array(z.string()).default([]),
     criteria: z.array(z.object({ criterionId: z.string(), passed: z.boolean(), evidence: z.string() })),
   },
-}, async (input) => text(await store.complete(input)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.complete(input));
+});
 
 server.registerTool("makaseru_review_completion", {
   title: "Approve or reject a completion with assumptions",
@@ -177,7 +294,10 @@ server.registerTool("makaseru_review_completion", {
     approve: z.boolean(),
     reason: z.string().optional(),
   },
-}, async (input) => text(await store.review(input.taskId, input.parentSecret, input.approve, input.reason)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.review(input.taskId, input.parentSecret, input.approve, input.reason));
+});
 
 server.registerTool("makaseru_collect_report", {
   title: "Collect a compact task report",
@@ -186,7 +306,10 @@ server.registerTool("makaseru_collect_report", {
     taskId: taskIdSchema,
     parentSecret: parentSecretSchema,
   },
-}, async (input) => text(await store.report(input.taskId, input.parentSecret)));
+}, async (input) => {
+  const entry = await storeForTask(input.taskId);
+  return text(await entry.store.report(input.taskId, input.parentSecret));
+});
 
 server.registerTool("makaseru_list_tasks", {
   title: "List compact tasks for a parent session",
@@ -195,7 +318,10 @@ server.registerTool("makaseru_list_tasks", {
     parentSessionId: z.string().min(1),
     parentSecret: parentSecretSchema,
   },
-}, async (input) => ({ content: [{ type: "text", text: await store.board(input.parentSessionId, input.parentSecret) }] }));
+}, async (input) => {
+  const entry = await storeForParent(input.parentSessionId, input.parentSecret);
+  return { content: [{ type: "text", text: await entry.store.board(input.parentSessionId, input.parentSecret) }] };
+});
 
 async function main() {
   await server.connect(new StdioServerTransport());
