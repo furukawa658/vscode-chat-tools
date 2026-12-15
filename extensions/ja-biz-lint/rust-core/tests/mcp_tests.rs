@@ -44,9 +44,17 @@ fn mcp_write_gate_verify_and_path_safety_work_over_stdio() {
     let corpus_markdown = directory.join("corpus.md");
     let corpus_yaml = directory.join("corpus.yaml");
     let corpus_pptx = directory.join("corpus.pptx");
+    let baseline_path = directory.join("baseline.json");
     let outside = directory.parent().unwrap().join(format!("ja-biz-lint-outside-{}.md", std::process::id()));
     write_pptx(&presentation);
     write_pptx_with_text(&corpus_pptx, "申込者の期限は2027年3月31日、状態は承認待ち、3営業日を要する。");
+    fs::write(&baseline_path, serde_json::to_string(&json!({
+        "blocking": [
+            {"rule_id":"translationese","severity":"warning","line":1,"column":1,"excerpt":"設定を変更することができます。"},
+            {"rule_id":"hedge","severity":"warning","line":2,"column":1,"excerpt":"一概には言えません。"}
+        ],
+        "advisory": []
+    })).unwrap()).unwrap();
     fs::write(&allowance_document, "関係部門とアラインしたうえで進めます。\n").unwrap();
     fs::write(&corpus_markdown, "申込者の手順。\n期限: 2027-03-31\n状態: 承認待ち\n営業日: 3営業日\n").unwrap();
     fs::write(&corpus_yaml, "申請者の手順。\n期限: 2027年4月1日\n状態: 承認待ち\n営業日: 3営業日\n").unwrap();
@@ -124,6 +132,7 @@ claims:
         (16, json!({"name":"lint_storyline","arguments":{"file_path":storyline}})),
         (17, json!({"name":"lint_corpus","arguments":{"paths":[corpus_markdown, corpus_yaml, corpus_pptx],"terms":[{"preferred":"申込者","variants":["申請者"]}]}})),
         (18, json!({"name":"validate_slide_run","arguments":{"schema_version":"1.0","run_id":"run-mcp","artifact":{"path":"deck.pptx","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"reports":[{"producer":"ja-biz-lint","report_path":"reports/ja.json","artifact_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","gates":[{"layer":"content","status":"passed"}]},{"producer":"slidex-ray","report_path":"reports/slidex.json","artifact_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","gates":[{"layer":"layout","status":"passed"},{"layer":"visual","status":"passed"}]}],"human_pending":[]}})),
+        (19, json!({"name":"lint_japanese","arguments":{"text":"設定は画面から変更できます。\n一概には言えません。\nここで大事なのは、担当者を決めることです。","baseline_path":baseline_path}})),
     ];
     for (id, params) in scenarios {
         call(&mut stdin, id, "tools/call", Some(params));
@@ -187,6 +196,11 @@ claims:
     let slide_run_report: Value = serde_json::from_str(replies[&18]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(slide_run_report["status"], "passed");
     assert_eq!(slide_run_report["gates"].as_array().unwrap().len(), 4);
+    assert_eq!(replies[&19]["isError"].as_bool(), Some(false), "baseline reply 19: {:?}", replies[&19]);
+    let baseline_report: Value = serde_json::from_str(replies[&19]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(baseline_report["diff"]["resolved"].as_array().unwrap().iter().any(|item| item["rule_id"] == "translationese"));
+    assert!(baseline_report["diff"]["persisting"].as_array().unwrap().iter().any(|item| item["rule_id"] == "hedge"));
+    assert!(baseline_report["diff"]["new"].as_array().unwrap().iter().any(|item| item["rule_id"] == "filler_phrase"));
     let pptx_report = replies[&12]["content"][0]["text"].as_str().unwrap();
     assert!(pptx_report.contains("\"container\": \"slide\""), "{pptx_report}");
     assert!(pptx_report.contains("画像内文字"), "{pptx_report}");

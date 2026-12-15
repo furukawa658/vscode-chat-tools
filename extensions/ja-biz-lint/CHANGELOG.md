@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Added `minutes`, `guide`, `manual`, `memo`, and `email` document profiles without limiting JA Biz Lint to slide content.
+- Added advisory reading-load checks for double negation, long kanji runs, and buried lists while keeping pass/reject behavior unchanged.
+- Added `baseline_report` and `baseline_path` recheck inputs with `resolved`, `new`, and `persisting` finding differences.
+- Updated MCP guidance, Marketplace metadata, English and Japanese README files, and release-version checks.
+
 ## 0.5.0
 
 - Added slide-oriented Japanese vocabulary presets and safe PPTX slide/note text extraction with source locations.

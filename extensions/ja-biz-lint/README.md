@@ -10,14 +10,14 @@ Analysis runs locally in a bundled Rust binary with Lindera's embedded dictionar
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
-## New in 0.5.0
+## New in 0.6.0
 
-JA Biz Lint now checks the content side of slide-document work as one workflow:
+JA Biz Lint now supports the review loop for business documents beyond slides:
 
-- **Storyline validation**: required sections, evidence, calculations, unconfirmed items, decisions, and displayed-text tracing.
-- **Cross-document consistency**: confirmed terminology variants and candidate differences in numbers, dates, states, milestones, page references, and business days across Markdown, YAML, and PPTX.
-- **Purpose-specific profiles**: proposal, plan, approval, report, and presentation requirements while preserving business, technical, and casual behavior.
-- **One quality result**: a shared contract for JA Biz Lint content checks, SLIDEX-RAY layout/visual reports, and human-pending decisions.
+- **Document profiles**: `minutes`, `guide`, `manual`, `memo`, and `email` join the existing proposal, plan, approval, report, and presentation profiles.
+- **Reading-load advisories**: double negation, long kanji runs, and lists buried in long sentences are returned without changing `pass` or `reject`.
+- **Recheck differences**: pass the previous report as `baseline_report` or `baseline_path` to receive `resolved`, `new`, and `persisting` findings.
+- **Existing slide workflow**: storyline, cross-document, PPTX text, and SLIDEX-RAY integration remain available.
 
 ## Quick Start
 
@@ -40,7 +40,9 @@ The extension registers the `JA Biz Lint MCP` server. It has no editor UI, comma
 | `lint_corpus` | Compare two or more Markdown, YAML, and PPTX files for terminology, numeric, date, state, and reference inconsistencies. |
 | `validate_slide_run` | Normalize JA Biz Lint and SLIDEX-RAY reports into content, layout, visual, and human-pending gates. |
 
-`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`. Purpose profiles `proposal`, `plan`, `approval`, `report`, and `presentation` add `PROFILE-STRUCTURE` and `PROFILE-EVIDENCE` checks with different evidence severity and text thresholds. Missing evidence is blocking for `proposal` and `approval`, and advisory for `plan`, `report`, and `presentation`. Legacy `business`, `technical`, and `casual` profiles keep their existing behavior. The `presentation` profile checks text content only, not font size, coordinates, colors, or layout. Structured documents may extend `allow` beyond `term` and a non-empty `reason` with `path`, `original`, and `source_sha256`. JA Biz Lint applies the allowance only when all three values match the current file. They also accept `original` or `original_path` so lines kept from the source are not rejected.
+`lint_japanese` and `write_japanese_document` accept `profile`, `disabled_rules`, `custom_dictionary`, `vocabulary_path`, and `vocabulary_preset`. Document profiles are `proposal`, `plan`, `approval`, `report`, `presentation`, `minutes`, `guide`, `manual`, `memo`, and `email`; legacy `business`, `technical`, and `casual` profiles remain available. Purpose profiles apply `PROFILE-STRUCTURE` and `PROFILE-EVIDENCE` according to document type, while `email` adjusts text thresholds without forcing a fixed template. The `presentation` profile checks text content only, not font size, coordinates, colors, or layout. Structured documents may extend `allow` beyond `term` and a non-empty `reason` with `path`, `original`, and `source_sha256`. JA Biz Lint applies the allowance only when all three values match the current file. They also accept `original` or `original_path` so lines kept from the source are not rejected.
+
+For a recheck, pass exactly one of `baseline_report` (the previous JSON report) or `baseline_path` (an allowed UTF-8 JSON file). JA Biz Lint adds `diff.resolved`, `diff.new`, and `diff.persisting` without changing `status`, `blocking`, or `advisory`. `READ-01` double-negation candidates, `READ-02` long kanji runs, and `READ-03` buried-list candidates remain advisory; the agent must decide whether a change preserves meaning and improves reading load.
 
 Set `vocabulary_preset: "slide-business-ja"` to lint slide-oriented banned terms and underspecified big words with an embedded vocabulary. `vocabulary_path` or `JA_BIZ_LINT_VOCABULARY` takes precedence over the preset. Duplicate matches for the same rule and line are emitted once.
 
@@ -57,7 +59,7 @@ At the end of `/slide`, run `lint_storyline` and `lint_corpus` for content, run 
 ## Pass and Reject
 
 - `blocking` findings set `status` to `reject`. They include AI-style patterns (empty filler phrases, translationese, abstract metaphors, count declarations, structure announcements, dashes, emoji, trailing colons, repeated vague endings, repeated antithesis, bold label lists), banned vocabulary, unconcrete big words, double honorifics (BIZ-07), and orthographic variants (BIZ-11).
-- `advisory` findings do not change `status`. They include BIZ-01 to BIZ-06 and BIZ-08 to BIZ-10 readability signals, weaker style signals, and unsupported-assertion candidates that lack a stated scope or evidence marker.
+- `advisory` findings do not change `status`. They include BIZ-01 to BIZ-06, BIZ-08 to BIZ-10, READ-01 to READ-03 reading-load signals, weaker style signals, and unsupported-assertion candidates that lack a stated scope or evidence marker.
 - `score` is a reference value from 0 to 100 based on findings per 1,000 characters. Use `status`, not `score`, to decide.
 
 ## Save Gate Settings

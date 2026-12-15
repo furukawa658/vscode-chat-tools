@@ -10,14 +10,14 @@
 
 English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.md)
 
-## 0.5.0の更新内容
+## 0.6.0の更新内容
 
-スライド文書の内容検査を一連の工程で行えるようになった。
+スライドだけでなく、仕事の文書全般の校正ループへ対象を広げた。
 
-- **storyline検査**: 必須章、根拠、計算、未確認事項、判断事項、表示本文を追跡する。
-- **文書間照合**: Markdown、YAML、PPTX間の用語差を確定し、数値、日付、状態、マイルストーン、ページ参照、営業日数の差を候補として返す。
-- **文書目的profile**: proposal、plan、approval、report、presentation向けの基準を追加し、既存のbusiness、technical、casualは維持する。
-- **品質結果の統合**: JA Biz Lintの内容検査、SLIDEX-RAYのlayout・visual、人間判断待ちを一つのgate schemaで扱う。
+- **文書型profile**: 既存profileに、`minutes`、`guide`、`manual`、`memo`、`email`を追加した。
+- **読解負荷のadvisory**: 二重否定、長い漢字連続、長文内の埋もれた列挙を、合否を変えず候補として返す。
+- **再検査差分**: 前回reportを`baseline_report`または`baseline_path`で渡すと、`resolved`、`new`、`persisting`を返す。
+- **既存のスライド工程**: storyline、文書間照合、PPTX本文、SLIDEX-RAY連携は継続して使える。
 
 ## クイックスタート
 
@@ -40,7 +40,9 @@ English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/
 | `lint_corpus` | Markdown、YAML、PPTXを2件以上まとめ、用語・数値・日付・状態・参照の不一致候補を返す。 |
 | `validate_slide_run` | JA Biz LintとSLIDEX-RAYのreportをcontent、layout、visual、人間判断待ちのgateへ統合する。 |
 
-`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow` を受け付ける。文書目的の `proposal`、`plan`、`approval`、`report`、`presentation` では、`PROFILE-STRUCTURE` と `PROFILE-EVIDENCE` に加え、目的別の文章長を適用する。根拠不足は `proposal` と `approval` でblocking、`plan`、`report`、`presentation` でadvisoryとする。従来の `business`、`technical`、`casual` は既存動作を維持する。`presentation` は本文だけを検査し、文字サイズ、座標、配色、配置は扱わない。従来の `term` と空でない `reason` に加え、構造化文書では `path`、`original`、`source_sha256` を同時に指定する。位置、全文、原稿hashのいずれかが変わった場合は例外を適用せずblockingに戻す。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
+`lint_japanese` と `write_japanese_document` は、`profile`、`disabled_rules`、`custom_dictionary`、`vocabulary_path`、`vocabulary_preset` に加え、固有名詞や引用のための `allow` を受け付ける。文書型は `proposal`、`plan`、`approval`、`report`、`presentation`、`minutes`、`guide`、`manual`、`memo`、`email`である。従来の `business`、`technical`、`casual` も使える。文書型に応じて `PROFILE-STRUCTURE`、`PROFILE-EVIDENCE`、文章長を適用し、`email`だけは固定テンプレートを強制せず文章ルールを中心に検査する。`presentation` は本文だけを検査し、文字サイズ、座標、配色、配置は扱わない。従来の `term` と空でない `reason` に加え、構造化文書では `path`、`original`、`source_sha256` を同時に指定する。位置、全文、原稿hashのいずれかが変わった場合は例外を適用せずblockingに戻す。原文から残した行を不合格にしないための `original` または `original_path` も指定できる。
+
+再検査では、前回のreportを`baseline_report`で直接渡すか、許可root内のUTF-8 JSONを`baseline_path`で1つだけ渡す。`diff.resolved`、`diff.new`、`diff.persisting`を追加するが、`status`、`blocking`、`advisory`は変更しない。`READ-01`の二重否定候補、`READ-02`の長い漢字連続、`READ-03`の埋もれた列挙候補はadvisoryとして返す。修正後に意味と読みやすさが保たれるかはAI agentが文脈で判断する。
 
 `vocabulary_preset: "slide-business-ja"` を指定すると、スライド向けの禁止語とビッグワードを組込み語彙として検査する。個別辞書の `vocabulary_path` または `JA_BIZ_LINT_VOCABULARY` を指定した場合は、外部辞書をプリセットより優先する。同じ語句は1件のfindingへまとめる。
 
@@ -57,7 +59,7 @@ PPTXではスライド本文と発表者ノートの表示文字だけを読み�
 ## 合否の定義
 
 - `blocking` が1件でもあれば `reject` になる。対象は、AIらしい型（空句、翻訳調、抽象対象への比喩動詞、数の宣言、構成の予告、ダッシュ、絵文字、行末のコロン、中身のない文末の反復、対比の反復、太字ラベルの箇条書き）、使わない語、具体化されていないビッグワード、二重敬語（BIZ-07）、表記揺れ（BIZ-11）である。
-- `advisory` は合否に影響しない。BIZ-01〜BIZ-06、BIZ-08〜BIZ-10の読みやすさの信号、弱い文体の信号、確認範囲や根拠の表示がない断定候補を含む。
+- `advisory` は合否に影響しない。BIZ-01〜BIZ-06、BIZ-08〜BIZ-10、READ-01〜READ-03の読みやすさの信号、弱い文体の信号、確認範囲や根拠の表示がない断定候補を含む。
 - `score` は1,000字あたりの指摘数から求める0〜100の参考値である。合否は `score` ではなく `status` で判断する。
 
 ## 保存ゲートの設定

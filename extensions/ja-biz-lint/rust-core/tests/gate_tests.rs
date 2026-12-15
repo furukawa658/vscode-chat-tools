@@ -1,4 +1,4 @@
-use ja_biz_lint_core::{autofix_bold, analyze_text_with_options, vocabulary_counts, Allowance, LintOptions, LintStatus};
+use ja_biz_lint_core::{attach_baseline_diff, autofix_bold, analyze_text_with_options, vocabulary_counts, Allowance, LintOptions, LintStatus};
 
 fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR")).replace("\\", "/")).unwrap()
@@ -240,6 +240,53 @@ fn allowance_does_not_mask_other_violations() {
     options.allow = vec![Allowance { term: "製品アライン".to_string(), reason: "製品名".to_string(), ..Allowance::default() }];
     assert_eq!(analyze_text_with_options("関係者とアラインする。", &options).unwrap().status, LintStatus::Reject);
     assert_eq!(analyze_text_with_options("製品アラインとアライン", &options).unwrap().status, LintStatus::Reject);
+}
+
+#[test]
+fn reading_load_findings_are_advisory_only() {
+    let text = concat!(
+        "この設定を怠ると、負荷が増えないとは言えない。\n",
+        "当該基盤運用管理責任者配置計画を確認する。\n",
+        "本機能は、申請の受領、申請内容の検証、審査結果の登録、申請者への通知、審査履歴の保存を一連で実行します。"
+    );
+    let report = analyze_text_with_options(text, &LintOptions::default()).unwrap();
+    assert_eq!(report.status, LintStatus::Pass);
+    for rule in ["READ-01", "READ-02", "READ-03"] {
+        assert!(report.advisory.iter().any(|item| item.rule_id == rule), "missing {rule}");
+        assert!(!report.blocking.iter().any(|item| item.rule_id == rule), "blocking {rule}");
+    }
+}
+
+#[test]
+fn reading_load_excludes_normal_obligation_and_short_lists() {
+    for text in [
+        "利用前に確認しないといけない。",
+        "期限までに申請しなければならない。",
+        "入力、確認、保存の順に作業する。",
+        "東京地方裁判所の記録を確認する。",
+    ] {
+        let report = analyze_text_with_options(text, &LintOptions::default()).unwrap();
+        assert!(!report.blocking.iter().chain(&report.advisory).any(|item| item.rule_id.starts_with("READ-")), "{text}");
+    }
+}
+
+#[test]
+fn baseline_diff_classifies_resolved_new_and_persisting_findings() {
+    let baseline = analyze_text_with_options(
+        "設定を変更することができます。\n一概には言えません。",
+        &LintOptions::default(),
+    ).unwrap();
+    let baseline_value = serde_json::to_value(&baseline).unwrap();
+    let mut current = analyze_text_with_options(
+        "設定は画面から変更できます。\n一概には言えません。\nここで大事なのは、担当者を決めることです。",
+        &LintOptions::default(),
+    ).unwrap();
+
+    attach_baseline_diff(&mut current, &baseline_value).unwrap();
+    let diff = current.diff.unwrap();
+    assert!(diff.resolved.iter().any(|item| item.rule_id == "translationese"));
+    assert!(diff.persisting.iter().any(|item| item.rule_id == "hedge"));
+    assert!(diff.new.iter().any(|item| item.rule_id == "filler_phrase"));
 }
 
 #[test]

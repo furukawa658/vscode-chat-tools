@@ -44,9 +44,35 @@ pub struct LintReport {
     pub summary: MetricsSummary,
     pub vocabulary_loaded: bool,
     pub limitations: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff: Option<LintDiff>,
 }
 
-#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct LintDiffEntry {
+    pub rule_id: String,
+    pub severity: String,
+    pub line: usize,
+    pub column: usize,
+    pub excerpt: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<DocumentLocation>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Eq, Default)]
+pub struct LintDiff {
+    pub resolved: Vec<LintDiffEntry>,
+    pub new: Vec<LintDiffEntry>,
+    pub persisting: Vec<LintDiffEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BaselineLintReport {
+    blocking: Vec<LintDiffEntry>,
+    advisory: Vec<LintDiffEntry>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct DocumentLocation {
     pub slide: usize,
     pub container: String,
@@ -84,6 +110,11 @@ pub enum LintProfile {
     Approval,
     Report,
     Presentation,
+    Minutes,
+    Guide,
+    Manual,
+    Memo,
+    Email,
 }
 
 impl Default for LintProfile {
@@ -121,14 +152,32 @@ impl LintProfile {
                 katakana_ratio_limit: 0.35,
                 max_commas: 4,
             },
-            Self::Proposal | Self::Plan | Self::Approval | Self::Report => ProfileThresholds {
+            Self::Proposal | Self::Plan | Self::Approval | Self::Report | Self::Memo => ProfileThresholds {
                 max_sentence_chars: 100,
                 katakana_count_limit: 4,
                 katakana_ratio_limit: 0.35,
                 max_commas: 4,
             },
+            Self::Minutes => ProfileThresholds {
+                max_sentence_chars: 90,
+                katakana_count_limit: 4,
+                katakana_ratio_limit: 0.35,
+                max_commas: 4,
+            },
+            Self::Guide | Self::Manual => ProfileThresholds {
+                max_sentence_chars: 100,
+                katakana_count_limit: 5,
+                katakana_ratio_limit: 0.4,
+                max_commas: 4,
+            },
             Self::Presentation => ProfileThresholds {
                 max_sentence_chars: 60,
+                katakana_count_limit: 4,
+                katakana_ratio_limit: 0.35,
+                max_commas: 3,
+            },
+            Self::Email => ProfileThresholds {
+                max_sentence_chars: 80,
                 katakana_count_limit: 4,
                 katakana_ratio_limit: 0.35,
                 max_commas: 3,
@@ -281,14 +330,39 @@ const REPORT_SECTIONS: &[ProfileSection] = &[
 const PRESENTATION_SECTIONS: &[ProfileSection] = &[
     ProfileSection { label: "結論", markers: &["結論", "主張", "提案", "判断", "お願い"] },
 ];
+const MINUTES_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "会議情報", markers: &["日時", "開催", "会議名"] },
+    ProfileSection { label: "議題", markers: &["議題", "討議", "議論"] },
+    ProfileSection { label: "決定事項", markers: &["決定", "合意", "方針"] },
+    ProfileSection { label: "担当と期限", markers: &["担当", "期限", "期日"] },
+];
+const GUIDE_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "目的", markers: &["目的", "できること"] },
+    ProfileSection { label: "手順", markers: &["手順", "方法", "設定する"] },
+    ProfileSection { label: "注意事項", markers: &["注意", "制約", "例外"] },
+];
+const MANUAL_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "対象操作", markers: &["対象", "操作", "利用者"] },
+    ProfileSection { label: "手順", markers: &["手順", "方法", "操作手順"] },
+    ProfileSection { label: "例外・エラー", markers: &["例外", "エラー", "失敗", "注意"] },
+];
+const MEMO_SECTIONS: &[ProfileSection] = &[
+    ProfileSection { label: "主題", markers: &["主題", "論点", "目的"] },
+    ProfileSection { label: "主張・結論", markers: &["主張", "結論", "見解", "考え"] },
+];
 
-fn profile_policy(profile: LintProfile) -> Option<(&'static [ProfileSection], bool)> {
+fn profile_policy(profile: LintProfile) -> Option<(&'static [ProfileSection], Option<bool>)> {
     match profile {
-        LintProfile::Proposal => Some((PROPOSAL_SECTIONS, true)),
-        LintProfile::Plan => Some((PLAN_SECTIONS, false)),
-        LintProfile::Approval => Some((APPROVAL_SECTIONS, true)),
-        LintProfile::Report => Some((REPORT_SECTIONS, false)),
-        LintProfile::Presentation => Some((PRESENTATION_SECTIONS, false)),
+        LintProfile::Proposal => Some((PROPOSAL_SECTIONS, Some(true))),
+        LintProfile::Plan => Some((PLAN_SECTIONS, Some(false))),
+        LintProfile::Approval => Some((APPROVAL_SECTIONS, Some(true))),
+        LintProfile::Report => Some((REPORT_SECTIONS, Some(false))),
+        LintProfile::Presentation => Some((PRESENTATION_SECTIONS, Some(false))),
+        LintProfile::Minutes => Some((MINUTES_SECTIONS, None)),
+        LintProfile::Guide => Some((GUIDE_SECTIONS, None)),
+        LintProfile::Manual => Some((MANUAL_SECTIONS, None)),
+        LintProfile::Memo => Some((MEMO_SECTIONS, Some(false))),
+        LintProfile::Email => Some((&[], None)),
         LintProfile::Business | LintProfile::Technical | LintProfile::Casual => None,
     }
 }
@@ -311,7 +385,7 @@ fn profile_diagnostic(rule_id: &str, severity: &str, text: &str, message: String
 }
 
 fn analyze_document_profile(text: &str, profile: LintProfile, disabled_rules: &HashSet<String>) -> Vec<Diagnostic> {
-    let Some((sections, evidence_blocking)) = profile_policy(profile) else {
+    let Some((sections, evidence_policy)) = profile_policy(profile) else {
         return Vec::new();
     };
     let is_disabled = |rule_id: &str| {
@@ -333,6 +407,7 @@ fn analyze_document_profile(text: &str, profile: LintProfile, disabled_rules: &H
         }
     }
     if !is_disabled("PROFILE-EVIDENCE")
+        && let Some(evidence_blocking) = evidence_policy
         && !PROFILE_EVIDENCE_MARKERS.iter().any(|marker| text.contains(marker))
     {
         diagnostics.push(profile_diagnostic(
@@ -345,6 +420,7 @@ fn analyze_document_profile(text: &str, profile: LintProfile, disabled_rules: &H
                 LintProfile::Approval => "承認依頼",
                 LintProfile::Report => "報告書",
                 LintProfile::Presentation => "プレゼンテーション",
+                LintProfile::Memo => "メモ",
                 _ => "文書",
             }),
         ));
@@ -426,7 +502,55 @@ pub fn analyze_text_with_options(text: &str, options: &LintOptions) -> Result<Li
         summary,
         vocabulary_loaded: gate.vocabulary_loaded,
         limitations: Vec::new(),
+        diff: None,
     })
+}
+
+pub fn attach_baseline_diff(report: &mut LintReport, baseline: &serde_json::Value) -> Result<(), String> {
+    let baseline: BaselineLintReport = serde_json::from_value(baseline.clone())
+        .map_err(|error| format!("baseline reportにはblockingとadvisoryが必要: {error}"))?;
+    let current = report.blocking.iter().chain(&report.advisory)
+        .map(LintDiffEntry::from_diagnostic)
+        .collect::<Vec<_>>();
+    let previous = baseline.blocking.into_iter().chain(baseline.advisory).collect::<Vec<_>>();
+    let current_keys = current.iter().map(LintDiffEntry::fingerprint).collect::<HashSet<_>>();
+    let previous_keys = previous.iter().map(LintDiffEntry::fingerprint).collect::<HashSet<_>>();
+    let mut diff = LintDiff {
+        resolved: previous.into_iter().filter(|entry| !current_keys.contains(&entry.fingerprint())).collect(),
+        new: current.iter().filter(|entry| !previous_keys.contains(&entry.fingerprint())).cloned().collect(),
+        persisting: current.into_iter().filter(|entry| previous_keys.contains(&entry.fingerprint())).collect(),
+    };
+    for entries in [&mut diff.resolved, &mut diff.new, &mut diff.persisting] {
+        entries.sort_by(|left, right| left.line.cmp(&right.line)
+            .then(left.column.cmp(&right.column))
+            .then(left.rule_id.cmp(&right.rule_id))
+            .then(left.excerpt.cmp(&right.excerpt))
+            .then(left.location.as_ref().map(DocumentLocation::source_key).cmp(&right.location.as_ref().map(DocumentLocation::source_key))));
+        entries.dedup();
+    }
+    report.diff = Some(diff);
+    Ok(())
+}
+
+impl LintDiffEntry {
+    fn from_diagnostic(item: &Diagnostic) -> Self {
+        Self {
+            rule_id: item.rule_id.clone(),
+            severity: item.severity.clone(),
+            line: item.line,
+            column: item.column,
+            excerpt: item.excerpt.clone(),
+            location: item.location.clone(),
+        }
+    }
+
+    fn fingerprint(&self) -> String {
+        if let Some(location) = &self.location {
+            format!("{}\0{}\0{}\0{}\0{}\0{}\0{}", self.rule_id, location.slide, location.container, location.part, location.paragraph, self.column, self.excerpt)
+        } else {
+            format!("{}\0{}\0{}\0{}", self.rule_id, self.line, self.column, self.excerpt)
+        }
+    }
 }
 
 fn extract_sentences(text: &str, segmenter: &Segmenter) -> Result<Vec<Sentence>, String> {
@@ -735,9 +859,76 @@ fn analyze_extended_rules(sentences: &[Sentence], options: &LintOptions, diagnos
         check_biz07_honorifics(sentence, diagnostics);
         check_biz09_katakana_density(sentence, options, thresholds, diagnostics);
         check_biz10_punctuation_and_topic(sentence, thresholds, diagnostics);
+        check_read01_double_negative(sentence, diagnostics);
+        check_read02_kanji_run(sentence, diagnostics);
+        check_read03_buried_list(sentence, diagnostics);
     }
     check_biz08_hedging(sentences, diagnostics);
     check_biz11_orthographic_variants(sentences, diagnostics);
+}
+
+fn check_read01_double_negative(sentence: &Sentence, diagnostics: &mut Vec<Diagnostic>) {
+    const PATTERNS: &[&str] = &["ないわけではない", "なくはない", "ないことはない", "ないとは言えない", "知らないでもない"];
+    const NORMALIZED_FORMS: &[&str] = &["ないといけない", "なければならない", "ざるを得ない", "なくてもよい", "ない場合"];
+    if NORMALIZED_FORMS.iter().any(|phrase| sentence.text.contains(phrase)) {
+        return;
+    }
+    let Some(pattern) = PATTERNS.iter().find(|pattern| sentence.text.contains(**pattern)) else {
+        return;
+    };
+    let mut item = diagnostic(
+        sentence,
+        "READ-01",
+        "info",
+        sentence.char_len,
+        format!("二重否定の候補「{pattern}」を検出しました。"),
+        "真偽を変えずに肯定文へ直せるか確認してください。",
+    );
+    item.do_not_fix_when = "控えめな肯定を意図しており、肯定文では意味や確度が変わる場合".to_string();
+    diagnostics.push(item);
+}
+
+fn check_read02_kanji_run(sentence: &Sentence, diagnostics: &mut Vec<Diagnostic>) {
+    let mut run = 0usize;
+    let mut longest = 0usize;
+    for character in sentence.text.chars() {
+        if ('\u{3400}'..='\u{9FFF}').contains(&character) || ('\u{F900}'..='\u{FAFF}').contains(&character) {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    if longest < 8 {
+        return;
+    }
+    let mut item = diagnostic(
+        sentence,
+        "READ-02",
+        "info",
+        longest,
+        format!("漢字が{longest}字以上連続しています。"),
+        "固有名詞でない場合は、動詞を入れるか文を分けて語の切れ目を示してください。",
+    );
+    item.do_not_fix_when = "法令名、組織名、製品名など、分解できない固有名詞の場合".to_string();
+    diagnostics.push(item);
+}
+
+fn check_read03_buried_list(sentence: &Sentence, diagnostics: &mut Vec<Diagnostic>) {
+    let comma_count = sentence.text.matches('、').count();
+    if sentence.char_len < 50 || comma_count < 3 {
+        return;
+    }
+    let mut item = diagnostic(
+        sentence,
+        "READ-03",
+        "info",
+        sentence.char_len,
+        format!("長い文に列挙候補が{comma_count}か所以上埋め込まれています。"),
+        "同格の列挙なら箇条書きか表へ分け、因果や手順なら文の関係を示してください。",
+    );
+    item.do_not_fix_when = "項目の並びが短く、読み順や因果を文中で保つ必要がある場合".to_string();
+    diagnostics.push(item);
 }
 
 fn check_biz07_honorifics(sentence: &Sentence, diagnostics: &mut Vec<Diagnostic>) {
