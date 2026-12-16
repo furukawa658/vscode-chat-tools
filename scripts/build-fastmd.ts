@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { build } from "esbuild";
@@ -14,6 +14,12 @@ export async function buildFastmd(): Promise<void> {
   });
   if (cargo.status !== 0) throw new Error("Fastmd Rust WASM build failed.");
 
+  for (const stalePath of [
+    join(dist, "webview.js"),
+    join(dist, "webview.css"),
+    join(dist, "chunks"),
+    join(dist, "wasm"),
+  ]) rmSync(stalePath, { recursive: true, force: true });
   const wasmDirectory = join(dist, "wasm");
   mkdirSync(wasmDirectory, { recursive: true });
   copyFileSync(

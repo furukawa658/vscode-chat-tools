@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Added Last Saved and Session baselines for block-level edit history.
+- Added an amber edit-history gutter with before/after Markdown and per-block revert.
+- Kept Session history visible when VS Code Auto Save is enabled and added explicit baseline reset.
+- Added Rust/WASM classification for modified, added, moved, and normalization-only blocks.
+- Bounded session diff memory use for large documents.
+
 ## 1.0.2
 
 - Fixed Bold, Italic, and inline-code toolbar actions reverting after synchronization.
