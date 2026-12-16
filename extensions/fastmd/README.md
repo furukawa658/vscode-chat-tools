@@ -59,6 +59,9 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Find in document**: search with `Ctrl/Cmd+F` and move through highlighted matches
 - **Long document navigation**: fold heading sections, focus the active section, and jump through the live outline minimap
 - **Review external edits in place**: accept or undo blocks changed by AI tools or another editor without leaving Fastmd
+- **Track edits before and after save**: highlight blocks changed since the last save or since the document opened, inspect before/after Markdown, and revert one block at a time
+- **Keep history visible with Auto Save**: switch to Session baseline automatically when VS Code Auto Save is enabled, then reset the baseline when a review point is complete
+- **Separate normalization from real edits**: mark first-edit formatting changes independently from substantive content changes
 - **Block-level Git review**: inspect a changed-block gutter and revert its current HEAD diff range without running a Git command
 - **Inline local code peek**: Alt+click a relative code link, including `#L10-L25`, to preview the lines and diagnostics beside the paragraph
 - **Slide presentation**: use `---` and H2 headings as slide boundaries, then navigate with arrow keys or the on-screen controls
@@ -79,7 +82,9 @@ Use Fastmd for READMEs, technical documentation, design notes, release notes, me
 
 Fastmd parses supported Markdown into a visual editing model and serializes canonical Markdown back to the same `TextDocument`.
 
-- **First-edit normalization**: the first visual edit may normalize blank-line spacing or equivalent Markdown syntax
+- **First-edit normalization**: the first visual edit may normalize blank-line spacing or equivalent Markdown syntax. Fastmd tracks normalization-only blocks separately from substantive edits.
+- **Saved and session baselines**: compare the current document with the last disk save or with the text present when the Fastmd tab opened. Click an edit-history gutter to inspect both versions and restore one block through a standard `WorkspaceEdit`.
+- **Auto Save fallback**: when VS Code `files.autoSave` is enabled, Fastmd starts in Session mode so edit highlights remain visible after automatic saves. Reset Session baseline to start a new review checkpoint.
 - **Unsupported syntax**: syntax without a dedicated visual control remains available as paragraph text rather than being silently dropped
 - **Source access**: switch to `Fastmd: Open Markdown Source` whenever exact source editing is more appropriate
 

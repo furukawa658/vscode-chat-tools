@@ -76,6 +76,34 @@ pub enum Block {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SessionDiffStatus {
+    Modified,
+    Added,
+    Moved,
+    Normalized,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionBlockDiff {
+    pub block_index: usize,
+    pub status: SessionDiffStatus,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub before_markdown: String,
+    pub after_markdown: String,
+    pub baseline_block_index: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionDiffRequest {
+    baseline_markdown: String,
+    current_markdown: String,
+}
+
 pub fn parse_markdown(markdown: &str) -> Vec<Block> {
     let lines: Vec<&str> = markdown.lines().collect();
     let mut blocks = Vec::new();
@@ -287,6 +315,177 @@ pub fn serialize_markdown(blocks: &[Block]) -> String {
     output.join("\n\n") + if output.is_empty() { "" } else { "\n" }
 }
 
+fn block_lines(block: &Block) -> (usize, usize) {
+    match block {
+        Block::FrontMatter { start_line, end_line, .. }
+        | Block::Heading { start_line, end_line, .. }
+        | Block::Paragraph { start_line, end_line, .. }
+        | Block::BulletList { start_line, end_line, .. }
+        | Block::NumberedList { start_line, end_line, .. }
+        | Block::Quote { start_line, end_line, .. }
+        | Block::Code { start_line, end_line, .. }
+        | Block::Table { start_line, end_line, .. }
+        | Block::Rule { start_line, end_line } => (*start_line, *end_line),
+    }
+}
+
+fn raw_block(markdown: &str, block: &Block) -> String {
+    let lines: Vec<&str> = markdown.lines().collect();
+    let (start_line, end_line) = block_lines(block);
+    lines
+        .get(start_line..=end_line.min(lines.len().saturating_sub(1)))
+        .unwrap_or_default()
+        .join("\n")
+}
+
+fn canonical_block(block: &Block) -> String {
+    serialize_markdown(std::slice::from_ref(block)).trim_end_matches('\n').to_string()
+}
+
+pub fn compute_session_diffs(baseline_markdown: &str, current_markdown: &str) -> Vec<SessionBlockDiff> {
+    if baseline_markdown == current_markdown {
+        return Vec::new();
+    }
+
+    let baseline_blocks = parse_markdown(baseline_markdown);
+    let current_blocks = parse_markdown(current_markdown);
+    let baseline_raw: Vec<String> = baseline_blocks
+        .iter()
+        .map(|block| raw_block(baseline_markdown, block))
+        .collect();
+    let current_raw: Vec<String> = current_blocks
+        .iter()
+        .map(|block| raw_block(current_markdown, block))
+        .collect();
+    let baseline_canonical: Vec<String> = baseline_blocks.iter().map(canonical_block).collect();
+    let current_canonical: Vec<String> = current_blocks.iter().map(canonical_block).collect();
+    if baseline_blocks.len().saturating_mul(current_blocks.len()) > 4_000_000 {
+        return current_blocks
+            .iter()
+            .enumerate()
+            .filter_map(|(index, block)| {
+                let baseline_index = index;
+                let before = baseline_raw.get(baseline_index);
+                let after = &current_raw[index];
+                if before.is_some_and(|value| value == after) {
+                    return None;
+                }
+                let normalized = baseline_canonical
+                    .get(baseline_index)
+                    .is_some_and(|value| value == &current_canonical[index]);
+                let (start_line, end_line) = block_lines(block);
+                Some(SessionBlockDiff {
+                    block_index: index,
+                    status: if before.is_none() {
+                        SessionDiffStatus::Added
+                    } else if normalized {
+                        SessionDiffStatus::Normalized
+                    } else {
+                        SessionDiffStatus::Modified
+                    },
+                    start_line,
+                    end_line: end_line + 1,
+                    before_markdown: before.cloned().unwrap_or_default(),
+                    after_markdown: after.clone(),
+                    baseline_block_index: (baseline_index < baseline_blocks.len()).then_some(baseline_index),
+                })
+            })
+            .collect();
+    }
+
+    let mut table = vec![vec![0_u32; current_blocks.len() + 1]; baseline_blocks.len() + 1];
+
+    for baseline_index in (0..baseline_blocks.len()).rev() {
+        for current_index in (0..current_blocks.len()).rev() {
+            table[baseline_index][current_index] = if baseline_canonical[baseline_index] == current_canonical[current_index] {
+                table[baseline_index + 1][current_index + 1] + 1
+            } else {
+                table[baseline_index + 1][current_index].max(table[baseline_index][current_index + 1])
+            };
+        }
+    }
+
+    let mut anchors = Vec::new();
+    let (mut baseline_index, mut current_index) = (0, 0);
+    while baseline_index < baseline_blocks.len() && current_index < current_blocks.len() {
+        if baseline_canonical[baseline_index] == current_canonical[current_index] {
+            anchors.push((baseline_index, current_index));
+            baseline_index += 1;
+            current_index += 1;
+        } else if table[baseline_index + 1][current_index] >= table[baseline_index][current_index + 1] {
+            baseline_index += 1;
+        } else {
+            current_index += 1;
+        }
+    }
+
+    let mut diffs = Vec::new();
+    let mut baseline_cursor = 0;
+    let mut current_cursor = 0;
+    anchors.push((baseline_blocks.len(), current_blocks.len()));
+    for (next_baseline, next_current) in anchors {
+        let baseline_gap_len = next_baseline - baseline_cursor;
+        let current_gap_len = next_current - current_cursor;
+        let paired_len = baseline_gap_len.min(current_gap_len);
+
+        for offset in 0..paired_len {
+            let baseline_match = baseline_cursor + offset;
+            let current_match = current_cursor + offset;
+            let (start_line, end_line) = block_lines(&current_blocks[current_match]);
+            diffs.push(SessionBlockDiff {
+                block_index: current_match,
+                status: SessionDiffStatus::Modified,
+                start_line,
+                end_line: end_line + 1,
+                before_markdown: baseline_raw[baseline_match].clone(),
+                after_markdown: current_raw[current_match].clone(),
+                baseline_block_index: Some(baseline_match),
+            });
+        }
+
+        for current_match in current_cursor + paired_len..next_current {
+            let moved_from = baseline_canonical
+                .iter()
+                .position(|canonical| canonical == &current_canonical[current_match]);
+            let (start_line, end_line) = block_lines(&current_blocks[current_match]);
+            diffs.push(SessionBlockDiff {
+                block_index: current_match,
+                status: if moved_from.is_some() {
+                    SessionDiffStatus::Moved
+                } else {
+                    SessionDiffStatus::Added
+                },
+                start_line,
+                end_line: end_line + 1,
+                before_markdown: moved_from.map_or_else(String::new, |index| baseline_raw[index].clone()),
+                after_markdown: current_raw[current_match].clone(),
+                baseline_block_index: moved_from,
+            });
+        }
+
+        if next_baseline < baseline_blocks.len() && next_current < current_blocks.len()
+            && baseline_raw[next_baseline] != current_raw[next_current]
+        {
+            let (start_line, end_line) = block_lines(&current_blocks[next_current]);
+            diffs.push(SessionBlockDiff {
+                block_index: next_current,
+                status: SessionDiffStatus::Normalized,
+                start_line,
+                end_line: end_line + 1,
+                before_markdown: baseline_raw[next_baseline].clone(),
+                after_markdown: current_raw[next_current].clone(),
+                baseline_block_index: Some(next_baseline),
+            });
+        }
+
+        baseline_cursor = next_baseline.saturating_add(1);
+        current_cursor = next_current.saturating_add(1);
+    }
+
+    diffs.sort_by_key(|diff| diff.block_index);
+    diffs
+}
+
 fn parse_heading(line: &str) -> Option<(u8, &str)> {
     let line = line.trim_start();
     let count = line.bytes().take_while(|byte| *byte == b'#').count();
@@ -470,6 +669,15 @@ pub unsafe extern "C" fn fastmd_json_to_markdown(pointer: *const u8, length: usi
     return_bytes(markdown.into_bytes())
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fastmd_session_diffs(pointer: *const u8, length: usize) -> u64 {
+    let bytes = unsafe { read_bytes(pointer, length) };
+    let diffs = serde_json::from_slice::<SessionDiffRequest>(bytes)
+        .map(|request| compute_session_diffs(&request.baseline_markdown, &request.current_markdown))
+        .unwrap_or_default();
+    return_bytes(serde_json::to_vec(&diffs).unwrap_or_else(|_| b"[]".to_vec()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -511,5 +719,55 @@ mod tests {
                 end_line: 2,
             }]
         );
+    }
+
+    #[test]
+    fn distinguishes_normalized_blocks_from_modified_blocks() {
+        let baseline = "# Title\n\n* Item 1\n* Item 2\n\nOriginal paragraph.\n";
+        let current = "# Title\n\n- Item 1\n- Item 2\n\nEdited paragraph.\n";
+        let diffs = compute_session_diffs(baseline, current);
+
+        assert_eq!(diffs.len(), 2);
+        assert_eq!(diffs[0].status, SessionDiffStatus::Normalized);
+        assert_eq!(diffs[0].block_index, 1);
+        assert_eq!(diffs[0].before_markdown, "* Item 1\n* Item 2");
+        assert_eq!(diffs[1].status, SessionDiffStatus::Modified);
+        assert_eq!(diffs[1].block_index, 2);
+        assert_eq!(diffs[1].start_line, 5);
+        assert_eq!(diffs[1].end_line, 6);
+    }
+
+    #[test]
+    fn classifies_added_and_moved_blocks() {
+        let baseline = "First.\n\nSecond.\n\nThird.\n";
+        let current = "Second.\n\nFirst.\n\nAdded.\n\nThird.\n";
+        let diffs = compute_session_diffs(baseline, current);
+
+        assert!(diffs.contains(&SessionBlockDiff {
+            block_index: 1,
+            status: SessionDiffStatus::Moved,
+            start_line: 2,
+            end_line: 3,
+            before_markdown: "First.".into(),
+            after_markdown: "First.".into(),
+            baseline_block_index: Some(0),
+        }));
+        assert!(diffs.iter().any(|diff| {
+            diff.block_index == 2 && diff.status == SessionDiffStatus::Added
+        }));
+    }
+
+    #[test]
+    fn bounds_lcs_memory_for_large_documents() {
+        let baseline = (0..2_100)
+            .map(|index| format!("Block {index}."))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let current = baseline.replacen("Block 100.", "Changed block.", 1);
+        let diffs = compute_session_diffs(&baseline, &current);
+
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(diffs[0].block_index, 100);
+        assert_eq!(diffs[0].status, SessionDiffStatus::Modified);
     }
 }

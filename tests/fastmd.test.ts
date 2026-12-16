@@ -192,6 +192,21 @@ test("Fastmd maps Git hunks and external edits to blocks", () => {
   )).toEqual([{ index: 0, previousBlock: { type: "paragraph", text: "old", startLine: 2, endLine: 2 } }]);
 });
 
+test("Fastmd tracks saved and session baselines alongside Git review", () => {
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(extension).toContain('sessionDiffMode: this.hasAutoSave() ? "session" : "unsaved"');
+  expect(extension).toContain("onDidSaveTextDocument");
+  expect(extension).toContain('type: "sessionDiffUpdated"');
+  expect(extension).toContain('type === "revertSessionBlock"');
+  expect(webview).toContain('data-session-mode="unsaved"');
+  expect(webview).toContain('data-action="inspect-session-diff"');
+  expect(webview).toContain("Revert block");
+  expect(css).toContain(".session-gutter");
+  expect(css).toContain(".document-block.is-normalized .session-gutter");
+});
+
 test("Fastmd normalizes clipboard tables and supported image files", () => {
   expect(parseTsvTable("Name\tValue\nAlpha\t3\nBeta\t5")).toEqual({
     headers: ["Name", "Value"],
@@ -368,6 +383,22 @@ test("Fastmd WASM serializes visual block edits to canonical Markdown", async ()
   ]);
   expect(markdown).toBe("## 更新履歴\n\n内容を**更新**した。\n\n| 日付 | 件数 |\n| :--- | ---: |\n| 2026-12-01 | 4 |\n");
   expect(fastmd.markdownToBlocks(markdown)).toHaveLength(3);
+});
+
+test("Fastmd WASM separates session edits from first-edit normalization", async () => {
+  const fastmd = await core();
+  const diffs = fastmd.sessionDiffs(
+    "# Title\n\n* Item 1\n* Item 2\n\nOriginal paragraph.\n",
+    "# Title\n\n- Item 1\n- Item 2\n\nEdited paragraph.\n",
+  );
+  expect(diffs.map((diff) => diff.status)).toEqual(["normalized", "modified"]);
+  expect(diffs[1]).toMatchObject({
+    blockIndex: 2,
+    startLine: 5,
+    endLine: 6,
+    beforeMarkdown: "Original paragraph.",
+    afterMarkdown: "Edited paragraph.",
+  });
 });
 
 test("Fastmd WASM processes a 2,000-block document within one second", async () => {

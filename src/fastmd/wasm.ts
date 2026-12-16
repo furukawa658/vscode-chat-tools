@@ -7,6 +7,17 @@ interface FastmdExports extends WebAssembly.Exports {
   fastmd_free(pointer: number, length: number): void;
   fastmd_markdown_to_json(pointer: number, length: number): bigint;
   fastmd_json_to_markdown(pointer: number, length: number): bigint;
+  fastmd_session_diffs(pointer: number, length: number): bigint;
+}
+
+export interface SessionBlockDiff {
+  blockIndex: number;
+  status: "modified" | "added" | "moved" | "normalized";
+  startLine: number;
+  endLine: number;
+  beforeMarkdown: string;
+  afterMarkdown: string;
+  baselineBlockIndex: number | null;
 }
 
 export interface FastmdBlock {
@@ -32,6 +43,11 @@ export class FastmdCore {
 
   blocksToMarkdown(blocks: FastmdBlock[]): string {
     return this.call(this.exports.fastmd_json_to_markdown, JSON.stringify(blocks));
+  }
+
+  sessionDiffs(baselineMarkdown: string, currentMarkdown: string): SessionBlockDiff[] {
+    const request = JSON.stringify({ baselineMarkdown, currentMarkdown });
+    return JSON.parse(this.call(this.exports.fastmd_session_diffs, request)) as SessionBlockDiff[];
   }
 
   private call(functionToCall: (pointer: number, length: number) => bigint, input: string): string {

@@ -7,8 +7,10 @@ import { findTextMatches, TextMatch } from "./search";
 import { deleteSelectedBlocks, duplicateSelectedBlocks, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "./selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
+import type { SessionBlockDiff } from "./wasm";
 
 type Alignment = "none" | "left" | "center" | "right";
+type SessionDiffMode = "unsaved" | "session";
 type MermaidApi = (typeof import("mermaid"))["default"];
 
 interface Block {
@@ -35,6 +37,9 @@ interface FastmdInitialState {
   zoom: number;
   tableLayouts: Record<string, TableLayoutState>;
   gitHunks: LineHunk[];
+  sessionDiffs: SessionBlockDiff[];
+  sessionDiffMode: SessionDiffMode;
+  hasAutoSave: boolean;
 }
 
 interface FastmdIncomingMessage {
@@ -62,6 +67,10 @@ interface FastmdIncomingMessage {
   saved?: boolean;
   cancelled?: boolean;
   preserveConflict?: boolean;
+  sessionDiffs?: SessionBlockDiff[];
+  diffs?: SessionBlockDiff[];
+  mode?: SessionDiffMode;
+  hasAutoSave?: boolean;
 }
 
 type FastmdBootstrap = typeof globalThis & {
@@ -103,6 +112,10 @@ let hiddenBlockIndexes = new Set<number>();
 let focusedBlockIndexes = new Set<number>();
 let gitHunks: LineHunk[] = [];
 let externalChanges = new Map<number, Block | undefined>();
+let sessionDiffs = new Map<number, SessionBlockDiff>();
+let sessionDiffMode: SessionDiffMode = "unsaved";
+let hasAutoSave = false;
+let activeSessionDiffIndex = -1;
 let convertibleImagePaths = new Set<string>();
 let slideMode = false;
 let activeSlide = 0;
@@ -589,14 +602,26 @@ function blockBody(block: Block, index: number): string {
   }
 }
 
+function sessionDiffPopover(diff: SessionBlockDiff | undefined, index: number): string {
+  if (!diff || activeSessionDiffIndex !== index) return "";
+  const baselineLabel = sessionDiffMode === "session" ? "Session baseline" : "Last saved";
+  return `<div class="session-diff-popover" role="dialog" aria-label="Block edit history">
+    <div class="session-diff-header"><strong>${escapeHtml(diff.status === "normalized" ? "Formatting only" : diff.status)}</strong><span>${escapeHtml(baselineLabel)}</span><button class="small-button" data-action="revert-session">Revert block</button><button class="icon-button" data-action="close-session-diff" aria-label="Close edit history">×</button></div>
+    <div class="session-diff-columns"><div><span>Before</span><pre>${escapeHtml(diff.beforeMarkdown || "(new block)")}</pre></div><div><span>After</span><pre>${escapeHtml(diff.afterMarkdown)}</pre></div></div>
+  </div>`;
+}
+
 function blockHtml(block: Block, index: number): string {
   const hidden = hiddenBlockIndexes.has(index) || (slideMode && slideIndexes[index] !== activeSlide);
   const outsideFocus = focusMode && focusedBlockIndexes.size > 0 && !focusedBlockIndexes.has(index);
   const changedExternally = externalChanges.has(index);
   const gitChanged = gitHunks.some((hunk) => hunkOverlapsBlock(hunk, block));
+  const sessionDiff = sessionDiffs.get(index);
   const selected = selectedBlockIndexes.has(index);
-  return `<section class="document-block${selected ? " is-selected" : ""}${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
+  return `<section class="document-block${selected ? " is-selected" : ""}${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}${sessionDiff ? ` has-session-change is-${sessionDiff.status}` : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
     ${gitChanged ? `<button class="git-gutter" data-action="revert-git" title="Revert Git changes in this block" aria-label="Revert Git changes in this block"></button>` : ""}
+    ${sessionDiff ? `<button class="session-gutter" data-action="inspect-session-diff" title="Show edit history for this block" aria-label="Show edit history for this block"></button>` : ""}
+    ${sessionDiffPopover(sessionDiff, index)}
     ${changedExternally ? `<div class="external-review-bar"><span>External update</span><button class="small-button" data-action="accept-external">Accept</button><button class="small-button" data-action="undo-external">Undo</button></div>` : ""}
     <button class="block-select" data-action="select-block" draggable="true" aria-pressed="${selected}" title="Select block. Shift-click for range, Ctrl/Cmd-click for multiple." aria-label="Select block ${index + 1}"><span aria-hidden="true">${selected ? "✓" : ""}</span></button>
     <div class="block-body">${blockBody(block, index)}</div>
@@ -727,6 +752,11 @@ function render(): void {
       <button class="zoom-label" data-zoom-action="reset" data-zoom-label title="Reset zoom" aria-label="Reset zoom">${Math.round(activeZoom * 100)}%</button>
       <button class="icon-button" data-zoom-action="in" title="Zoom in" aria-label="Zoom in">+</button>
       <button class="small-button" data-search-action="open" title="Find in document (Ctrl+F)">Find</button>
+      <span class="session-mode-control" role="group" aria-label="Edit history baseline" title="${hasAutoSave ? "Auto Save is enabled" : "Manual save is enabled"}">
+        <button class="small-button${sessionDiffMode === "unsaved" ? " is-active" : ""}" data-session-mode="unsaved">Last Saved${sessionDiffMode === "unsaved" && sessionDiffs.size ? ` <span class="history-count">${sessionDiffs.size}</span>` : ""}</button>
+        <button class="small-button${sessionDiffMode === "session" ? " is-active" : ""}" data-session-mode="session">Session${sessionDiffMode === "session" && sessionDiffs.size ? ` <span class="history-count">${sessionDiffs.size}</span>` : ""}</button>
+        <button class="icon-button" data-session-action="reset" title="Reset Session baseline" aria-label="Reset Session baseline">↺</button>
+      </span>
       <button class="small-button${focusMode ? " is-active" : ""}" data-view-action="focus" title="Toggle focus mode">Focus</button>
       <button class="small-button${slideMode ? " is-active" : ""}" data-view-action="present" title="Present document">Present</button>
       <button class="primary-button" data-host-action="add">+ Add block</button>
@@ -1269,6 +1299,15 @@ app.addEventListener("click", (event) => {
     else vscode.postMessage({ type: action });
     return;
   }
+  const sessionMode = target.closest<HTMLElement>("[data-session-mode]");
+  if (sessionMode?.dataset.sessionMode === "unsaved" || sessionMode?.dataset.sessionMode === "session") {
+    vscode.postMessage({ type: "switchSessionDiffMode", mode: sessionMode.dataset.sessionMode });
+    return;
+  }
+  if (target.closest<HTMLElement>("[data-session-action='reset']")) {
+    vscode.postMessage({ type: "resetSessionBaseline" });
+    return;
+  }
   const owner = blockFromElement(target);
   if (!owner) return;
   const action = target.dataset.action;
@@ -1317,6 +1356,21 @@ app.addEventListener("click", (event) => {
   }
   if (action === "revert-git") {
     vscode.postMessage({ type: "revertGitBlock", blockIndex: owner.index, revision });
+    return;
+  }
+  if (action === "inspect-session-diff") {
+    activeSessionDiffIndex = activeSessionDiffIndex === owner.index ? -1 : owner.index;
+    render();
+    return;
+  }
+  if (action === "close-session-diff") {
+    activeSessionDiffIndex = -1;
+    render();
+    return;
+  }
+  if (action === "revert-session") {
+    vscode.postMessage({ type: "revertSessionBlock", blockIndex: owner.index, revision });
+    activeSessionDiffIndex = -1;
     return;
   }
   if (action === "toggle-section" && owner.block.type === "heading") {
@@ -1610,6 +1664,15 @@ window.addEventListener("message", (event) => {
     target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
     return;
   }
+  if (message.type === "sessionDiffUpdated") {
+    revision = message.revision ?? revision;
+    sessionDiffMode = message.mode ?? sessionDiffMode;
+    sessionDiffs = new Map((message.sessionDiffs ?? message.diffs ?? []).map((diff) => [diff.blockIndex, diff]));
+    hasAutoSave = Boolean(message.hasAutoSave);
+    if (!sessionDiffs.has(activeSessionDiffIndex)) activeSessionDiffIndex = -1;
+    render();
+    return;
+  }
   if (message.type === "coreError" || message.type === "updateError") {
     app.innerHTML = `<div class="fatal-error"><strong>Fastmd could not update the document.</strong><p>${escapeHtml(message.detail ?? "Unknown error")}</p></div>`;
     return;
@@ -1685,6 +1748,9 @@ if (initialError) {
   savedZoom = normalizeZoom(initialState.zoom) ?? 1;
   tableLayouts = initialState.tableLayouts ?? {};
   gitHunks = initialState.gitHunks ?? [];
+  sessionDiffs = new Map((initialState.sessionDiffs ?? []).map((diff) => [diff.blockIndex, diff]));
+  sessionDiffMode = initialState.sessionDiffMode ?? "unsaved";
+  hasAutoSave = Boolean(initialState.hasAutoSave);
   const started = performance.now();
   render();
   vscode.postMessage({ type: "rendered", renderMilliseconds: performance.now() - started });

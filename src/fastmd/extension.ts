@@ -6,7 +6,9 @@ import { computeLineHunks, externalBlockChanges, ExternalBlockChange, hunkOverla
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
 import { parseLocalCodeReference, sanitizeMermaidOutput } from "./output";
 import { normalizeZoom } from "./theme";
-import { FastmdBlock, FastmdCore } from "./wasm";
+import { FastmdBlock, FastmdCore, SessionBlockDiff } from "./wasm";
+
+export type SessionBaselineMode = "unsaved" | "session";
 
 interface FastmdRenderMetrics {
   parseMilliseconds: number;
@@ -24,6 +26,9 @@ interface FastmdInitialState {
   zoom: number;
   tableLayouts: Record<string, TableLayoutState>;
   gitHunks: LineHunk[];
+  sessionDiffs: SessionBlockDiff[];
+  sessionDiffMode: SessionBaselineMode;
+  hasAutoSave: boolean;
 }
 
 interface GitRepository {
@@ -55,6 +60,11 @@ interface FastmdState {
   benchmarkWaiters: Set<() => void>;
   panel: vscode.WebviewPanel;
   lastBlocks: FastmdBlock[];
+  sessionBaselineMarkdown: string;
+  lastSavedMarkdown: string;
+  sessionDiffMode: SessionBaselineMode;
+  latestSessionDiffs: SessionBlockDiff[];
+  sessionDiffTimer?: NodeJS.Timeout;
 }
 
 class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
@@ -93,6 +103,10 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       benchmarkWaiters: new Set(),
       panel: webviewPanel,
       lastBlocks: [],
+      sessionBaselineMarkdown: document.getText(),
+      lastSavedMarkdown: document.getText(),
+      sessionDiffMode: this.hasAutoSave() ? "session" : "unsaved",
+      latestSessionDiffs: [],
     };
     this.states.set(key, state);
     webviewPanel.onDidDispose(() => {
@@ -104,8 +118,14 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     const documentChange = vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.document !== document || state.applying) return;
       void this.sendDocument(document, state, "documentChanged");
+      this.scheduleSessionDiff(document, state);
     });
-    disposables.push(documentChange);
+    const documentSave = vscode.workspace.onDidSaveTextDocument((savedDocument) => {
+      if (savedDocument !== document) return;
+      state.lastSavedMarkdown = savedDocument.getText();
+      this.scheduleSessionDiff(savedDocument, state);
+    });
+    disposables.push(documentChange, documentSave);
     let diskRefreshTimer: NodeJS.Timeout | undefined;
     if (document.uri.scheme === "file") {
       const watcher = vscode.workspace.createFileSystemWatcher(
@@ -122,6 +142,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     }
     webviewPanel.onDidDispose(() => {
       if (diskRefreshTimer) clearTimeout(diskRefreshTimer);
+      if (state.sessionDiffTimer) clearTimeout(state.sessionDiffTimer);
       vscode.Disposable.from(...disposables).dispose();
     });
 
@@ -151,6 +172,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       blockIndex?: number;
       relativePath?: string;
       svg?: string;
+      mode?: SessionBaselineMode;
     };
     if (message.type === "reload") {
       await this.refreshDocumentFromDisk(document, state, "documentReloaded", true);
@@ -284,6 +306,23 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       }
       return;
     }
+    if (message.type === "switchSessionDiffMode") {
+      if (message.mode !== "unsaved" && message.mode !== "session") return;
+      state.sessionDiffMode = message.mode;
+      await this.sendSessionDiff(document, state);
+      return;
+    }
+    if (message.type === "resetSessionBaseline") {
+      state.sessionBaselineMarkdown = document.getText();
+      state.latestSessionDiffs = [];
+      await this.sendSessionDiff(document, state);
+      return;
+    }
+    if (message.type === "revertSessionBlock") {
+      if (message.revision !== document.version || !Number.isInteger(message.blockIndex)) return;
+      await this.revertSessionBlock(document, state, message.blockIndex!);
+      return;
+    }
     if (message.type === "revertGitBlock") {
       if (message.revision !== document.version || !Number.isInteger(message.blockIndex)) return;
       const hunks = await this.gitHunks(document);
@@ -394,6 +433,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
         blocks: state.lastBlocks,
         gitHunks: await this.gitHunks(document),
       });
+      this.scheduleSessionDiff(document, state);
       for (const resolve of state.benchmarkWaiters) resolve();
       state.benchmarkWaiters.clear();
     } catch (error) {
@@ -409,13 +449,26 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     const blocks = this.getBlocks(document, state);
     const savedZoom = this.context.workspaceState.get<number>(FastmdEditorProvider.zoomStateKey, 1);
     const tableLayouts = this.context.workspaceState.get<Record<string, TableLayoutState>>(this.tableStateKey(document), {});
+    if (document.uri.scheme === "file") {
+      try {
+        const bytes = await vscode.workspace.fs.readFile(document.uri);
+        state.lastSavedMarkdown = Buffer.from(bytes).toString("utf8");
+      } catch {
+        state.lastSavedMarkdown = document.getText();
+      }
+    }
     state.lastBlocks = blocks;
+    const sessionDiffs = this.computeSessionDiff(document, state);
+    state.latestSessionDiffs = sessionDiffs;
     return {
       revision: document.version,
       blocks,
       zoom: normalizeZoom(savedZoom) ?? 1,
       tableLayouts,
       gitHunks: await this.gitHunks(document),
+      sessionDiffs,
+      sessionDiffMode: state.sessionDiffMode,
+      hasAutoSave: this.hasAutoSave(),
     };
   }
 
@@ -563,6 +616,126 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     } finally {
       tokenSource.dispose();
     }
+  }
+
+  private computeSessionDiff(document: vscode.TextDocument, state: FastmdState): SessionBlockDiff[] {
+    if (!this.core) return [];
+    const baseline = state.sessionDiffMode === "session"
+      ? state.sessionBaselineMarkdown
+      : state.lastSavedMarkdown;
+    return this.core.sessionDiffs(baseline, document.getText());
+  }
+
+  private scheduleSessionDiff(document: vscode.TextDocument, state: FastmdState): void {
+    if (state.sessionDiffTimer) clearTimeout(state.sessionDiffTimer);
+    state.sessionDiffTimer = setTimeout(() => {
+      state.sessionDiffTimer = undefined;
+      void this.sendSessionDiff(document, state);
+    }, 150);
+  }
+
+  private async sendSessionDiff(document: vscode.TextDocument, state: FastmdState): Promise<void> {
+    const diffs = this.computeSessionDiff(document, state);
+    state.latestSessionDiffs = diffs;
+    await state.panel.webview.postMessage({
+      type: "sessionDiffUpdated",
+      revision: document.version,
+      mode: state.sessionDiffMode,
+      diffs,
+      hasAutoSave: this.hasAutoSave(),
+    });
+  }
+
+  private async revertSessionBlock(
+    document: vscode.TextDocument,
+    state: FastmdState,
+    blockIndex: number,
+  ): Promise<void> {
+    const target = state.latestSessionDiffs.find((diff) => diff.blockIndex === blockIndex);
+    if (!target || !this.core) return;
+
+    if (target.status === "moved" && target.baselineBlockIndex !== null) {
+      const currentBlocks = this.core.markdownToBlocks(document.getText());
+      const movedIndex = currentBlocks.findIndex((block) => block.startLine === target.startLine);
+      if (movedIndex < 0) return;
+      const lines = document.getText().replace(/\r\n/g, "\n").split("\n");
+      const removalEnd = target.endLine < lines.length && lines[target.endLine]?.trim() === ""
+        ? target.endLine + 1
+        : target.endLine;
+      lines.splice(target.startLine, removalEnd - target.startLine);
+      const blocksAfterRemoval = currentBlocks.filter((_, index) => index !== movedIndex);
+      const insertionIndex = Math.min(target.baselineBlockIndex, blocksAfterRemoval.length);
+      const nextBlock = blocksAfterRemoval[insertionIndex];
+      const removedLineCount = removalEnd - target.startLine;
+      const insertionLine = nextBlock?.startLine === undefined
+        ? lines.length
+        : nextBlock.startLine > target.startLine
+          ? nextBlock.startLine - removedLineCount
+          : nextBlock.startLine;
+      const insertion = target.beforeMarkdown.split("\n");
+      if (insertionLine > 0 && lines[insertionLine - 1]?.trim() !== "") insertion.unshift("");
+      if (insertionLine < lines.length && lines[insertionLine]?.trim() !== "") insertion.push("");
+      lines.splice(insertionLine, 0, ...insertion);
+      const edit = new vscode.WorkspaceEdit();
+      const end = document.lineAt(document.lineCount - 1).rangeIncludingLineBreak.end;
+      const lineEnding = document.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
+      const replacement = `${lines.join("\n").replace(/\n+$/, "")}\n`.replace(/\n/g, lineEnding);
+      edit.replace(document.uri, new vscode.Range(new vscode.Position(0, 0), end), replacement);
+      state.applying = true;
+      try {
+        if (!await vscode.workspace.applyEdit(edit)) throw new Error("VS Code rejected the block restore.");
+        state.lastBlocks = this.getBlocks(document, state);
+        await this.sendDocument(document, state, "documentChanged");
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        await state.panel.webview.postMessage({ type: "updateError", detail });
+      } finally {
+        state.applying = false;
+      }
+      this.scheduleSessionDiff(document, state);
+      return;
+    }
+
+    const edit = new vscode.WorkspaceEdit();
+    if (target.status === "added") {
+      const endLine = target.endLine < document.lineCount && document.lineAt(target.endLine).isEmptyOrWhitespace
+        ? target.endLine + 1
+        : target.endLine;
+      const end = endLine < document.lineCount
+        ? new vscode.Position(endLine, 0)
+        : document.lineAt(document.lineCount - 1).rangeIncludingLineBreak.end;
+      edit.delete(document.uri, new vscode.Range(
+        new vscode.Position(target.startLine, 0),
+        end,
+      ));
+    } else {
+      const end = target.endLine < document.lineCount
+        ? new vscode.Position(target.endLine, 0)
+        : document.lineAt(document.lineCount - 1).rangeIncludingLineBreak.end;
+      edit.replace(
+        document.uri,
+        new vscode.Range(new vscode.Position(target.startLine, 0), end),
+        target.endLine < document.lineCount ? `${target.beforeMarkdown}\n` : target.beforeMarkdown,
+      );
+    }
+
+    state.applying = true;
+    try {
+      if (!await vscode.workspace.applyEdit(edit)) throw new Error("VS Code rejected the block restore.");
+      state.lastBlocks = this.getBlocks(document, state);
+      await this.sendDocument(document, state, "documentChanged");
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      await state.panel.webview.postMessage({ type: "updateError", detail });
+    } finally {
+      state.applying = false;
+    }
+    this.scheduleSessionDiff(document, state);
+  }
+
+  private hasAutoSave(): boolean {
+    const autoSave = vscode.workspace.getConfiguration("files").get<string>("autoSave", "off");
+    return autoSave !== "off";
   }
 
   private async gitHunks(document: vscode.TextDocument): Promise<LineHunk[]> {
