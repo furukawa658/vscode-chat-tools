@@ -56,8 +56,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 95);
   status.command = "kagi.toggleGhostMask";
   status.name = "Kagi Secret Guard";
-  status.text = "$(lock) Kagi: Armed";
-  status.tooltip = "Kagi masks secrets and PII before AI agents read workspace files.";
+  status.text = "$(lock)";
+  status.tooltip = "Kagi: Armed. Masks secrets and PII before AI agents read workspace files.";
   status.show();
 
   const maskDecoration = vscode.window.createTextEditorDecorationType({
@@ -131,7 +131,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("kagi.toggleGhostMask", () => {
       ghostMaskEnabled = !ghostMaskEnabled;
-      status.text = ghostMaskEnabled ? "$(eye-closed) Kagi: Ghost Masked" : "$(lock) Kagi: Armed";
+      status.text = ghostMaskEnabled ? "$(eye-closed)" : "$(lock)";
+      status.tooltip = ghostMaskEnabled
+        ? "Kagi: Ghost Masked. Secrets and PII are masked in the active editor."
+        : "Kagi: Armed. Masks secrets and PII before AI agents read workspace files.";
       applyGhostMask(vscode.window.activeTextEditor);
     }),
     vscode.commands.registerCommand("kagi.auditWorkspace", async () => {

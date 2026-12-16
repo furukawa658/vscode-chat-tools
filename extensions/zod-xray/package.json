@@ -2,7 +2,7 @@
   "name": "zod-xray",
   "displayName": "ZOD-X-RAY - Zod Schema Scanner & AI Guardrails",
   "description": "Scan and repair TypeScript Zod schemas, expose strict LLM schema previews, deterministic fuzz inputs, dependency slices, and local MCP tools for AI agents.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
