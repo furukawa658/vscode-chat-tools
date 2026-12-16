@@ -78,8 +78,8 @@ export function activate(context: vscode.ExtensionContext): void {
     cache.set(document.uri.toString(), items);
     diagnostics.set(document.uri, items.map((item) => vscodeDiagnostic(document, item)));
     const openItems = [...cache.values()].reduce((sum, current) => sum + current.length, 0);
-    status.text = `$(telescope) Zod ${openItems}`;
-    status.tooltip = `ZOD-X-RAY reports ${openItems} open diagnostics`;
+    status.text = `$(telescope) ${openItems}`;
+    status.tooltip = `ZOD-X-RAY: ${openItems} open diagnostic${openItems === 1 ? "" : "s"}`;
     status.show();
     return items;
   };

@@ -2,7 +2,7 @@
   "name": "kagi-secret-guard",
   "displayName": "Kagi - Secret Guard for AI Agents",
   "description": "Seal credentials and PII before AI agents read workspace files, then restore registered placeholders locally for guarded writes and allowlisted commands.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
