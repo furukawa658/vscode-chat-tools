@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- Fixed the Marketplace version and install badges to use the active VS Marketplace badge endpoint.
+- Synchronized release metadata across the package manifest and Rust MCP server.
+
 ## 0.6.0
 
 - Added `minutes`, `guide`, `manual`, `memo`, and `email` document profiles without limiting JA Biz Lint to slide content.

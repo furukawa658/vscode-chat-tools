@@ -13,7 +13,7 @@ describe("JA Biz Lint MCP extension", () => {
 
   test("Marketplace metadata exposes MCP provider only", async () => {
     const manifest = await Bun.file(join(extensionRoot, "package.json")).json();
-    expect(manifest.version).toBe("0.6.0");
+    expect(manifest.version).toBe("0.6.1");
     expect(manifest.description).toContain("Japanese business documents");
     expect(manifest.keywords).toEqual(expect.arrayContaining(["pptx", "slide", "storyline", "document profile", "baseline diff"]));
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.ja-biz-lint");
@@ -21,16 +21,21 @@ describe("JA Biz Lint MCP extension", () => {
     expect(manifest.contributes.configuration).toBeUndefined();
   });
 
-  test("release metadata and document tools agree on 0.6.0", async () => {
+  test("release metadata and document tools agree on 0.6.1", async () => {
     const cargo = await Bun.file(join(extensionRoot, "rust-core", "Cargo.toml")).text();
     const server = await Bun.file(join(extensionRoot, "rust-core", "src", "main.rs")).text();
     const changelog = await Bun.file(join(extensionRoot, "CHANGELOG.md")).text();
     const readme = await Bun.file(join(extensionRoot, "README.md")).text();
     const readmeJa = await Bun.file(join(extensionRoot, "README.ja.md")).text();
 
-    expect(cargo).toContain('version = "0.6.0"');
-    expect(server).toContain('version: "0.6.0".to_string()');
-    expect(changelog).toContain("## 0.6.0");
+    expect(cargo).toContain('version = "0.6.1"');
+    expect(server).toContain('version: "0.6.1".to_string()');
+    expect(changelog).toContain("## 0.6.1");
+    expect(readme).toContain("## New in 0.6.1");
+    expect(readme).toContain("https://vsmarketplacebadges.dev/version/ShunsukeF.ja-biz-lint.svg");
+    expect(readme).not.toContain("img.shields.io/visual-studio-marketplace");
+    expect(readmeJa).toContain("## 0.6.1の更新内容");
+    expect(readmeJa).not.toContain("img.shields.io/visual-studio-marketplace");
     expect(readme).toContain("## New in 0.6.0");
     expect(readme).toContain("baseline_report");
     expect(readmeJa).toContain("## 0.6.0の更新内容");

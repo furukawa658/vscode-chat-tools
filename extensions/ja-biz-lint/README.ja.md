@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ja-biz-lint)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ja-biz-lint.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ja-biz-lint.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint)
 [![Repository](https://img.shields.io/badge/GitHub-repository-181717?logo=github)](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/ja-biz-lint)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
@@ -9,7 +9,10 @@
 解析は同梱のRustバイナリとLinderaの埋め込み辞書でローカルに実行し、本文を外部サービスへ送らない。
 
 English: [README.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.md)
+## 0.6.1の更新内容
 
+- 版とインストール数のMarketplaceバッジに、現在有効なVS Marketplaceバッジエンドポイントを使用する。
+- パッケージ、変更履歴、Rust MCPサーバーのリリース版を一致させる。
 ## 0.6.0の更新内容
 
 スライドだけでなく、仕事の文書全般の校正ループへ対象を広げた。
