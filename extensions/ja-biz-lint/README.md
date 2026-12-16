@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.ja-biz-lint)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint)
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.ja-biz-lint.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.ja-biz-lint.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint)
 [![Repository](https://img.shields.io/badge/GitHub-repository-181717?logo=github)](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/ja-biz-lint)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
@@ -9,6 +9,11 @@ An MCP quality gate for AI agents that write Japanese business documents. JA Biz
 Analysis runs locally in a bundled Rust binary with Lindera's embedded dictionary. Document text is not sent to an external service.
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
+
+## New in 0.6.1
+
+- Uses the active VS Marketplace badge endpoint for version and install badges.
+- Keeps package, changelog, and Rust MCP server release metadata aligned.
 
 ## New in 0.6.0
 

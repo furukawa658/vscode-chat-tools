@@ -560,7 +560,7 @@ impl JaBizLintServer {
 impl ServerHandler for JaBizLintServer {
     fn get_info(&self) -> ServerInfo {
         ServerInfo {
-            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.6.0".to_string(), ..Default::default() },
+            server_info: Implementation { name: "ja-biz-lint".to_string(), version: "0.6.1".to_string(), ..Default::default() },
             capabilities: ServerCapabilities::builder().enable_tools().build(),
             instructions: Some("日本語文書の作成・修正後に lint_japanese を実行する。status が reject なら blocking を修正し、advisoryを文脈で判断する。再検査では前回reportをbaselineとして渡し、修正で意味を変えない。".to_string()),
             ..Default::default()
