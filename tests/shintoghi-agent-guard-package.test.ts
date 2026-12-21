@@ -106,5 +106,7 @@ describe("Agent Guardians package contract", () => {
     expect(ci).toContain("verify-agent-guard-vsix.mjs");
     expect(publish).toContain("for target in win32-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64");
     expect(publish).toContain("verify-agent-guard-vsix.mjs");
+    expect(publish).toContain("unpublish ShunsukeF.kagi-secret-guard --force");
+    expect(publish.indexOf("unpublish ShunsukeF.kagi-secret-guard")).toBeGreaterThan(publish.indexOf("vsce publish --no-dependencies --skip-license --packagePath"));
   });
 });

@@ -305,3 +305,18 @@ jobs:
               fi
             fi
           done
+      - name: Unpublish retired standalone Kagi extension
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if output=$(node_modules/.bin/vsce unpublish ShunsukeF.kagi-secret-guard --force --pat "$VSCE_PAT" 2>&1); then
+            printf '%s\n' "$output"
+          else
+            printf '%s\n' "$output"
+            if [[ "$output" == *"not found"* || "$output" == *"does not exist"* ]]; then
+              echo "Standalone Kagi is already removed from the Marketplace."
+            else
+              exit 1
+            fi
+          fi
