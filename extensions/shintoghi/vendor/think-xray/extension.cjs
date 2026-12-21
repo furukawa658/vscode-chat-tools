@@ -190,7 +190,7 @@ function evaluateMetacognitiveRules(snapshot) {
         failureCount: 3,
         activeHypothesisId: snapshot.activeHypothesis?.id ?? null
       },
-      (snapshot.activeHypothesis?.fallbackPlan ? `Execute the registered fallback plan: ${snapshot.activeHypothesis.fallbackPlan}` : "Register a fundamentally different hypothesis before changing code again.") + " If the Hyogi convene_ai_council tool is available, call it for independent opinions before retrying."
+      (snapshot.activeHypothesis?.fallbackPlan ? `Execute the registered fallback plan: ${snapshot.activeHypothesis.fallbackPlan}` : "Register a fundamentally different hypothesis before changing code again.") + " If the Decision Guard decision_review tool is available, call it for independent opinions before retrying."
     ));
   }
   const tailEdits = snapshot.recentEdits.slice(-3);
@@ -579,7 +579,7 @@ function scanThink(workspaceRoot) {
       units: [
         {
           index: 0,
-          name: "THINK-X-RAY cognitive trace",
+          name: "Reasoning Guard cognitive trace",
           hidden: false,
           sourcePath: store.databasePath,
           shapes: [],
@@ -617,7 +617,7 @@ function healThink(workspaceRoot) {
         actions.push(`Rejected active hypothesis ${before.activeHypothesisId}.`);
       }
       store.recordCheckpoint({
-        progressSummary: canPivot || needsCheckpoint ? `THINK-X-RAY recovery checkpoint inserted after ${before.anomalies.map((item) => item.code).join(", ")}.` : "THINK-X-RAY manual checkpoint.",
+        progressSummary: canPivot || needsCheckpoint ? `Reasoning Guard recovery checkpoint inserted after ${before.anomalies.map((item) => item.code).join(", ")}.` : "Reasoning Guard manual checkpoint.",
         rejectedHypotheses: before.snapshot.hypotheses.filter((item) => item.status === "rejected" || item.failureCount >= 3 || item.id === before.activeHypothesisId).map((item) => `${item.id}: ${item.statement}`),
         remainingRisks: before.anomalies.map((item) => item.message)
       });
@@ -727,7 +727,7 @@ function workspaceFolder(uri) {
   return uri ? vscode.workspace.getWorkspaceFolder(uri) : vscode.workspace.workspaceFolders?.[0];
 }
 function enabled(uri) {
-  return vscode.workspace.getConfiguration("thinkXray", uri).get("enabled", true);
+  return vscode.workspace.getConfiguration("agentGuardians.reasoning", uri).get("enabled", true);
 }
 function severity(value) {
   if (value === "error") return vscode.DiagnosticSeverity.Error;
@@ -738,7 +738,7 @@ function anomalyPath(root, target) {
   return import_node_path2.default.isAbsolute(target) ? target : import_node_path2.default.resolve(root, target);
 }
 function updateStatus(status, result) {
-  if (!result) {
+  if (!result || process.env.AGENT_GUARDIANS_UNIFIED_STATUS) {
     status.hide();
     return;
   }
@@ -750,7 +750,7 @@ function updateStatus(status, result) {
   };
   const count = result.anomalies.length;
   status.text = `$(${icon[result.cognitiveStatus]})${count ? ` ${count}` : ""}`;
-  status.tooltip = `THINK-X-RAY: ${result.cognitiveStatus}; ${count} metacognitive diagnostic${count === 1 ? "" : "s"}`;
+  status.tooltip = `Reasoning Guard: ${result.cognitiveStatus}; ${count} metacognitive diagnostic${count === 1 ? "" : "s"}`;
   status.backgroundColor = result.cognitiveStatus === "LOOPING" || result.cognitiveStatus === "STUCK" ? new vscode.ThemeColor("statusBarItem.errorBackground") : result.cognitiveStatus === "DRIFTING" ? new vscode.ThemeColor("statusBarItem.warningBackground") : void 0;
   status.show();
 }
@@ -779,7 +779,7 @@ function updateDiagnostics(root, result, collection) {
 ${anomaly2.remediationHint ?? ""}`,
         severity(anomaly2.severity)
       );
-      diagnostic.source = "THINK-X-RAY";
+      diagnostic.source = "Reasoning Guard";
       diagnostic.code = anomaly2.code;
       const key = vscode.Uri.file(targetPath).toString();
       grouped.set(key, [...grouped.get(key) ?? [], diagnostic]);
@@ -799,7 +799,7 @@ function relativeFile(root, filePath) {
 function activate(context) {
   const collection = vscode.languages.createDiagnosticCollection("think-xray");
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 94);
-  status.command = "thinkXray.scan";
+  status.command = "agentGuardians.reasoning.scan";
   const readFiles = /* @__PURE__ */ new Set();
   const createdFiles = /* @__PURE__ */ new Set();
   const changedRanges = /* @__PURE__ */ new Map();
@@ -818,7 +818,7 @@ function activate(context) {
     updateDiagnostics(root2, result, collection);
     updateStatus(status, result);
     if (!silent) {
-      void vscode.window.showInformationMessage(`THINK-X-RAY: ${result.cognitiveStatus}, ${result.anomalies.length} diagnostic(s).`);
+      void vscode.window.showInformationMessage(`Reasoning Guard: ${result.cognitiveStatus}, ${result.anomalies.length} diagnostic(s).`);
     }
     return result;
   };
@@ -856,7 +856,7 @@ function activate(context) {
       changedRanges.set(event.document.uri.fsPath, { lineStart, lineEnd: Math.max(lineStart, lineEnd) });
     }),
     vscode.workspace.onDidSaveTextDocument(async (document) => {
-      if (document.uri.scheme !== "file" || !enabled(document.uri) || !vscode.workspace.getConfiguration("thinkXray", document.uri).get("autoCapture", true)) return;
+      if (document.uri.scheme !== "file" || !enabled(document.uri) || !vscode.workspace.getConfiguration("agentGuardians.reasoning", document.uri).get("autoCapture", true)) return;
       const folder = workspaceFolder(document.uri);
       if (!folder) return;
       const relative = relativeFile(folder.uri.fsPath, document.uri.fsPath);
@@ -889,7 +889,7 @@ function activate(context) {
       const commandLine = event.execution.commandLine.value.trim();
       if (!commandLine || /^(?:cd|ls|dir|pwd|clear|cls|echo)\b/i.test(commandLine)) return;
       const folder = workspaceFolder();
-      if (!folder || !enabled(folder.uri) || !vscode.workspace.getConfiguration("thinkXray", folder.uri).get("autoCapture", true)) return;
+      if (!folder || !enabled(folder.uri) || !vscode.workspace.getConfiguration("agentGuardians.reasoning", folder.uri).get("autoCapture", true)) return;
       let errorOutput = "";
       if ((event.exitCode ?? 0) !== 0) {
         try {
@@ -925,7 +925,7 @@ function activate(context) {
     provideMcpServerDefinitions: () => {
       const root2 = workspaceFolder()?.uri.fsPath ?? "";
       return [new vscode.McpStdioServerDefinition(
-        "THINK-X-RAY",
+        "Reasoning Guard",
         process.execPath,
         [context.asAbsolutePath(import_node_path2.default.join("dist", "mcp.cjs"))],
         { ELECTRON_RUN_AS_NODE: "1", THINK_XRAY_WORKSPACE_ROOT: root2 },
@@ -933,47 +933,47 @@ function activate(context) {
       )];
     }
   };
-  context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider("think-xray.local", provider));
+  context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider("agent-guardians.reasoning", provider));
   const root = () => workspaceFolder()?.uri.fsPath ?? "";
   context.subscriptions.push(
-    vscode.lm.registerTool("thinkx_anchor", { invoke: (invocation) => languageModelResult(anchorWorkspace(root(), invocation.input)) }),
-    vscode.lm.registerTool("thinkx_hypothesize", { invoke: (invocation) => languageModelResult(registerHypothesis(root(), invocation.input)) }),
-    vscode.lm.registerTool("thinkx_record_event", { invoke: async (invocation) => {
+    vscode.lm.registerTool("reasoning_anchor", { invoke: (invocation) => languageModelResult(anchorWorkspace(root(), invocation.input)) }),
+    vscode.lm.registerTool("reasoning_hypothesize", { invoke: (invocation) => languageModelResult(registerHypothesis(root(), invocation.input)) }),
+    vscode.lm.registerTool("reasoning_record_event", { invoke: async (invocation) => {
       const result = recordEvent(root(), invocation.input);
       await refresh(root());
       return languageModelResult(result);
     } }),
-    vscode.lm.registerTool("thinkx_scan", { invoke: async () => {
+    vscode.lm.registerTool("reasoning_scan", { invoke: async () => {
       const result = await refresh(root(), true);
       return languageModelResult(result ?? { error: "Open a trusted workspace before scanning." });
     } }),
-    vscode.lm.registerTool("thinkx_checkpoint", { invoke: (invocation) => languageModelResult(recordCheckpoint(root(), invocation.input)) })
+    vscode.lm.registerTool("reasoning_checkpoint", { invoke: (invocation) => languageModelResult(recordCheckpoint(root(), invocation.input)) })
   );
   context.subscriptions.push(
-    vscode.commands.registerCommand("thinkXray.scan", async () => {
+    vscode.commands.registerCommand("agentGuardians.reasoning.scan", async () => {
       await refreshAll(false);
     }),
-    vscode.commands.registerCommand("thinkXray.checkpoint", async () => {
+    vscode.commands.registerCommand("agentGuardians.reasoning.checkpoint", async () => {
       const currentRoot = root();
       if (!currentRoot) return;
       const result = healThink(currentRoot);
       await refresh(currentRoot);
-      void vscode.window.showInformationMessage(`THINK-X-RAY: ${result.actions.length ? result.actions.join(" ") : "No recovery action was needed."}`);
+      void vscode.window.showInformationMessage(`Reasoning Guard: ${result.actions.length ? result.actions.join(" ") : "No recovery action was needed."}`);
     }),
-    vscode.commands.registerCommand("thinkXray.copyAiReport", async () => {
+    vscode.commands.registerCommand("agentGuardians.reasoning.copyAiReport", async () => {
       const result = scans.get(root()) ?? (root() ? scanThink(root()) : void 0);
       if (!result) {
-        void vscode.window.showInformationMessage("THINK-X-RAY: open a trusted workspace before copying a report.");
+        void vscode.window.showInformationMessage("Reasoning Guard: open a trusted workspace before copying a report.");
         return;
       }
       await vscode.env.clipboard.writeText(JSON.stringify(result, null, 2));
     }),
-    vscode.commands.registerCommand("thinkXray.copyMcpConfig", async () => {
+    vscode.commands.registerCommand("agentGuardians.reasoning.copyMcpConfig", async () => {
       const server = context.asAbsolutePath(import_node_path2.default.join("dist", "mcp.cjs"));
       await vscode.env.clipboard.writeText(JSON.stringify({ servers: { "think-xray": { type: "stdio", command: process.execPath, args: [server] } } }, null, 2));
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("thinkXray")) void refreshAll();
+      if (event.affectsConfiguration("agentGuardians.reasoning")) void refreshAll();
     })
   );
   void refreshAll();

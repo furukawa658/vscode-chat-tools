@@ -8,65 +8,57 @@ const manifest = JSON.parse(readFileSync(join(root, "extensions", "shintoghi", "
 const extensionSource = readFileSync(join(root, "src", "shintoghi", "extension-rust.ts"), "utf8");
 const agentGuardSource = readFileSync(join(root, "src", "shintoghi", "agent-guard.ts"), "utf8");
 
-const legacyCommands = [
-  "shintoghi.scanDocument",
-  "shintoghi.scanFolder",
-  "shintoghi.copyLastResult",
-  "shintoghi.toggleEnabled",
+const guardianCommands = [
+  "agentGuardians.code.scanDocument",
+  "agentGuardians.code.scanFolder",
+  "agentGuardians.code.copyLastResult",
+  "agentGuardians.code.toggleEnabled",
+  "agentGuardians.secret.toggleGhostMask",
+  "agentGuardians.secret.auditWorkspace",
+  "agentGuardians.secret.purgeVault",
 ];
 
-const integratedCommands = [
-  "inazumaPwsh.setupAgentInstructions",
-  "inazumaPwsh.showSavings",
-  "inazumaPwsh.selectExecutionGateMode",
-  "inazumaPwsh.resetExecutionGate",
-  "thinkXray.scan",
-  "thinkXray.checkpoint",
-  "thinkXray.copyAiReport",
-  "thinkXray.copyMcpConfig",
-  "hyogi.openMonitor",
-  "hyogi.initRules",
+const guardianTools = [
+  "reasoning_anchor",
+  "reasoning_hypothesize",
+  "reasoning_record_event",
+  "reasoning_scan",
+  "reasoning_checkpoint",
+  "decision_review",
 ];
 
-const integratedTools = [
-  "thinkx_anchor",
-  "thinkx_hypothesize",
-  "thinkx_record_event",
-  "thinkx_scan",
-  "thinkx_checkpoint",
-  "convene_ai_council",
-];
-
-describe("Shintoghi Agent Guard package contract", () => {
-  test("preserves the installed Shintoghi identity and legacy surface", () => {
+describe("Agent Guardians package contract", () => {
+  test("preserves only the Marketplace identity and exposes the new brand", () => {
     expect(manifest.name).toBe("shintoghi");
     expect(manifest.publisher).toBe("ShunsukeF");
     expect(manifest.main).toBe("./dist/extension.js");
-    expect(manifest.displayName).toContain("AGENT GUARD");
-    for (const command of legacyCommands) {
+    expect(manifest.displayName).toBe("Agent Guardians");
+    for (const command of guardianCommands) {
       expect(manifest.contributes.commands.map((item: { command: string }) => item.command)).toContain(command);
     }
     for (const key of ["enabled", "targetExtensions", "minReferenceFiles"]) {
-      expect(manifest.contributes.configuration.properties[`shintoghi.${key}`]).toBeDefined();
+      expect(manifest.contributes.configuration.properties[`agentGuardians.code.${key}`]).toBeDefined();
     }
+    expect(manifest.contributes.configuration.properties["agentGuardians.secret.commandExecution.enabled"].default).toBe(false);
   });
 
-  test("provides one install entry for all Agent Guard capabilities", () => {
+  test("provides one install entry for all five Guardians", () => {
     const commands = manifest.contributes.commands.map((item: { command: string }) => item.command);
     const tools = manifest.contributes.languageModelTools.map((tool: { name: string }) => tool.name);
     const providers = manifest.contributes.mcpServerDefinitionProviders.map((provider: { id: string }) => provider.id);
-    for (const command of integratedCommands) expect(commands).toContain(command);
-    for (const tool of integratedTools) expect(tools).toContain(tool);
-    for (const provider of ["inazuma-pwsh.server", "think-xray.local", "hyogi.local"]) {
+    for (const command of guardianCommands) expect(commands).toContain(command);
+    for (const tool of guardianTools) expect(tools).toContain(tool);
+    for (const provider of ["agent-guardians.code", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
       expect(providers).toContain(provider);
     }
   });
 
-  test("activates all integrated modules from the Shintoghi extension host", () => {
+  test("activates all integrated modules from the Agent Guardians extension host", () => {
     expect(extensionSource).toContain("activateAgentGuard(context)");
-    expect(agentGuardSource).toContain("activateContextTrim");
-    expect(agentGuardSource).toContain("activateThinkXray");
-    expect(agentGuardSource).toContain("activateHyogi");
+    expect(agentGuardSource).toContain("activateContextGuard");
+    expect(agentGuardSource).toContain("activateReasoningGuard");
+    expect(agentGuardSource).toContain("activateDecisionGuard");
+    expect(agentGuardSource).toContain("activateSecretGuardModule");
     expect(agentGuardSource).toContain("legacy extensions");
   });
 
@@ -87,6 +79,8 @@ describe("Shintoghi Agent Guard package contract", () => {
     }
     const ignore = readFileSync(join(root, ".gitignore"), "utf8");
     const staging = readFileSync(join(root, "scripts", "stage-agent-guard-runtime.mjs"), "utf8");
+    const build = readFileSync(join(root, "build.ts"), "utf8");
+    expect(build).toContain("secret-guard-mcp-server.js");
     expect(ignore).toContain("extensions/shintoghi/server");
     expect(staging).toContain("contexttrim-2.0.2-win32-x64.vsix");
     expect(staging).toContain("contexttrim-2.0.2-linux-x64.vsix");
@@ -98,11 +92,15 @@ describe("Shintoghi Agent Guard package contract", () => {
     const ci = readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8");
     const publish = readFileSync(join(root, ".github", "workflows", "publish.yml"), "utf8");
     for (const text of [english, japanese]) {
+      expect(text).toContain("Agent Guardians");
       expect(text).toContain("ShunsukeF.shintoghi");
-      expect(text).toContain("ContextTrim");
-      expect(text).toContain("THINK-X-RAY");
-      expect(text).toContain("Hyogi");
-      expect(text).not.toMatch(/ext install ShunsukeF\.(?:inazuma-pwsh|think-xray|hyogi|agent-guard-pack)/);
+      expect(text).toContain("Secret Guard");
+      expect(text).toContain("Code Guard");
+      expect(text).toContain("Context Guard");
+      expect(text).toContain("Reasoning Guard");
+      expect(text).toContain("Decision Guard");
+      expect(text).not.toMatch(/Shintoghi|Kagi|Hyogi|THINK-X-RAY|ContextTrim/);
+      expect(text).not.toMatch(/ext install ShunsukeF\.(?:inazuma-pwsh|think-xray|hyogi|kagi-secret-guard|agent-guard-pack)/);
     }
     expect(ci).toContain("stage-agent-guard-runtime.mjs linux-x64");
     expect(ci).toContain("verify-agent-guard-vsix.mjs");

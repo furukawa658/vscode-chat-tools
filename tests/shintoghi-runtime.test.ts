@@ -9,7 +9,7 @@ const extensionRoot = join(import.meta.dir, "..", "extensions", "shintoghi");
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-describe("Shintoghi native runtime", () => {
+describe("Code Guard native runtime", () => {
   test("selects a platform-specific binary", () => {
     const manifest = JSON.parse(readFileSync(join(extensionRoot, "package.json"), "utf8"));
     const cargoManifest = readFileSync(join(extensionRoot, "rust-core", "Cargo.toml"), "utf8");

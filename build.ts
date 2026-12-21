@@ -17,7 +17,6 @@ for (const [dir, entry] of [
   ["shintoghi", "src/shintoghi/extension-rust.ts"],
   ["yubisashi", "src/yubisashi/extension.ts"],
   ["zod-xray", "src/zod-xray/extension.ts"],
-  ["kagi", "src/kagi/extension.ts"],
   ["shitatame", "src/shitatame/extension.ts"],
   ["chizu", "src/chizu/extension.ts"],
   ["waza", "src/waza/extension.ts"],
@@ -67,10 +66,8 @@ mkdirSync(zodXrayDist, { recursive: true });
 await build({ entryPoints: ["src/zod-xray/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(zodXrayDist, "mcp-server.js"), minify: true });
 console.log("built zod-xray server");
 
-const kagiDist = join("extensions", "kagi", "dist");
-mkdirSync(kagiDist, { recursive: true });
-await build({ entryPoints: ["src/kagi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(kagiDist, "mcp-server.js"), minify: true });
-console.log("built kagi server");
+await build({ entryPoints: ["src/kagi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "secret-guard-mcp-server.js"), minify: true });
+console.log("built Secret Guard server");
 
 const teratermDist = join("extensions", "teraterm-mcp", "dist");
 mkdirSync(teratermDist, { recursive: true });

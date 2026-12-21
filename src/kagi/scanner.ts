@@ -108,29 +108,29 @@ function replaceMatches(input: string, rule: SecretRule, replacer: (match: strin
 
 function validateCustomRule(rule: { type: string; regex: string; flags?: string }): SecretRule {
   const type = rule.type.trim().toUpperCase();
-  if (!/^[A-Z][A-Z0-9_]{0,31}$/.test(type)) throw new Error(`Invalid Kagi secret type: ${rule.type}`);
-  if (!rule.regex || rule.regex.length > 500) throw new Error(`Invalid Kagi regex length for ${type}.`);
+  if (!/^[A-Z][A-Z0-9_]{0,31}$/.test(type)) throw new Error(`Invalid Secret Guard secret type: ${rule.type}`);
+  if (!rule.regex || rule.regex.length > 500) throw new Error(`Invalid Secret Guard regex length for ${type}.`);
   const flags = rule.flags ?? "";
-  if (!/^[gimsu]*$/.test(flags) || new Set(flags).size !== flags.length) throw new Error(`Invalid Kagi regex flags for ${type}.`);
-  if (hasUnsafeRegexStructure(rule.regex)) throw new Error(`Unsafe Kagi regex for ${type}. Use at most one variable repetition and avoid nested repetition, backreferences, and lookarounds.`);
+  if (!/^[gimsu]*$/.test(flags) || new Set(flags).size !== flags.length) throw new Error(`Invalid Secret Guard regex flags for ${type}.`);
+  if (hasUnsafeRegexStructure(rule.regex)) throw new Error(`Unsafe Secret Guard regex for ${type}. Use at most one variable repetition and avoid nested repetition, backreferences, and lookarounds.`);
   return { type, pattern: new RegExp(rule.regex, `${flags.replace("g", "")}g`) };
 }
 
 function checkSize(input: string): void {
-  if (Buffer.byteLength(input, "utf8") > MAX_SCAN_BYTES) throw new Error("Kagi input exceeds the 2 MB scan limit.");
+  if (Buffer.byteLength(input, "utf8") > MAX_SCAN_BYTES) throw new Error("Secret Guard input exceeds the 2 MB scan limit.");
 }
 
 export function loadWorkspaceRules(workspaceRoot: string): { rules: SecretRule[]; allowlist: Set<string> } {
   const rules = [...BUILTIN_RULES];
   const allowlist = new Set<string>(["localhost", "127.0.0.1", "example.com", "example.co.jp"]);
-  const configPath = join(workspaceRoot, ".kagi.json");
+  const configPath = join(workspaceRoot, ".agent-guardians.json");
   if (!existsSync(configPath)) return { rules, allowlist };
 
   let parsed: CustomConfig;
   try {
     parsed = JSON.parse(readFileSync(configPath, "utf8")) as CustomConfig;
   } catch (error) {
-    throw new Error(`Invalid Kagi configuration: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`Invalid Secret Guard configuration: ${error instanceof Error ? error.message : String(error)}`);
   }
   for (const rule of parsed.extraRules ?? []) rules.unshift(validateCustomRule(rule));
   for (const item of parsed.allowlist ?? []) allowlist.add(String(item));
@@ -146,13 +146,13 @@ export function sealText(input: string, workspaceRoot: string, vault: VaultBridg
   for (const rule of rules) {
     if (rule.keyValue) {
       text = text.replace(clonePattern(rule), (full, prefix: string, raw: string, suffix: string) => {
-        if (allowlist.has(raw) || raw.startsWith("{{KAGI:")) return full;
+        if (allowlist.has(raw) || raw.startsWith("{{GUARDIAN:")) return full;
         count += 1;
         return `${prefix}${vault.getOrCreatePlaceholder(rule.type, raw)}${suffix}`;
       });
     } else {
       text = replaceMatches(text, rule, (match: string) => {
-        if (allowlist.has(match) || match.startsWith("{{KAGI:")) return match;
+        if (allowlist.has(match) || match.startsWith("{{GUARDIAN:")) return match;
         count += 1;
         return vault.getOrCreatePlaceholder(rule.type, match);
       });
@@ -172,7 +172,7 @@ export function auditText(input: string, workspaceRoot: string): { count: number
     if (rule.keyValue) {
       text = text.replace(clonePattern(rule), (match: string, ...args: unknown[]) => {
         const raw = String(args[1] ?? "");
-        if (raw.includes("\0") || allowlist.has(raw) || raw.startsWith("{{KAGI:")) return match;
+        if (raw.includes("\0") || allowlist.has(raw) || raw.startsWith("{{GUARDIAN:")) return match;
         count += 1;
         types.add(rule.type);
         return "\u0000".repeat(match.length);
@@ -180,7 +180,7 @@ export function auditText(input: string, workspaceRoot: string): { count: number
       continue;
     }
     text = replaceMatches(text, rule, (match: string) => {
-      if (match.includes("\0") || allowlist.has(match) || match.startsWith("{{KAGI:")) return match;
+      if (match.includes("\0") || allowlist.has(match) || match.startsWith("{{GUARDIAN:")) return match;
       count += 1;
       types.add(rule.type);
       return "\u0000".repeat(match.length);
@@ -192,7 +192,7 @@ export function auditText(input: string, workspaceRoot: string): { count: number
 export function unsealText(input: string, vault: VaultBridge): { unsealed: string; unresolved: string[] } {
   checkSize(input);
   const unresolved: string[] = [];
-  const unsealed = input.replace(/\{\{KAGI:[A-Z0-9_]+:\d+\}\}/g, (placeholder) => {
+  const unsealed = input.replace(/\{\{GUARDIAN:[A-Z0-9_]+:\d+\}\}/g, (placeholder) => {
     const raw = vault.resolvePlaceholder(placeholder);
     if (raw === null) {
       unresolved.push(placeholder);

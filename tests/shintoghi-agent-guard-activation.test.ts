@@ -13,13 +13,15 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
   const activated: string[] = [];
   const deactivated: string[] = [];
   const providers: string[] = [];
+  const commands: string[] = [];
   const state = new Map<string, unknown>();
+  let statusItems = 0;
   let noticeCount = 0;
   const disposables = { dispose() {} };
   const vscode = {
     extensions: {
       getExtension(id: string) {
-        return extensionInstalled && ["ShunsukeF.inazuma-pwsh", "ShunsukeF.think-xray", "ShunsukeF.hyogi"].includes(id)
+        return extensionInstalled && ["ShunsukeF.inazuma-pwsh", "ShunsukeF.think-xray", "ShunsukeF.hyogi", "ShunsukeF.kagi-secret-guard"].includes(id)
           ? { id }
           : undefined;
       },
@@ -46,9 +48,15 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
       },
     },
     window: {
+      activeTextEditor: undefined,
       createStatusBarItem() {
-        return { command: undefined, show() {}, hide() {}, dispose() {} };
+        statusItems += 1;
+        return { command: undefined, name: undefined, text: undefined, tooltip: undefined, backgroundColor: undefined, show() {}, hide() {}, dispose() {} };
       },
+      createTextEditorDecorationType() {
+        return { dispose() {} };
+      },
+      onDidChangeActiveTextEditor() { return disposables; },
       showErrorMessage() {},
       showInformationMessage() {
         noticeCount += 1;
@@ -56,22 +64,31 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
       },
     },
     StatusBarAlignment: { Right: 1 },
+    ThemeColor: class {},
     Uri: { file(value: string) { return { fsPath: value }; } },
+    workspace: {
+      workspaceFolders: undefined,
+      onDidChangeTextDocument() { return disposables; },
+    },
+    commands: {
+      registerCommand(id: string) { commands.push(id); return disposables; },
+      executeCommand() { return Promise.resolve(); },
+    },
   };
   const load = (id: string) => {
     if (id === "vscode") return vscode;
     const normalized = id.replaceAll("\\", "/");
     if (normalized.includes("vendor/contexttrim/extension.cjs")) return {
-      activate() { activated.push("ContextTrim"); },
-      deactivate() { deactivated.push("ContextTrim"); },
+      activate() { activated.push("Context Guard"); },
+      deactivate() { deactivated.push("Context Guard"); },
     };
     if (normalized.includes("vendor/think-xray/extension.cjs")) return {
-      activate() { activated.push("THINK-X-RAY"); },
-      deactivate() { deactivated.push("THINK-X-RAY"); },
+      activate() { activated.push("Reasoning Guard"); },
+      deactivate() { deactivated.push("Reasoning Guard"); },
     };
     if (normalized.includes("vendor/hyogi/extension.cjs")) return {
-      activate() { activated.push("Hyogi"); },
-      deactivate() { deactivated.push("Hyogi"); },
+      activate() { activated.push("Decision Guard"); },
+      deactivate() { deactivated.push("Decision Guard"); },
     };
     return require(id);
   };
@@ -101,22 +118,24 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
     asAbsolutePath(relativePath: string) { return join(extensionRoot, relativePath); },
   };
   for (let index = 0; index < activationCount; index += 1) module.exports.activate(context);
-  return { activated, deactivated, providers, noticeCount, deactivate: () => module.exports.deactivate() };
+  return { activated, deactivated, providers, commands, statusItems, noticeCount, deactivate: () => module.exports.deactivate() };
 }
 
-describe("Shintoghi Agent Guard activation", () => {
-  test("activates and deactivates all integrated modules in lifecycle order", () => {
+describe("Agent Guardians activation", () => {
+  test("activates and deactivates all integrated modules with one status item", () => {
     const result = sandbox(false);
-    expect(result.activated).toEqual(["ContextTrim", "THINK-X-RAY", "Hyogi"]);
-    expect(result.providers).toContain("hyogi.local");
+    expect(result.activated).toEqual(["Context Guard", "Reasoning Guard", "Decision Guard"]);
+    expect(result.providers).toContain("agent-guardians.decision");
+    expect(result.commands).toContain("agentGuardians.showStatus");
+    expect(result.statusItems).toBe(1);
     result.deactivate();
-    expect(result.deactivated).toEqual(["Hyogi", "THINK-X-RAY", "ContextTrim"]);
+    expect(result.deactivated).toEqual(["Decision Guard", "Reasoning Guard", "Context Guard"]);
   });
 
   test("does not double-register modules when legacy extensions remain installed", () => {
     const result = sandbox(true, 2);
     expect(result.activated).toEqual([]);
-    expect(result.providers).not.toContain("hyogi.local");
+    expect(result.providers).not.toContain("agent-guardians.decision");
     expect(result.noticeCount).toBe(1);
   });
 });

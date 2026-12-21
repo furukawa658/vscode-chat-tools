@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import path from "node:path";
+import { activateSecretGuard } from "../kagi/extension";
+import { setGuardianState } from "./guardian-status";
 
 interface ExtensionModule {
   activate(context: vscode.ExtensionContext): unknown;
@@ -18,17 +20,17 @@ const activeModules: ExtensionModule[] = [];
 
 const integratedModules = [
   {
-    label: "ContextTrim",
+    label: "Context Guard",
     standaloneId: "ShunsukeF.inazuma-pwsh",
     modulePath: path.join("vendor", "contexttrim", "extension.cjs"),
   },
   {
-    label: "THINK-X-RAY",
+    label: "Reasoning Guard",
     standaloneId: "ShunsukeF.think-xray",
     modulePath: path.join("vendor", "think-xray", "extension.cjs"),
   },
   {
-    label: "Hyogi",
+    label: "Decision Guard",
     standaloneId: "ShunsukeF.hyogi",
     modulePath: path.join("vendor", "hyogi", "extension.cjs"),
   },
@@ -43,7 +45,7 @@ function loadModule(extensionRoot: string, relativePath: string): ExtensionModul
   return loaded;
 }
 
-function contextForThinkXray(context: vscode.ExtensionContext): vscode.ExtensionContext {
+function contextForReasoningGuard(context: vscode.ExtensionContext): vscode.ExtensionContext {
   const redirected = path.join(context.extensionPath, "vendor", "think-xray", "mcp.cjs");
   const original = context.asAbsolutePath.bind(context);
   const proxy = Object.create(context) as vscode.ExtensionContext;
@@ -57,13 +59,13 @@ function contextForThinkXray(context: vscode.ExtensionContext): vscode.Extension
   return proxy;
 }
 
-function registerHyogiMcp(context: vscode.ExtensionContext): void {
+function registerDecisionMcp(context: vscode.ExtensionContext): void {
   const Definition = (vscode as unknown as { McpStdioServerDefinition: McpStdioDefinitionConstructor }).McpStdioServerDefinition;
   const serverPath = path.join(context.extensionPath, "vendor", "hyogi", "mcp-server.cjs");
   const provider = {
     provideMcpServerDefinitions() {
       return [new Definition(
-        "Hyogi AI Council",
+        "Decision Guard",
         process.execPath,
         [serverPath],
         { ELECTRON_RUN_AS_NODE: "1" },
@@ -72,7 +74,7 @@ function registerHyogiMcp(context: vscode.ExtensionContext): void {
     },
   };
   const lm = vscode.lm as unknown as McpProviderApi;
-  context.subscriptions.push(lm.registerMcpServerDefinitionProvider("hyogi.local", provider));
+  context.subscriptions.push(lm.registerMcpServerDefinitionProvider("agent-guardians.decision", provider));
 }
 
 function activateModule(context: vscode.ExtensionContext, specification: typeof integratedModules[number], moduleContext = context): void {
@@ -82,29 +84,46 @@ function activateModule(context: vscode.ExtensionContext, specification: typeof 
   activeModules.push(loaded);
 }
 
-export function activateContextTrim(context: vscode.ExtensionContext): void {
+export function activateContextGuard(context: vscode.ExtensionContext): void {
   activateModule(context, integratedModules[0]);
 }
 
-export function activateThinkXray(context: vscode.ExtensionContext): void {
-  activateModule(context, integratedModules[1], contextForThinkXray(context));
+export function activateReasoningGuard(context: vscode.ExtensionContext): void {
+  activateModule(context, integratedModules[1], contextForReasoningGuard(context));
 }
 
-export function activateHyogi(context: vscode.ExtensionContext): void {
+export function activateDecisionGuard(context: vscode.ExtensionContext): void {
   activateModule(context, integratedModules[2]);
-  if (!vscode.extensions.getExtension(integratedModules[2].standaloneId)) registerHyogiMcp(context);
+  if (!vscode.extensions.getExtension(integratedModules[2].standaloneId)) registerDecisionMcp(context);
+  setGuardianState("decision", "ready", "Ready");
+}
+
+export function activateSecretGuardModule(context: vscode.ExtensionContext): void {
+  if (vscode.extensions.getExtension("ShunsukeF.kagi-secret-guard")) return;
+  activateSecretGuard(context, {
+    integrated: true,
+    serverFileName: "secret-guard-mcp-server.js",
+    providerId: "agent-guardians.secret",
+    updateStatus: (level, detail) => setGuardianState("secret", level, detail),
+  });
 }
 
 export function activateAgentGuard(context: vscode.ExtensionContext): void {
-  const activators = [activateContextTrim, activateThinkXray, activateHyogi];
-  const skipped = integratedModules.filter((item) => vscode.extensions.getExtension(item.standaloneId)).map((item) => item.label);
+  process.env.AGENT_GUARDIANS_UNIFIED_STATUS = "1";
+  const activators = [activateContextGuard, activateReasoningGuard, activateDecisionGuard, activateSecretGuardModule];
+  const skipped = [
+    ...integratedModules.filter((item) => vscode.extensions.getExtension(item.standaloneId)).map((item) => item.label),
+    ...(vscode.extensions.getExtension("ShunsukeF.kagi-secret-guard") ? ["Secret Guard"] : []),
+  ];
 
+  setGuardianState("context", "ready", "Ready");
+  setGuardianState("reasoning", "ready", "Ready");
   for (const activate of activators) {
     try {
       activate(context);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(`AGENT GUARD could not activate an integrated module: ${message}`);
+      void vscode.window.showErrorMessage(`Agent Guardians could not activate an integrated Guard: ${message}`);
     }
   }
 
@@ -114,7 +133,7 @@ export function activateAgentGuard(context: vscode.ExtensionContext): void {
     if (context.globalState.get<string>(noticeKey) !== signature) {
       void context.globalState.update(noticeKey, signature);
       void vscode.window.showInformationMessage(
-        `AGENT GUARD detected legacy extensions: ${skipped.join(", ")}. Integrated modules are paused; uninstall the legacy extensions to use the single Shintoghi installation.`,
+        `Agent Guardians detected legacy extensions: ${skipped.join(", ")}. The corresponding integrated Guard is paused; uninstall the legacy extension to use the unified installation.`,
         "Open Extensions",
       ).then((selection) => {
         if (selection === "Open Extensions") {
@@ -126,6 +145,7 @@ export function activateAgentGuard(context: vscode.ExtensionContext): void {
 }
 
 export function deactivateAgentGuard(): void {
+  delete process.env.AGENT_GUARDIANS_UNIFIED_STATUS;
   for (const module of activeModules.splice(0).reverse()) {
     try {
       module.deactivate?.();

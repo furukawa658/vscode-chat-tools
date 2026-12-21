@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extensionRoot = path.join(root, "extensions", "shintoghi");
 const runtime = process.platform === "win32"
-  ? { directory: "win-x64", executable: "InazumaPwsh.exe" }
+  ? { directory: "win-x64", executable: "InazumaPwsh.exe", codeBinary: "shintoghi-win32-x64.exe" }
   : process.platform === "darwin"
-    ? { directory: process.arch === "arm64" ? "osx-arm64" : "osx-x64", executable: "InazumaPwsh" }
-    : { directory: process.arch === "arm64" ? "linux-arm64" : "linux-x64", executable: "InazumaPwsh" };
+    ? { directory: process.arch === "arm64" ? "osx-arm64" : "osx-x64", executable: "InazumaPwsh", codeBinary: process.arch === "arm64" ? "shintoghi-darwin-arm64" : "shintoghi-darwin-x64" }
+    : { directory: process.arch === "arm64" ? "linux-arm64" : "linux-x64", executable: "InazumaPwsh", codeBinary: process.arch === "arm64" ? "shintoghi-linux-arm64" : "shintoghi-linux-x64" };
 
 async function probe(name, command, args, expectedTools, env = {}) {
   const result = await new Promise((resolve, reject) => {
@@ -67,22 +67,35 @@ async function probe(name, command, args, expectedTools, env = {}) {
 }
 
 await probe(
-  "ContextTrim",
+  "Code Guard",
+  path.join(extensionRoot, "bin", runtime.codeBinary),
+  ["mcp"],
+  ["verify_file", "verify_and_rank_candidates"],
+);
+await probe(
+  "Context Guard",
   path.join(extensionRoot, "server", runtime.directory, runtime.executable),
   ["--parent-pid", String(process.pid)],
   ["contexttrim_task", "contexttrim_verify", "contexttrim_guard", "contexttrim_handoff"],
   { ELECTRON_RUN_AS_NODE: "1", ZUMA_HANDOFF_ENABLED: "true" },
 );
 await probe(
-  "THINK-X-RAY",
+  "Reasoning Guard",
   process.execPath,
   [path.join(extensionRoot, "vendor", "think-xray", "mcp.cjs")],
-  ["thinkx_anchor", "thinkx_hypothesize", "thinkx_record_event", "thinkx_scan", "thinkx_checkpoint"],
+  ["reasoning_anchor", "reasoning_hypothesize", "reasoning_record_event", "reasoning_scan", "reasoning_checkpoint"],
   { THINK_XRAY_WORKSPACE_ROOT: root },
 );
 await probe(
-  "Hyogi",
+  "Decision Guard",
   process.execPath,
   [path.join(extensionRoot, "vendor", "hyogi", "mcp-server.cjs")],
-  ["convene_ai_council"],
+  ["decision_review"],
+);
+await probe(
+  "Secret Guard",
+  process.execPath,
+  [path.join(extensionRoot, "dist", "secret-guard-mcp-server.js"), "--workspace", root],
+  ["secret_read_file", "secret_write_file", "secret_exec_command", "secret_audit_workspace"],
+  { AGENT_GUARDIANS_SECRET_VAULT_KEY: Buffer.alloc(32, 23).toString("base64") },
 );

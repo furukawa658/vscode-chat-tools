@@ -1,150 +1,100 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-![Shintoghi - AI Code Structural Guard feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shintoghi/media/readme/shintoghi-demo.gif)
+# Agent Guardians
 
-AGENT GUARD now ships as one extension while preserving the existing Shintoghi Marketplace ID and commands.
-
-# AGENT GUARD - Shintoghi
-
-For AI coding agents that need one install for structural review, compact context, reasoning-loop detection, and bounded multi-model escalation. `ShunsukeF.shintoghi` is the only extension new users need to install.
+For AI coding agents that need one local guardrail across secrets, code structure, context, reasoning, and decisions. One installation provides five focused Guardians and one unified status bar.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
 ## Quick start
 
 1. Install once: `ext install ShunsukeF.shintoghi`.
-2. Trust the workspace, start the MCP servers, and approve the tools.
-3. Use the existing Shintoghi commands or let the agent call ContextTrim, THINK-X-RAY, and Hyogi tools from the same extension.
+2. Trust the workspace, start the MCP providers, and approve the requested tools.
+3. Use the `Agent Guardians` status-bar item to open a Guardian action, or let the coding agent call the MCP tools directly.
 
-## Four guards in one extension
+> The Marketplace identifier remains `ShunsukeF.shintoghi` so existing installations receive this rebrand as an update. Version 2 removes the previous product names and public configuration, command, provider, and tool identifiers.
 
-- **Shintoghi:** compares changed code with sibling implementations and returns a deterministic structural verdict.
-- **ContextTrim:** compresses logs and file reads, anchors the task, and blocks repeated command-failure loops.
-- **THINK-X-RAY:** records hypotheses, edits, executions, scope drift, and checkpoints in a local cognitive trace.
-- **Hyogi:** runs one Architect-Critic-Facilitator council after repeated failures or a major decision fork.
+## Five Guardians
 
-Existing Shintoghi settings, commands, MCP provider IDs, and the `ShunsukeF.shintoghi` Marketplace ID remain unchanged.
+| Guardian | Responsibility | Main user-facing operations |
+| --- | --- | --- |
+| **Secret Guard** | Seals credentials and PII before agent-readable output, restores registered placeholders for guarded writes, and audits unsealed values | `secret_read_file`, `secret_write_file`, `secret_exec_command`, `secret_audit_workspace` |
+| **Code Guard** | Compares a source file with sibling implementations and reports a deterministic structural outlier with a reference file | `agentGuardians.code.scanDocument`, `agentGuardians.code.scanFolder` |
+| **Context Guard** | Trims large logs and reads, records bounded evidence, and stops repeated unchanged failures | `agentGuardians.context.setupAgentInstructions`, `agentGuardians.context.selectExecutionGateMode` |
+| **Reasoning Guard** | Records hypotheses, edits, executions, drift, and checkpoints in a local cognitive trace | `reasoning_anchor`, `reasoning_hypothesize`, `reasoning_scan`, `reasoning_checkpoint` |
+| **Decision Guard** | Runs a bounded Architect-Critic-Facilitator review for a blocked fix or major design fork | `decision_review` |
 
-## Migration
+## Unified status bar
 
-AGENT GUARD PACK is retired. New installations should use only `ShunsukeF.shintoghi`.
+Agent Guardians installs one `$(shield-check) Guardians 5/5` item. It changes to a warning or error state when a Guard reports an issue, and clicking it opens actions for all five Guardians.
 
-If ContextTrim, THINK-X-RAY, or Hyogi is already installed separately, AGENT GUARD pauses the matching integrated module and shows a migration notice. Uninstall the separate extension to remove duplicate registration and use the integrated module. Their existing settings and tool names are preserved inside Shintoghi.
+The integrated module status indicators remain hidden, so multiple installed Guard extensions do not add competing status-bar items.
 
-## Structural guard quick start
+## Secret Guard
 
-1. Save a configured source file, or run **Shintoghi: Scan Current File**.
-2. Review the Problems entry and the closest reference.
-3. Align, abstain, or continue based on the verdict; a structural outlier is not proof that runtime behavior is incorrect.
+Secret Guard replaces supported secret and PII patterns with reversible placeholders before returning text to an agent. Mappings are encrypted with AES-256-GCM in `.vscode/agent-guardians.secret.enc`; the workspace key stays in VS Code Secret Storage.
 
-## Use Shintoghi when
+- `agentGuardians.secret.auditWorkspace`: returns file paths, counts, and rule types without matched values.
+- `agentGuardians.secret.toggleGhostMask`: masks sensitive lines in the active editor.
+- `agentGuardians.secret.purgeVault`: deletes local placeholder mappings after confirmation.
+- Command execution is disabled by default and requires an exact executable allowlist plus an explicit `confirmed: true` tool argument.
 
-- An AI-generated file passes syntax or type checking but looks unlike neighboring implementations.
-- A coding agent needs a machine-readable guard before repeating a failed edit or comparing implementation candidates.
-- A code review needs one concrete sibling reference instead of another subjective rewrite.
-
-## What you get
-
-- A deterministic local outlier verdict with a closest reference file.
-- A loop guard that blocks repeated checks of unchanged outlier content.
-- Fixed JSON for hooks and reports, plus MCP tools that AI agents can call directly.
-- An optional Copilot explanation only after a structural outlier is confirmed.
-
-## Requirements, privacy, and support
-
-- Requires VS Code 1.105.0 or later and a bundled supported-platform native binary. Language extensions improve the initial diagnostics gate.
-- Commands: scan current file, scan workspace, copy the last verdict JSON, and toggle automatic scanning.
-- The deterministic scan is local. File contents reach a VS Code Copilot language model only when `shintoghi.enableSubagentExplanation` is explicitly enabled after an outlier is confirmed.
-- With fewer than `shintoghi.minReferenceFiles` siblings, or when an input is outside supported limits, Shintoghi abstains instead of guessing.
-- A structural outlier is evidence for comparison, not proof of incorrect behavior. Confirm the finding against the requirements and relevant tests.
-- [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
-
-## Three-stage verification
-
-Shintoghi uses a staged pipeline to avoid unnecessary model calls and keep local checks fast:
-
-1. **Language Server gate:** Existing VS Code diagnostics are checked first. If a language-server error is present, Shintoghi skips both the native analyzer and any model call.
-2. **Local structural analysis:** A pure-Rust core compares the target file with sibling files in the same folder using deterministic 256-dimensional BLAKE3 feature hashes, low-rank SVD residuals, and leave-one-out conformal p-values. It also identifies the closest reference file.
-3. **Optional Copilot explanation:** A Copilot language model is called only for confirmed outliers and only when `shintoghi.enableSubagentExplanation` is enabled.
-
-The native core runs entirely on the local machine. File contents are sent to a language model only for the optional third stage, which is disabled by default.
-
-> A Shintoghi warning indicates a structural outlier relative to sibling files, not proof of incorrect runtime behavior. Review the suggested reference file and your requirements before changing code. When too few sibling peers are available, Shintoghi abstains. The conformal p-value depends on the number and representativeness of calibration peers; it is not the probability that the code is correct.
-
-## VS Code usage
-
-- **Save-time scanning:** Automatically inspect saved files that match configured extensions.
-- **Problems panel integration:** Show detected outliers with a link to the closest reference file.
-- **Status bar readout:** Display the current residual and cumulative detected and corrected counts.
-- **Loop guard:** Suppress repeated checks of identical content through BLAKE3 content hashing.
-- **Workspace audits:** Scan a bounded number of files and show residual reduction after an outlier is aligned.
-
-| Command | Details |
-| --- | --- |
-| `Shintoghi: Scan Current File` | Analyze the active configured source file |
-| `Shintoghi: Scan Workspace` | Analyze a bounded number of configured files |
-| `Shintoghi: Copy Last Verdict JSON` | Copy the latest verdict for hooks or reports |
-| `Shintoghi: Toggle Automatic Scanning` | Enable or disable save-time scanning |
-
-## CLI and MCP
-
-The Marketplace publishes a platform-targeted VSIX for Windows x64, macOS x64/arm64, and Linux x64/arm64. Each package includes only the native runtime for its target platform.
-
-```text
-shintoghi check-file path/to/update.ts
-shintoghi verify path/to/update.ts
-shintoghi scan path/to/folder
-shintoghi mcp
-```
-
-`check-file` exits with code `2` for the first detected outlier and returns code `0` when the same unchanged content is inspected again under the loop guard. It always emits a fixed JSON payload.
-
-The MCP server exposes:
-
-- `verify_file`: Analyze one file and return the structural verdict and recommended action.
-- `verify_and_rank_candidates`: Rank candidate implementations by SVD residual reward and UCB1 strategy history.
-
-## Verdict JSON
+Project-specific rules and exact allowlist entries live in `.agent-guardians.json`:
 
 ```json
 {
-  "verdict": "outlier",
-  "action": "READ_REFERENCE_AND_ALIGN",
-  "file": "src/screens/update.ts",
-  "reference": "src/screens/create.ts",
-  "reference_count": 3,
-  "residual": 0.18,
-  "threshold": 0.08,
-  "p_value": 0.2,
-  "alpha": 0.05,
-  "content_hash": "...",
-  "loop_guard": "blocked-once"
+  "extraRules": [
+    { "type": "INTERNAL_TENANT_ID", "regex": "\\bTNT-[0-9]{8}\\b" }
+  ],
+  "allowlist": ["dummy-test-key"]
 }
 ```
 
-## Settings
+## Code Guard
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `shintoghi.enabled` | `true` | Enable save-time scanning |
-| `shintoghi.targetExtensions` | `ts`, `tsx`, `cs`, `rs`, `py`, `go` | Extensions compared with sibling files |
-| `shintoghi.minReferenceFiles` | `3` | Minimum sibling count before a verdict |
-| `shintoghi.alpha` | `0.05` | Conformal significance level |
-| `shintoghi.rankK` | `3` | Rank of the SVD reference subspace |
-| `shintoghi.enableSubagentExplanation` | `false` | Explain confirmed outliers with Copilot only |
-| `shintoghi.maxReferenceFiles` | `40` | Sibling-file cap for one scan |
-| `shintoghi.maxFileBytes` | `200000` | Maximum bytes read for one sibling file |
-| `shintoghi.maxFolderScanFiles` | `200` | Maximum files checked by a workspace scan |
+Code Guard uses a staged local pipeline:
 
-## Requirements and support
+1. Existing Language Server diagnostics are checked first.
+2. A bundled Rust core compares the target with sibling files using deterministic feature hashing, low-rank residuals, and conformal outlier checks.
+3. An optional Copilot explanation runs only for a confirmed structural outlier when explicitly enabled.
+
+A structural outlier is comparison evidence, not proof of incorrect runtime behavior. Confirm it against requirements and tests.
+
+## Configuration
+
+All settings now use the `agentGuardians.*` namespace:
+
+| Area | Settings |
+| --- | --- |
+| Code Guard | `agentGuardians.code.enabled`, `targetExtensions`, `minReferenceFiles`, `alpha`, `rankK`, `enableSubagentExplanation` |
+| Context Guard | `agentGuardians.context.executionGuard.*`, `handoff.enabled`, `pwshPath` |
+| Secret Guard | `agentGuardians.secret.commandExecution.*`, `audit.maxFiles` |
+| Reasoning Guard | `agentGuardians.reasoning.enabled`, `autoCapture` |
+| Decision Guard | `agentGuardians.decision.autoExportAdr`, `adrDirectory` |
+
+## MCP providers
+
+The extension contributes five MCP providers:
+
+- `agent-guardians.secret`
+- `agent-guardians.code`
+- `agent-guardians.context`
+- `agent-guardians.reasoning`
+- `agent-guardians.decision`
+
+## Privacy and limits
+
+- The deterministic Code Guard scan and Secret Guard redaction run locally.
+- Secret Guard supports UTF-8 workspace files up to 2 MB and rejects workspace or symlink escapes.
+- Multi-root windows currently use the first workspace folder for Secret Guard storage and operations; virtual workspaces are unsupported.
+- The encrypted vault is not a password manager or backup. Purging it makes existing placeholders unrecoverable.
+- Pattern detection is not a formal proof. Review false negatives for proprietary or previously unseen secret formats.
+- Restored command arguments can be visible to local process inspection or program-side logs.
+
+## Requirements
 
 - VS Code 1.105 or later.
-- A platform-targeted VSIX containing the native Shintoghi and ContextTrim runtime for Windows x64, macOS x64/arm64, or Linux x64/arm64.
-- Installed language extensions improve the Language Server gate and diagnostics.
-- Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues).
+- A trusted local workspace.
+- A platform-targeted VSIX for Windows x64, macOS x64/arm64, or Linux x64/arm64.
 
-## Source and license
-
-Source and bug reports: [GitHub](https://github.com/furukawa658/vscode-chat-tools)
-
-License: MIT
+Source and support: [GitHub](https://github.com/furukawa658/vscode-chat-tools). License: MIT.

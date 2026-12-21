@@ -34,7 +34,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | **Ne** | Reusable rules | Turns repeated corrections into reviewed Copilot instructions. | Includes review and rollback. |
 | **Eien** | Overnight control | Resumes stalled chats and enforces an AI credit limit. | Keeps rollback-ready Git checkpoints. |
 | **Makaseru MCP** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |
-| **Shintoghi** | Structural review | Flags source files that drift away from neighboring project patterns. | Reports an outlier, not a correctness proof. |
+| **Agent Guardians** | Five-Guard safety layer | Protects secrets, code structure, context, reasoning, and decisions. | One unified status bar; destructive command execution remains opt-in. |
 | **Yubisashi** | Boundary testing | Extracts exact TypeScript and Zod boundaries and focused Vitest scaffolds. | Skips unsupported values instead of guessing. |
 | **ZOD-X-RAY** | Schema guardrails | Scans TypeScript Zod schemas, returns safe repair previews, fuzz cases, strict provider schemas, and dependency slices. | MCP preview never edits files; VS Code edits remain explicit. |
 | **RepoMap MCP** | Codebase navigation | Returns maps, symbol ranges, dependencies, types, callers, token-saving estimates, and guarded change previews. | Edits are disabled by default and roll back on new errors. |
