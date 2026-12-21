@@ -72,7 +72,6 @@ describe("Shintoghi Agent Guard package contract", () => {
 
   test("ships all integrated runtimes and their license notices", () => {
     for (const relativePath of [
-      "server/win-x64/InazumaPwsh.exe",
       "vendor/contexttrim/extension.cjs",
       "vendor/contexttrim/THIRD-PARTY-NOTICES.txt",
       "vendor/think-xray/extension.cjs",
@@ -86,6 +85,11 @@ describe("Shintoghi Agent Guard package contract", () => {
     ]) {
       expect(existsSync(join(extensionRoot, relativePath)), relativePath).toBe(true);
     }
+    const ignore = readFileSync(join(root, ".gitignore"), "utf8");
+    const staging = readFileSync(join(root, "scripts", "stage-agent-guard-runtime.mjs"), "utf8");
+    expect(ignore).toContain("extensions/shintoghi/server");
+    expect(staging).toContain("contexttrim-2.0.2-win32-x64.vsix");
+    expect(staging).toContain("contexttrim-2.0.2-linux-x64.vsix");
   });
 
   test("documents one install and builds target-specific packages", () => {
