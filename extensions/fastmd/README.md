@@ -45,6 +45,7 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 ### Visual editing that stays fast
 
 - **Operate on blocks together**: transform, move, duplicate, and delete selections from one persistent command bar
+- **Move Markdown blocks through the clipboard**: copy, cut, and paste one or many selected blocks as normal Markdown with `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, and `Ctrl/Cmd+V`
 - **Select while you write**: use normal click, `Shift+click`, and `Ctrl/Cmd+click` for different selection patterns
 - **Change structure from the keyboard**: move with `Alt+Up/Down`, duplicate with `Ctrl/Cmd+Shift+D`, and clear with `Escape`
 - **Block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter

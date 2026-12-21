@@ -4,7 +4,7 @@ import { clampMermaidViewerScale, fitMermaidViewerScale } from "./mermaid-viewer
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes } from "./navigation";
 import { buildSlideIndexes } from "./output";
 import { findTextMatches, TextMatch } from "./search";
-import { deleteSelectedBlocks, duplicateSelectedBlocks, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "./selection";
+import { deleteSelectedBlocks, duplicateSelectedBlocks, insertBlocksAfter, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "./selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
 import type { SessionBlockDiff } from "./wasm";
@@ -71,6 +71,9 @@ interface FastmdIncomingMessage {
   diffs?: SessionBlockDiff[];
   mode?: SessionDiffMode;
   hasAutoSave?: boolean;
+  requestId?: string;
+  action?: "copy" | "cut";
+  success?: boolean;
 }
 
 type FastmdBootstrap = typeof globalThis & {
@@ -126,6 +129,10 @@ let slashQuery = "";
 let slashSelection = 0;
 let selectedBlockIndexes = new Set<number>();
 let selectionAnchorIndex = -1;
+let clipboardRequestSequence = 0;
+let clipboardNoticeTimer: number | undefined;
+const pendingClipboardWrites = new Map<string, { action: "copy" | "cut"; indexes: number[]; editGeneration: number }>();
+const pendingClipboardPastes = new Map<string, { blockIndex: number; editGeneration: number }>();
 const slashMenu = document.createElement("div");
 slashMenu.className = "slash-menu";
 slashMenu.hidden = true;
@@ -647,6 +654,9 @@ function selectionActionBar(): string {
     <button class="icon-button" data-selection-action="up" title="Move selected blocks up (Alt+Up)" aria-label="Move selected blocks up" ${upDisabled ? "disabled" : ""}>↑</button>
     <button class="icon-button" data-selection-action="down" title="Move selected blocks down (Alt+Down)" aria-label="Move selected blocks down" ${downDisabled ? "disabled" : ""}>↓</button>
     <button class="icon-button" data-selection-action="duplicate" title="Duplicate selected blocks (Ctrl/Cmd+Shift+D)" aria-label="Duplicate selected blocks" ${hasSelectedFrontMatter ? "disabled" : ""}>⧉</button>
+    <button class="icon-button" data-selection-action="copy" title="Copy selected blocks (Ctrl/Cmd+C)" aria-label="Copy selected blocks">Copy</button>
+    <button class="icon-button" data-selection-action="cut" title="Cut selected blocks (Ctrl/Cmd+X)" aria-label="Cut selected blocks" ${hasSelectedFrontMatter ? "disabled" : ""}>Cut</button>
+    <button class="icon-button" data-selection-action="paste" title="Paste Markdown blocks after selection (Ctrl/Cmd+V)" aria-label="Paste Markdown blocks after selection">Paste</button>
     <button class="icon-button danger" data-selection-action="delete" title="Delete selected blocks" aria-label="Delete selected blocks">×</button>
     <button class="icon-button" data-selection-action="clear" title="Clear selection (Escape)" aria-label="Clear selection">Esc</button>
   </div>`;
@@ -664,6 +674,47 @@ function applySelectionResult(result: { blocks: Block[]; selection: Set<number> 
       app.querySelector<HTMLElement>(`.document-block[data-index="${index}"] .block-select`)?.focus();
     });
   }
+}
+
+function writeSelectedBlocksToClipboard(action: "copy" | "cut"): void {
+  const indexes = [...normalizeBlockSelection(selectedBlockIndexes, blocks.length)];
+  if (indexes.length === 0) return;
+  if (action === "cut" && indexes.some((index) => blocks[index]?.type === "frontMatter")) return;
+  const requestId = `clipboard-${++clipboardRequestSequence}`;
+  pendingClipboardWrites.set(requestId, { action, indexes, editGeneration });
+  vscode.postMessage({
+    type: action === "cut" ? "cutSelectedBlocks" : "copySelectedBlocks",
+    requestId,
+    blocks: indexes.map((index) => blocks[index]),
+  });
+}
+
+function pasteClipboardBlocks(markdown?: string): void {
+  if (selectedBlockIndexes.size === 0) return;
+  const requestId = `paste-${++clipboardRequestSequence}`;
+  const blockIndex = Math.max(...selectedBlockIndexes);
+  pendingClipboardPastes.set(requestId, { blockIndex, editGeneration });
+  vscode.postMessage({
+    type: "parseClipboardBlocks",
+    requestId,
+    markdown,
+    blockIndex,
+  });
+}
+
+function showClipboardNotice(message: string): void {
+  const status = app.querySelector<HTMLElement>('.clipboard-status');
+  if (!status) return;
+  status.textContent = message;
+  if (clipboardNoticeTimer !== undefined) window.clearTimeout(clipboardNoticeTimer);
+  clipboardNoticeTimer = window.setTimeout(() => {
+    const current = app.querySelector<HTMLElement>('.clipboard-status');
+    if (current) current.textContent = "";
+  }, 1800);
+}
+
+function sameSelection(left: readonly number[], right: readonly number[]): boolean {
+  return left.length === right.length && left.every((index, offset) => index === right[offset]);
 }
 
 function setMermaidFocusEnabled(preview: HTMLElement, enabled: boolean): void {
@@ -739,7 +790,7 @@ function render(): void {
   const outlineItems = blocks.map((block, index) => ({ block, index }))
     .filter(({ block }) => block.type === "heading" && (block.level ?? 1) <= 3);
   app.innerHTML = `<header class="editor-toolbar">
-    <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state${pendingExternalDocument || hasTransientDraft() ? " pending" : ""}" id="save-state">${pendingExternalDocument ? "Conflict" : hasTransientDraft() ? "Draft" : "Synced"}</span></div>
+    <div class="brand"><span class="brand-mark">F</span><strong>Fastmd</strong><span class="save-state${pendingExternalDocument || hasTransientDraft() ? " pending" : ""}" id="save-state">${pendingExternalDocument ? "Conflict" : hasTransientDraft() ? "Draft" : "Synced"}</span><span class="clipboard-status" aria-live="polite"></span></div>
     <div class="format-tools" role="toolbar" aria-label="Inline formatting">
       <button class="icon-button" data-format="bold" title="Bold (Ctrl+B)" aria-label="Bold">B</button>
       <button class="icon-button italic" data-format="italic" title="Italic (Ctrl+I)" aria-label="Italic">I</button>
@@ -1195,9 +1246,36 @@ app.addEventListener("paste", (event) => {
     return;
   }
   const table = tableFromHtml(clipboard.getData("text/html")) ?? parseTsvTable(clipboard.getData("text/plain"));
-  if (!table) return;
+  if (table) {
+    event.preventDefault();
+    insertClipboardTable(table, afterIndex);
+    return;
+  }
+  const editingText = target.closest("[contenteditable='true'], [contenteditable='plaintext-only'], input, select, textarea, code, pre");
+  if (selectedBlockIndexes.size > 0 && !editingText) {
+    event.preventDefault();
+    pasteClipboardBlocks(clipboard.getData("text/plain"));
+  }
+});
+
+app.addEventListener("copy", (event) => {
+  const target = event.target;
+  const editingText = target instanceof Element
+    ? target.closest("[contenteditable='true'], [contenteditable='plaintext-only'], input, select, textarea, code, pre")
+    : null;
+  if (selectedBlockIndexes.size === 0 || editingText) return;
   event.preventDefault();
-  insertClipboardTable(table, afterIndex);
+  writeSelectedBlocksToClipboard("copy");
+});
+
+app.addEventListener("cut", (event) => {
+  const target = event.target;
+  const editingText = target instanceof Element
+    ? target.closest("[contenteditable='true'], [contenteditable='plaintext-only'], input, select, textarea, code, pre")
+    : null;
+  if (selectedBlockIndexes.size === 0 || editingText) return;
+  event.preventDefault();
+  writeSelectedBlocksToClipboard("cut");
 });
 
 app.addEventListener("click", (event) => {
@@ -1228,6 +1306,9 @@ app.addEventListener("click", (event) => {
     if (action === "up") applySelectionResult(moveSelectedBlocks(blocks, selectedBlockIndexes, -1), true);
     if (action === "down") applySelectionResult(moveSelectedBlocks(blocks, selectedBlockIndexes, 1), true);
     if (action === "duplicate") applySelectionResult(duplicateSelectedBlocks(blocks, selectedBlockIndexes), true);
+    if (action === "copy") writeSelectedBlocksToClipboard("copy");
+    if (action === "cut") writeSelectedBlocksToClipboard("cut");
+    if (action === "paste") pasteClipboardBlocks();
     if (action === "delete") applySelectionResult(deleteSelectedBlocks(blocks, selectedBlockIndexes), true);
     if (action === "clear") {
       selectedBlockIndexes.clear();
@@ -1608,6 +1689,48 @@ app.addEventListener("drop", (event) => {
 
 window.addEventListener("message", (event) => {
   const message = event.data as FastmdIncomingMessage;
+  if (message.type === "clipboardWriteResult" && message.requestId) {
+    const request = pendingClipboardWrites.get(message.requestId);
+    pendingClipboardWrites.delete(message.requestId);
+    if (!request) return;
+    if (!message.success) {
+      showClipboardNotice(message.detail ?? "Clipboard operation failed");
+      return;
+    }
+    if (request.action === "cut"
+      && request.editGeneration === editGeneration
+      && sameSelection(request.indexes, [...normalizeBlockSelection(selectedBlockIndexes, blocks.length)])) {
+      applySelectionResult(deleteSelectedBlocks(blocks, selectedBlockIndexes), true);
+      showClipboardNotice(`Cut ${request.indexes.length} ${request.indexes.length === 1 ? "block" : "blocks"}`);
+    } else if (request.action === "cut") {
+      showClipboardNotice("Copied; selection changed before cut");
+    } else {
+      showClipboardNotice(`Copied ${request.indexes.length} ${request.indexes.length === 1 ? "block" : "blocks"}`);
+    }
+    return;
+  }
+  if (message.type === "clipboardBlocksParsed" && message.requestId) {
+    const request = pendingClipboardPastes.get(message.requestId);
+    pendingClipboardPastes.delete(message.requestId);
+    if (!request) return;
+    if (request.editGeneration !== editGeneration || !Array.isArray(message.blocks) || message.blocks.length === 0) {
+      showClipboardNotice(request.editGeneration !== editGeneration ? "Paste cancelled because the document changed" : "Clipboard contains no Markdown blocks");
+      return;
+    }
+    const result = insertBlocksAfter(blocks, message.blocks, request.blockIndex);
+    if (result.blocks.length === blocks.length) {
+      showClipboardNotice("Front matter cannot be pasted there");
+      return;
+    }
+    applySelectionResult(result, true);
+    showClipboardNotice(`Pasted ${result.selection.size} ${result.selection.size === 1 ? "block" : "blocks"}`);
+    return;
+  }
+  if (message.type === "clipboardBlocksParseFailed" && message.requestId) {
+    pendingClipboardPastes.delete(message.requestId);
+    showClipboardNotice(message.detail ?? "Clipboard paste failed");
+    return;
+  }
   if (message.type === "mermaidSvgSaveResult") {
     const button = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save']");
     if (button) {
