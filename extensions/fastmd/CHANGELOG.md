@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Added copy, cut, and paste for selected Markdown blocks through the command bar and standard keyboard shortcuts.
+- Preserved front matter at the document start when pasting blocks.
+- Moved block selection controls into the outer gutter to keep document content unobstructed.
+
 ## 1.1.0
 
 - Added Last Saved and Session baselines for block-level edit history.

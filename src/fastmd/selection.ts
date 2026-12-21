@@ -85,3 +85,28 @@ export function deleteSelectedBlocks<T>(
   if (nextBlocks.length === 0) return { blocks: nextBlocks, selection: new Set() };
   return { blocks: nextBlocks, selection: new Set([Math.min(firstRemoved, nextBlocks.length - 1)]) };
 }
+
+export function insertBlocksAfter<T>(
+  blocks: readonly T[],
+  insertedBlocks: readonly T[],
+  afterIndex: number,
+): SelectedBlockOperation<T> {
+  const insertionIndex = Math.max(0, Math.min(blocks.length, Number.isInteger(afterIndex) ? afterIndex + 1 : blocks.length));
+  const existingFrontMatter = frontMatterIndex(blocks);
+  const insertedFrontMatter = frontMatterIndex(insertedBlocks);
+  const contentBlocks = insertedBlocks.filter((block) => frontMatterIndex([block]) < 0);
+  const canInsertFrontMatter = existingFrontMatter < 0 && insertionIndex === 0 && insertedFrontMatter >= 0;
+  const acceptedBlocks = canInsertFrontMatter
+    ? [structuredClone(insertedBlocks[insertedFrontMatter]), ...contentBlocks.map((block) => structuredClone(block))]
+    : contentBlocks.map((block) => structuredClone(block));
+  if (acceptedBlocks.length === 0) return { blocks: [...blocks], selection: normalizeBlockSelection([], blocks.length) };
+  const nextBlocks = [
+    ...blocks.slice(0, insertionIndex),
+    ...acceptedBlocks,
+    ...blocks.slice(insertionIndex),
+  ];
+  return {
+    blocks: nextBlocks,
+    selection: new Set(acceptedBlocks.map((_block, offset) => insertionIndex + offset)),
+  };
+}

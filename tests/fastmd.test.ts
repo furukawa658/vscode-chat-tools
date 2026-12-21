@@ -7,7 +7,7 @@ import { clampMermaidViewerScale, fitMermaidViewerScale } from "../src/fastmd/me
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
 import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
-import { deleteSelectedBlocks, duplicateSelectedBlocks, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "../src/fastmd/selection";
+import { deleteSelectedBlocks, duplicateSelectedBlocks, insertBlocksAfter, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "../src/fastmd/selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "../src/fastmd/theme";
 import { FastmdCore } from "../src/fastmd/wasm";
@@ -257,6 +257,42 @@ test("Fastmd deletes selected blocks and keeps a useful nearby selection", () =>
   expect(deleteSelectedBlocks(["A"], new Set([0]))).toEqual({ blocks: [], selection: new Set() });
 });
 
+test("Fastmd inserts clipboard blocks and keeps front matter at the document start", () => {
+  const pastedBlocks = [{ type: "heading", text: "Pasted" }, { type: "paragraph", text: "Body" }];
+  expect(insertBlocksAfter([{ type: "paragraph", text: "A" }], pastedBlocks, 0)).toEqual({
+    blocks: [{ type: "paragraph", text: "A" }, ...pastedBlocks],
+    selection: new Set([1, 2]),
+  });
+  expect(insertBlocksAfter(
+    [{ type: "paragraph", text: "Existing" }],
+    [{ type: "frontMatter", text: "title: Pasted" }, { type: "paragraph", text: "Body" }],
+    0,
+  )).toEqual({
+    blocks: [{ type: "paragraph", text: "Existing" }, { type: "paragraph", text: "Body" }],
+    selection: new Set([1]),
+  });
+  expect(insertBlocksAfter(
+    [],
+    [{ type: "paragraph", text: "Body" }, { type: "frontMatter", text: "title: Pasted" }],
+    -1,
+  )).toEqual({
+    blocks: [{ type: "frontMatter", text: "title: Pasted" }, { type: "paragraph", text: "Body" }],
+    selection: new Set([0, 1]),
+  });
+  expect(insertBlocksAfter(
+    [],
+    [
+      { type: "frontMatter", text: "title: First" },
+      { type: "paragraph", text: "Body" },
+      { type: "frontMatter", text: "title: Second" },
+    ],
+    -1,
+  ).blocks).toEqual([
+    { type: "frontMatter", text: "title: First" },
+    { type: "paragraph", text: "Body" },
+  ]);
+});
+
 test("Fastmd keeps front matter at the start and avoids duplicating it", () => {
   const blocks = [
     { type: "frontMatter", text: "title: Test" },
@@ -277,6 +313,23 @@ test("Fastmd exposes a persistent selected-block command bar", () => {
   expect(webview).toContain('moveSelectedBlocks(blocks, selectedBlockIndexes, -1)');
   expect(css).toContain('.document-block.is-selected');
   expect(css).toContain('.selection-bar');
+});
+
+test("Fastmd copies, cuts, and pastes selected Markdown blocks", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(webview).toContain('app.addEventListener("copy"');
+  expect(webview).toContain('app.addEventListener("cut"');
+  expect(webview).toContain('pasteClipboardBlocks(clipboard.getData("text/plain"))');
+  expect(webview).toContain('data-selection-action="copy"');
+  expect(webview).toContain('data-selection-action="cut"');
+  expect(webview).toContain('data-selection-action="paste"');
+  expect(extension).toContain('vscode.env.clipboard.writeText(markdown)');
+  expect(extension).toContain('vscode.env.clipboard.readText()');
+  expect(extension).toContain('this.core.markdownToBlocks(markdown)');
+  expect(css).toContain('left: -31px;');
+  expect(css).toContain('padding: 36px 24px 120px 40px;');
 });
 
 test("Fastmd keeps draft blocks and formatting selection stable until edited", () => {

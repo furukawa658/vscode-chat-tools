@@ -173,9 +173,55 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       relativePath?: string;
       svg?: string;
       mode?: SessionBaselineMode;
+      requestId?: string;
+      markdown?: string;
     };
     if (message.type === "reload") {
       await this.refreshDocumentFromDisk(document, state, "documentReloaded", true);
+      return;
+    }
+    if ((message.type === "copySelectedBlocks" || message.type === "cutSelectedBlocks") && Array.isArray(message.blocks)) {
+      try {
+        if (!this.core) throw new Error("Fastmd is still loading.");
+        const markdown = this.core.blocksToMarkdown(message.blocks);
+        await vscode.env.clipboard.writeText(markdown);
+        await state.panel.webview.postMessage({
+          type: "clipboardWriteResult",
+          requestId: message.requestId,
+          action: message.type === "cutSelectedBlocks" ? "cut" : "copy",
+          success: true,
+        });
+      } catch (error) {
+        await state.panel.webview.postMessage({
+          type: "clipboardWriteResult",
+          requestId: message.requestId,
+          action: message.type === "cutSelectedBlocks" ? "cut" : "copy",
+          success: false,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return;
+    }
+    if (message.type === "parseClipboardBlocks") {
+      try {
+        if (!this.core) throw new Error("Fastmd is still loading.");
+        const markdown = typeof message.markdown === "string"
+          ? message.markdown
+          : await vscode.env.clipboard.readText();
+        if (markdown.length > 10_000_000) throw new Error("Clipboard content is too large to paste as blocks.");
+        await state.panel.webview.postMessage({
+          type: "clipboardBlocksParsed",
+          requestId: message.requestId,
+          blocks: this.core.markdownToBlocks(markdown),
+          blockIndex: message.blockIndex,
+        });
+      } catch (error) {
+        await state.panel.webview.postMessage({
+          type: "clipboardBlocksParseFailed",
+          requestId: message.requestId,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
       return;
     }
     if (message.type === "openLocalLink" && typeof message.relativePath === "string") {

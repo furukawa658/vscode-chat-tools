@@ -73,6 +73,15 @@ select {
   min-width: 0;
 }
 
+.clipboard-status {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fastmd-muted-foreground);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .brand-mark {
   display: inline-grid;
   place-items: center;
@@ -332,14 +341,14 @@ select {
   width: min(920px, calc(100% - 32px));
   min-height: calc(100vh - 46px);
   margin: 0 auto;
-  padding: 36px 24px 120px;
+  padding: 36px 24px 120px 40px;
   font-size: calc(15px * var(--fastmd-zoom));
 }
 
 .document-block {
   position: relative;
   margin: 0;
-  padding: 7px 8px 8px 42px;
+  padding: 7px 8px 8px;
   border: 1px solid transparent;
   border-radius: 5px;
   transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
@@ -539,7 +548,7 @@ select {
 .block-select {
   position: absolute;
   top: 8px;
-  left: 9px;
+  left: -31px;
   z-index: 2;
   width: 22px;
   height: 22px;
@@ -627,6 +636,13 @@ select {
   width: 30px;
   height: 30px;
   font-variant-numeric: tabular-nums;
+}
+
+.selection-bar [data-selection-action="copy"],
+.selection-bar [data-selection-action="cut"],
+.selection-bar [data-selection-action="paste"] {
+  width: 44px;
+  font-size: 11px;
 }
 
 .selection-bar [data-selection-action="clear"] {
@@ -1236,22 +1252,28 @@ blockquote {
 
   .document-canvas {
     width: 100%;
-    padding: 24px 8px 96px;
-  }
-
-  .document-block {
-    padding-left: 8px;
+    padding: 24px 8px 96px 36px;
   }
 
   .selection-bar {
     bottom: 8px;
     min-height: 44px;
+    flex-wrap: wrap;
     padding: 6px;
   }
 
   .selection-count {
     min-width: 78px;
     font-size: 11px;
+  }
+
+  .selection-type {
+    min-width: 120px;
+    flex: 1;
+  }
+
+  .selection-spacer {
+    display: none;
   }
 
   .selection-count strong {

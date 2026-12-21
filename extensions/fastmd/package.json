@@ -1,8 +1,8 @@
 {
   "name": "fastmd",
   "displayName": "Fastmd - Fast Visual Markdown Editor",
-  "description": "Visually edit Markdown blocks with saved-session history, partial revert, smart paste, navigation, Mermaid, Git review, and slides.",
-  "version": "1.1.0",
+  "description": "Visually edit Markdown blocks with clipboard transfer, saved-session history, partial revert, smart paste, navigation, Mermaid, Git review, and slides.",
+  "version": "1.2.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",
