@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { existsSync } from "node:fs";
 import { extname, join } from "node:path";
+import { activateAgentGuard, deactivateAgentGuard } from "./agent-guard";
 import { binaryPath, runVerdict, type RustVerdict } from "./runtime";
 
 interface McpProviderApi {
@@ -72,6 +73,8 @@ async function explainOutlier(document: vscode.TextDocument, verdict: RustVerdic
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  activateAgentGuard(context);
+
   const extensionRoot = context.extensionUri.fsPath;
   const executable = binaryPath(extensionRoot);
   const diagnostics = vscode.languages.createDiagnosticCollection("shintoghi");
@@ -229,4 +232,6 @@ export function activate(context: vscode.ExtensionContext): void {
   updateStatus("Shintoghi: ON", "Shintoghi Rust structural guard is ready.");
 }
 
-export function deactivate(): void {}
+export function deactivate(): void {
+  deactivateAgentGuard();
+}

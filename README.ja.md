@@ -10,7 +10,7 @@ Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・ZOD-X-RAY・Kagi・Shitat
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 夜間のAIクレジット予算に達したら厳格に停止し、静かになったチャットを再開してGitのチェックポイントを残す |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示を繰り返す。内容を確認して、再利用できるルールにする |
 | Makaseru MCP | 軽量エージェントへ小さな作業を渡す。親へ判断を戻し、完了後は許可範囲・根拠・ファイルの実状態を確かめる |
-| Shintoghi | AIが書いたコードは通るが、同じフォルダーの実装構造から浮いている |
+| [AGENT GUARD - Shintoghi](extensions/shintoghi/README.ja.md) | 構造ガード、ContextTrim、THINK-X-RAY、Hyogiを1拡張で導入する。既存の `ShunsukeF.shintoghi` IDを維持する |
 | [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
 | [ZOD-X-RAY](extensions/zod-xray/README.ja.md) | TypeScriptのZodスキーマをAI in the loop向けに診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |
 | [Kagi](extensions/kagi/README.ja.md) | AIエージェントが認証情報やPIIを含むファイルを調べるとき、生の値を返さない |
