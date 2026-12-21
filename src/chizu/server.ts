@@ -23,7 +23,7 @@ if (!Number.isInteger(bridgePort) || bridgePort <= 0 || bridgePort > 65_535) {
 if (!bridgeToken) throw new Error("CHIZU_BRIDGE_TOKEN is required");
 
 const bridge = new BridgeClient(bridgeHost, bridgePort, bridgeToken, workspaceRoot);
-const server = new McpServer({ name: "chizu-mcp", version: "0.1.10" });
+const server = new McpServer({ name: "chizu-mcp", version: "0.2.0" });
 const text = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
 });
@@ -107,31 +107,31 @@ server.registerTool("chizu_check_architecture_health", {
 server.registerResource(
   "chizu-workspace-map",
   new ResourceTemplate("chizu://workspace/map", { list: undefined }),
-  { title: "Chizu workspace map", description: "A compact depth-limited map of the active VS Code workspace.", mimeType: "application/json" },
+  { title: "RepoMap MCP workspace map", description: "A compact depth-limited map of the active VS Code workspace.", mimeType: "application/json" },
   async (uri) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(await bridge.request("get_project_tree", { maxDepth: 6, maxFiles: 2_000, includeSymbols: true, symbolDepth: 2 }), null, 2) }] }),
 );
 
 server.registerResource(
   "chizu-architecture",
   new ResourceTemplate("chizu://workspace/architecture", { list: undefined }),
-  { title: "Chizu architecture health", description: "Dependency rankings, cycles, and optional layer violations.", mimeType: "application/json" },
+  { title: "RepoMap MCP architecture health", description: "Dependency rankings, cycles, and optional layer violations.", mimeType: "application/json" },
   async (uri) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(await bridge.request("check_architecture_health", { layerRules: [] }), null, 2) }] }),
 );
 
 server.registerResource(
   "chizu-diagnostics",
   new ResourceTemplate("chizu://workspace/diagnostics", { list: undefined }),
-  { title: "Chizu active diagnostics", description: "Current VS Code diagnostics for open workspace documents.", mimeType: "application/json" },
+  { title: "RepoMap MCP active diagnostics", description: "Current VS Code diagnostics for open workspace documents.", mimeType: "application/json" },
   async (uri) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(await bridge.request("get_diagnostics", {}), null, 2) }] }),
 );
 
 server.registerPrompt("chizu-safe-change", {
-  title: "Chizu safe code change workflow",
+  title: "RepoMap MCP safe code change workflow",
   description: "Read the map, trace impact, preview a bounded edit, then verify syntax and diagnostics.",
   argsSchema: { goal: z.string().min(1).describe("The user-visible coding goal") },
 }, async ({ goal }) => ({ messages: [{ role: "user", content: { type: "text", text: [
   `Goal: ${goal}`,
-  "Use Chizu tools in this order:",
+  "Use RepoMap MCP tools in this order:",
   "1. Read chizu://workspace/map or call chizu_get_project_tree.",
   "2. Call chizu_get_symbol_tree and chizu_read_file_range for the smallest relevant ranges.",
   "3. Call chizu_find_symbol_callers and chizu_analyze_diff_impact before editing shared symbols.",

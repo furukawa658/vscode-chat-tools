@@ -17,7 +17,7 @@ Japanese: [README.ja.md](README.ja.md)
 | [ZOD-X-RAY](extensions/zod-xray/README.md) | Scan TypeScript Zod schemas for AI-in-the-loop guardrails, repair candidates, fuzz cases, provider compilation, and dependency slices |
 | [Kagi](extensions/kagi/README.md) | An AI agent must inspect files containing credentials or PII without receiving the raw values |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
-| [Chizu MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, and guarded impact-aware changes |
+| [RepoMap MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, token-saving estimates, and guarded impact-aware changes |
 | [JA Biz Lint](extensions/ja-biz-lint/README.md) | Show local Japanese business-writing diagnostics and return repair guidance to VS Code or an MCP client |
 | [Waza](extensions/waza/README.md) | Turn selected workflows and Git changes into reviewed, validated Agent Skills |
 | [Fastmd](extensions/fastmd/README.md) | Edit Markdown visually with blocks, tables, code, and Mermaid while preserving a normal Markdown file |

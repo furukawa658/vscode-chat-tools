@@ -15,7 +15,7 @@ Tsugi・Eien・Ne・Makaseru・Shintoghi・Yubisashi・ZOD-X-RAY・Kagi・Shitat
 | [ZOD-X-RAY](extensions/zod-xray/README.ja.md) | TypeScriptのZodスキーマをAI in the loop向けに診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |
 | [Kagi](extensions/kagi/README.ja.md) | AIエージェントが認証情報やPIIを含むファイルを調べるとき、生の値を返さない |
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
-| [Chizu MCP](extensions/chizu/README.md) | VS Codeの地図・型・呼び出し元・依存関係を使い、影響を確認してから安全に変更する |
+| [RepoMap MCP](extensions/chizu/README.ja.md) | VS Codeの地図・型・呼び出し元・トークン節約推定・依存関係を使い、影響を確認してから安全に変更する |
 | [JA Biz Lint](extensions/ja-biz-lint/README.ja.md) | 日本語ビジネス文書の読みづらさをローカル診断し、VS CodeとMCPへ修正候補を返す |
 | [Waza](extensions/waza/README.ja.md) | 選んだ作業記録とGit差分から、確認と検証を経たAgent Skillを作る |
 | [Fastmd](extensions/fastmd/README.ja.md) | ブロック、表、コード、Mermaidを直接編集しながら通常のMarkdownファイルを保持する |
