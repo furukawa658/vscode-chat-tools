@@ -12,7 +12,7 @@ Japanese: [README.ja.md](README.ja.md)
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at your nightly budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
-| Shintoghi | AI-generated code compiles but does not match neighboring project structure |
+| [AGENT GUARD - Shintoghi](extensions/shintoghi/README.md) | Install one extension for structural guard, ContextTrim, THINK-X-RAY, and Hyogi; the existing `ShunsukeF.shintoghi` ID is preserved |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | [ZOD-X-RAY](extensions/zod-xray/README.md) | Scan TypeScript Zod schemas for AI-in-the-loop guardrails, repair candidates, fuzz cases, provider compilation, and dependency slices |
 | [Kagi](extensions/kagi/README.md) | An AI agent must inspect files containing credentials or PII without receiving the raw values |

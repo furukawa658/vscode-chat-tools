@@ -1,16 +1,37 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-# Shintoghi - AI生成コードの構造ガード
+# AGENT GUARD - Shintoghi
 
-AI生成コードをレビューする開発者とAIコーディングエージェント向けの拡張機能である。型検査やコンパイラでは説明されない構造的なずれを検査し、変更ファイルと兄弟ファイルを比較して、ローカル判定・最近傍の参照ファイル・次の行動を返す。
+AIコーディングエージェント向けの構造検査、コンテキスト圧縮、推論ループ検出、複数モデル審議を、1つの拡張機能へ統合した。新規利用者がインストールする拡張機能は `ShunsukeF.shintoghi` だけでよい。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.md)
 
 ## Quick start
 
 1. Marketplaceから `ext install ShunsukeF.shintoghi` を実行する
-2. ワークスペースで対象ファイルを保存するか、`Shintoghi: Scan Current File` を実行する
-3. Problems項目と参照ファイルを確認する。判定は「参照に揃える」「棄権」「継続」のいずれかであり、コードの正しさを保証するものではない
+2. ワークスペースを信頼し、MCPサーバーとツール呼出しを承認する
+3. 既存のShintoghiコマンドを使うか、同じ拡張機能が提供するContextTrim、THINK-X-RAY、Hyogiを呼び出す
+
+## 1つの拡張機能にまとめた4機能
+
+- **Shintoghi:** 変更コードを兄弟実装と比較し、決定論的な構造判定と参照ファイルを返す
+- **ContextTrim:** ログ・ファイル読取を絞り、作業アンカーを保持し、同じコマンド失敗を遮断する
+- **THINK-X-RAY:** 仮説、編集、実行、範囲逸脱、チェックポイントをローカル台帳へ記録する
+- **Hyogi:** 修正が繰り返し失敗した場合や設計分岐で、Architect・Critic・Facilitatorの評議を1回行う
+
+既存のShintoghi設定、コマンド、MCP provider ID、Marketplace ID `ShunsukeF.shintoghi` は変更しない。
+
+## 移行
+
+AGENT GUARD PACKは廃止した。新規導入は `ShunsukeF.shintoghi` だけを使う。
+
+ContextTrim、THINK-X-RAY、Hyogiを個別にインストール済みの場合、該当する統合moduleは二重登録を避けるため起動しない。移行案内に従って個別拡張機能を削除すると、Shintoghi内の同名設定とtoolへ切り替わる。
+
+## 構造ガードのクイックスタート
+
+1. 対象ファイルを保存するか、`Shintoghi: Scan Current File` を実行する
+2. Problems項目と参照ファイルを確認する
+3. 判定に従って揃える、棄権する、継続する。構造的な外れ値は実行時の誤りを証明するものではない
 
 ## 使う場面
 
@@ -62,7 +83,7 @@ Shintoghiの警告は「誤りの確定」ではなく、**構造的外れ値**�
 
 ## CLIとMCP
 
-VSIXにはWindows x64、macOS x64/arm64、Linux x64/arm64のネイティブバイナリを含める。
+MarketplaceではWindows x64、macOS x64/arm64、Linux x64/arm64ごとのVSIXを公開する。各VSIXには対象プラットフォームのネイティブruntimeだけを含める。
 
 ```text
 shintoghi check-file path/to/update.ts

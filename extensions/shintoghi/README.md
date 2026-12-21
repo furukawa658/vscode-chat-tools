@@ -2,19 +2,40 @@
 
 ![Shintoghi - AI Code Structural Guard feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shintoghi/media/readme/shintoghi-demo.gif)
 
-Shintoghi flags AI-generated files that no longer match neighboring project structure.
+AGENT GUARD now ships as one extension while preserving the existing Shintoghi Marketplace ID and commands.
 
-# Shintoghi - AI Code Structural Guard
+# AGENT GUARD - Shintoghi
 
-For developers and AI coding agents reviewing generated code, Shintoghi is a circuit breaker for structural drift that compilers and type checkers do not describe. It compares the changed file with sibling implementations and returns a local verdict, a closest reference file, and an ordered next action.
+For AI coding agents that need one install for structural review, compact context, reasoning-loop detection, and bounded multi-model escalation. `ShunsukeF.shintoghi` is the only extension new users need to install.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
 ## Quick start
 
-1. Install from the Marketplace: `ext install ShunsukeF.shintoghi`.
-2. Open a workspace and save a configured source file, or run **Shintoghi: Scan Current File**.
-3. Review the Problems entry and the closest reference. The verdict tells you whether to align, abstain, or continue; it does not claim that the code is correct.
+1. Install once: `ext install ShunsukeF.shintoghi`.
+2. Trust the workspace, start the MCP servers, and approve the tools.
+3. Use the existing Shintoghi commands or let the agent call ContextTrim, THINK-X-RAY, and Hyogi tools from the same extension.
+
+## Four guards in one extension
+
+- **Shintoghi:** compares changed code with sibling implementations and returns a deterministic structural verdict.
+- **ContextTrim:** compresses logs and file reads, anchors the task, and blocks repeated command-failure loops.
+- **THINK-X-RAY:** records hypotheses, edits, executions, scope drift, and checkpoints in a local cognitive trace.
+- **Hyogi:** runs one Architect-Critic-Facilitator council after repeated failures or a major decision fork.
+
+Existing Shintoghi settings, commands, MCP provider IDs, and the `ShunsukeF.shintoghi` Marketplace ID remain unchanged.
+
+## Migration
+
+AGENT GUARD PACK is retired. New installations should use only `ShunsukeF.shintoghi`.
+
+If ContextTrim, THINK-X-RAY, or Hyogi is already installed separately, AGENT GUARD pauses the matching integrated module and shows a migration notice. Uninstall the separate extension to remove duplicate registration and use the integrated module. Their existing settings and tool names are preserved inside Shintoghi.
+
+## Structural guard quick start
+
+1. Save a configured source file, or run **Shintoghi: Scan Current File**.
+2. Review the Problems entry and the closest reference.
+3. Align, abstain, or continue based on the verdict; a structural outlier is not proof that runtime behavior is incorrect.
 
 ## Use Shintoghi when
 
@@ -67,7 +88,7 @@ The native core runs entirely on the local machine. File contents are sent to a 
 
 ## CLI and MCP
 
-The VSIX bundles native binaries for Windows x64, macOS x64/arm64, and Linux x64/arm64.
+The Marketplace publishes a platform-targeted VSIX for Windows x64, macOS x64/arm64, and Linux x64/arm64. Each package includes only the native runtime for its target platform.
 
 ```text
 shintoghi check-file path/to/update.ts
@@ -118,7 +139,7 @@ The MCP server exposes:
 ## Requirements and support
 
 - VS Code 1.105 or later.
-- A packaged native binary for Windows x64, macOS x64 or arm64, or Linux x64 or arm64.
+- A platform-targeted VSIX containing the native Shintoghi and ContextTrim runtime for Windows x64, macOS x64/arm64, or Linux x64/arm64.
 - Installed language extensions improve the Language Server gate and diagnostics.
 - Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues).
 

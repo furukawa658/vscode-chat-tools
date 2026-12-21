@@ -219,6 +219,7 @@ jobs:
       # pack は依存先の公開後でないと失敗するため最後に公開する
       - name: Publish
         env:
+          GH_TOKEN: ${{ github.token }}
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
@@ -233,6 +234,38 @@ jobs:
             fi
             if [ "$e" != "waza" ]; then
               cp LICENSE extensions/$e/LICENSE
+            fi
+            if [ "$e" = "shintoghi" ]; then
+              binary_stash="tmp/shintoghi-publish"
+              mkdir -p "$binary_stash" tmp/agent-guard-vsix
+              cp extensions/shintoghi/bin/* "$binary_stash"/
+              for target in win32-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64; do
+                case "$target" in
+                  win32-x64) binary="shintoghi-win32-x64.exe" ;;
+                  linux-x64) binary="shintoghi-linux-x64" ;;
+                  linux-arm64) binary="shintoghi-linux-arm64" ;;
+                  darwin-x64) binary="shintoghi-darwin-x64" ;;
+                  darwin-arm64) binary="shintoghi-darwin-arm64" ;;
+                esac
+                find extensions/shintoghi/bin -type f -delete
+                cp "$binary_stash/$binary" extensions/shintoghi/bin/
+                node scripts/stage-agent-guard-runtime.mjs "$target"
+                chmod +x extensions/shintoghi/bin/shintoghi-* 2>/dev/null || true
+                vsix_path="$PWD/tmp/agent-guard-vsix/shintoghi-1.0.0-$target.vsix"
+                (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target "$target" --out "$vsix_path")
+                node scripts/verify-agent-guard-vsix.mjs "$vsix_path" "$target"
+                if output=$(cd extensions/shintoghi && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license --packagePath "$vsix_path" 2>&1); then
+                  printf '%s\n' "$output"
+                else
+                  printf '%s\n' "$output"
+                  if [[ "$output" == *"already exists"* ]]; then
+                    echo "Skipping already-published target: shintoghi/$target"
+                  else
+                    exit 1
+                  fi
+                fi
+              done
+              continue
             fi
             if [ "$e" = "ja-biz-lint" ]; then
               binary_stash="tmp/ja-biz-lint-publish"
