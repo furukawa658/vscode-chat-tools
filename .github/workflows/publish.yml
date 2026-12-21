@@ -45,7 +45,7 @@ jobs:
             target: x86_64-apple-darwin
             asset: shintoghi-darwin-x64
             executable: shintoghi
-          - os: macos-15
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             asset: shintoghi-darwin-arm64
             executable: shintoghi
@@ -91,7 +91,7 @@ jobs:
             target: x86_64-apple-darwin
             asset: ja-biz-lint-darwin-x64
             executable: ja-biz-lint
-          - os: macos-15
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             asset: ja-biz-lint-darwin-arm64
             executable: ja-biz-lint
