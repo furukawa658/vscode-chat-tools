@@ -12,6 +12,7 @@ import { analyzeArchitecture, resolveDependencyGraph } from "./graph";
 import { callerNodeKey, extendCallerAncestors, isCallerCycle, relativeWorkspacePath } from "./model";
 import { ProjectTreeBuilder } from "./project";
 import { asInteger, asString, type BridgeRequest, type BridgeResponse } from "./protocol";
+import type { TokenSavingsTracker } from "./token-savings";
 
 interface SerializedSymbol {
   name: string;
@@ -145,10 +146,12 @@ export class ChizuBridge implements vscode.Disposable {
   private readonly sockets = new Set<Socket>();
 
   constructor(
-    private readonly token: string,
+    private readonly workspaceTokens: ReadonlyMap<string, string>,
     private readonly workspaceRoots: string[],
     private readonly astCache: AstCache,
     private readonly isAstSupported: (filePath: string) => boolean,
+    private readonly tokenSavings?: TokenSavingsTracker,
+    private readonly onTokenSavingsError?: (error: unknown) => void,
   ) {}
 
   async start(): Promise<number> {
@@ -158,7 +161,7 @@ export class ChizuBridge implements vscode.Disposable {
       this.server!.listen(0, "127.0.0.1", () => resolvePromise());
     });
     const address = this.server.address();
-    if (!address || typeof address === "string") throw new Error("Chizu bridge did not bind to a TCP port");
+    if (!address || typeof address === "string") throw new Error("RepoMap MCP bridge did not bind to a TCP port");
     this.port = address.port;
     return this.port;
   }
@@ -191,9 +194,13 @@ export class ChizuBridge implements vscode.Disposable {
     let request: BridgeRequest | undefined;
     try {
       request = JSON.parse(raw) as BridgeRequest;
-      if (request.token !== this.token) throw new Error("Chizu bridge token is invalid");
       const workspaceRoot = this.validWorkspaceRoot(request.workspaceRoot);
+      if (request.token !== this.workspaceTokens.get(workspaceRoot)) {
+        throw new Error("RepoMap MCP bridge token is invalid");
+      }
       const result = await this.handle(workspaceRoot, request.method, request.params ?? {});
+      await this.tokenSavings?.recordToolSavings(request.method, workspaceRoot, request.params ?? {}, result)
+        .catch((error: unknown) => this.onTokenSavingsError?.(error));
       const response: BridgeResponse = { id: request.id, ok: true, result };
       socket.write(`${JSON.stringify(response)}\n`);
     } catch (error: unknown) {
@@ -254,13 +261,13 @@ export class ChizuBridge implements vscode.Disposable {
       case "replace_symbol_body": return await this.replaceSymbolBody(workspaceRoot, params);
       case "rename_symbol_safely": return await this.renameSymbolSafely(workspaceRoot, params);
       case "get_diagnostics": return { diagnostics: this.diagnosticSummary(vscode.workspace.textDocuments.map((document) => document.uri)) };
-      default: throw new Error(`Unsupported Chizu bridge method: ${String(method)}`);
+      default: throw new Error(`Unsupported RepoMap MCP bridge method: ${String(method)}`);
     }
   }
 
   private async getProjectTree(workspaceRoot: string, params: Record<string, unknown>): Promise<unknown> {
     if (params.exclude !== undefined) {
-      throw new Error("exclude is not supported; Chizu reads hierarchical .gitignore rules instead");
+      throw new Error("exclude is not supported; RepoMap MCP reads hierarchical .gitignore rules instead");
     }
     const maxDepth = asInteger(params.maxDepth ?? 6, "maxDepth", 1, 12);
     const maxFiles = asInteger(params.maxFiles ?? 2_000, "maxFiles", 1, 10_000);
@@ -319,7 +326,7 @@ export class ChizuBridge implements vscode.Disposable {
     const startLine = asInteger(params.startLine, "startLine", 0, 1_000_000);
     const endLine = asInteger(params.endLine, "endLine", 0, 1_000_000);
     if (endLine < startLine) throw new Error("endLine must be greater than or equal to startLine");
-    if (endLine - startLine + 1 > 400) throw new Error("Chizu reads at most 400 lines per request");
+    if (endLine - startLine + 1 > 400) throw new Error("RepoMap MCP reads at most 400 lines per request");
     const document = await vscode.workspace.openTextDocument(uri);
     if (startLine >= document.lineCount) throw new Error("startLine is outside the document");
     const finalLine = Math.min(endLine, document.lineCount - 1);
@@ -514,7 +521,7 @@ export class ChizuBridge implements vscode.Disposable {
       return { applied: false, filePath: relativeWorkspacePath(workspaceRoot, uri.fsPath), symbolName, range: { startLine: symbol.startLine, endLine: symbol.endLine }, preview: replaced.text };
     }
     if (!vscode.workspace.getConfiguration("chizu", uri).get<boolean>("allowEdits", false)) {
-      throw new Error("Chizu edits are disabled. Enable chizu.allowEdits after reviewing the preview.");
+      throw new Error("RepoMap MCP edits are disabled. Enable chizu.allowEdits after reviewing the preview.");
     }
     const original = document.getText();
     const baselineErrors = errorCount([uri]);
@@ -548,7 +555,7 @@ export class ChizuBridge implements vscode.Disposable {
     const files = entries.map(([entryUri, edits]) => ({ filePath: entryUri.scheme === "file" ? relativeWorkspacePath(workspaceRoot, entryUri.fsPath) : entryUri.toString(), editCount: edits.length }));
     if (!apply) return { applied: false, files, status: "preview" };
     if (!vscode.workspace.getConfiguration("chizu", uri).get<boolean>("allowEdits", false)) {
-      throw new Error("Chizu edits are disabled. Enable chizu.allowEdits after reviewing the preview.");
+      throw new Error("RepoMap MCP edits are disabled. Enable chizu.allowEdits after reviewing the preview.");
     }
     const uris = entries.map(([entryUri]) => entryUri);
     const documents = await Promise.all(uris.map((entryUri) => vscode.workspace.openTextDocument(entryUri)));

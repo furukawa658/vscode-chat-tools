@@ -90,7 +90,7 @@ describe("Chizu MCP stdio server", () => {
       await client.connect(transport);
       const manifest = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "chizu", "package.json"), "utf8"));
       expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
-      expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "extension.ts"), "utf8")).toContain(`"${manifest.version}"`);
+      expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "extension.ts"), "utf8")).toContain("context.extension.packageJSON.version");
       expect(readFileSync(join(import.meta.dir, "..", "src", "chizu", "server.ts"), "utf8")).toContain(`version: "${manifest.version}"`);
       const tools = await client.listTools();
       expect(tools.tools.map((tool) => tool.name).sort()).toEqual([

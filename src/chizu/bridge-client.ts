@@ -26,7 +26,7 @@ export class BridgeClient {
     return await new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`Chizu bridge request timed out: ${method}`));
+        reject(new Error(`RepoMap MCP bridge request timed out: ${method}`));
       }, 15_000);
       this.pending.set(id, {
         resolve: (value) => resolve(value as T),
@@ -60,7 +60,7 @@ export class BridgeClient {
       this.socket = undefined;
       for (const pending of this.pending.values()) {
         clearTimeout(pending.timer);
-        pending.reject(new Error("Chizu bridge disconnected"));
+        pending.reject(new Error("RepoMap MCP bridge disconnected"));
       }
       this.pending.clear();
     });
@@ -89,7 +89,7 @@ export class BridgeClient {
     this.pending.delete(response.id);
     clearTimeout(pending.timer);
     if (!response.ok) {
-      pending.reject(new Error(response.error ?? "Chizu bridge request failed"));
+      pending.reject(new Error(response.error ?? "RepoMap MCP bridge request failed"));
       return;
     }
     pending.resolve(response.result);
