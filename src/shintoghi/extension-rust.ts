@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { existsSync } from "node:fs";
 import { extname, join } from "node:path";
 import { activateAgentGuard, deactivateAgentGuard } from "./agent-guard";
+import { activateGuardianStatus, setGuardianState } from "./guardian-status";
 import { binaryPath, runVerdict, type RustVerdict } from "./runtime";
 
 interface McpProviderApi {
@@ -14,11 +15,11 @@ interface LastResult {
   explanation?: string;
 }
 
-const diagnosticCode = "shintoghi-structural-outlier";
-const sourceName = "Shintoghi";
+const diagnosticCode = "agent-guardians-code-outlier";
+const sourceName = "Agent Guardians - Code Guard";
 
 function configuration(uri?: vscode.Uri): vscode.WorkspaceConfiguration {
-  return vscode.workspace.getConfiguration("shintoghi", uri);
+  return vscode.workspace.getConfiguration("agentGuardians.code", uri);
 }
 
 function targetExtensions(uri?: vscode.Uri): Set<string> {
@@ -73,27 +74,25 @@ async function explainOutlier(document: vscode.TextDocument, verdict: RustVerdic
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  activateGuardianStatus(context);
   activateAgentGuard(context);
 
   const extensionRoot = context.extensionUri.fsPath;
   const executable = binaryPath(extensionRoot);
-  const diagnostics = vscode.languages.createDiagnosticCollection("shintoghi");
+  const diagnostics = vscode.languages.createDiagnosticCollection("agent-guardians-code");
   const results = new Map<string, LastResult>();
   const generations = new Map<string, number>();
-  const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 120);
-  statusBar.command = "shintoghi.toggleEnabled";
-  let detected = context.globalState.get<number>("shintoghi.detected", 0);
-  let corrected = context.globalState.get<number>("shintoghi.corrected", 0);
+  let detected = context.globalState.get<number>("agentGuardians.code.detected", 0);
+  let corrected = context.globalState.get<number>("agentGuardians.code.corrected", 0);
 
   if (!existsSync(executable)) {
-    void vscode.window.showErrorMessage("Shintoghi native binary is missing. Reinstall the extension.");
+    setGuardianState("code", "error", "Native analyzer is missing");
+    void vscode.window.showErrorMessage("Agent Guardians Code Guard binary is missing. Reinstall the extension.");
     return;
   }
 
-  const updateStatus = (text: string, tooltip: string): void => {
-    statusBar.text = `$(shield) ${text}`;
-    statusBar.tooltip = `${tooltip}\nDetected: ${detected}  Corrected: ${corrected}`;
-    statusBar.show();
+  const updateStatus = (text: string, tooltip: string, level: "ready" | "warning" | "error" | "disabled" = "ready"): void => {
+    setGuardianState("code", level, `${text}\n${tooltip}\nDetected: ${detected}  Corrected: ${corrected}`);
   };
 
   const registerMcp = (): void => {
@@ -102,11 +101,11 @@ export function activate(context: vscode.ExtensionContext): void {
     }).McpStdioServerDefinition;
     const provider = {
       provideMcpServerDefinitions() {
-        return [new Definition("Shintoghi Structural Guard", executable, ["mcp"], undefined, context.extension.packageJSON.version as string)];
+        return [new Definition("Code Guard", executable, ["mcp"], undefined, context.extension.packageJSON.version as string)];
       },
     };
     const lm = vscode.lm as unknown as McpProviderApi;
-    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("shunsukef.shintoghi", provider));
+    context.subscriptions.push(lm.registerMcpServerDefinitionProvider("agent-guardians.code", provider));
   };
 
   const analyze = async (document: vscode.TextDocument, token?: vscode.CancellationToken): Promise<RustVerdict | undefined> => {
@@ -118,7 +117,7 @@ export function activate(context: vscode.ExtensionContext): void {
       .filter((diagnostic) => diagnostic.source !== sourceName && diagnostic.severity === vscode.DiagnosticSeverity.Error);
     if (languageErrors.length > 0) {
       diagnostics.delete(document.uri);
-      updateStatus("Shintoghi: TYPE ERRORS", "Shintoghi skips structural analysis until existing diagnostics are resolved.");
+      updateStatus("TYPE ERRORS", "Code Guard skips structural analysis until existing diagnostics are resolved.", "warning");
       return undefined;
     }
     const key = document.uri.toString();
@@ -142,23 +141,23 @@ export function activate(context: vscode.ExtensionContext): void {
       results.set(key, { verdict, documentVersion: document.version, explanation });
       if (verdict.verdict === "outlier") {
         detected += verdict.loop_guard === "blocked-once" ? 1 : 0;
-        await context.globalState.update("shintoghi.detected", detected);
-        updateStatus(`Shintoghi: ${verdict.residual.toFixed(2)} OUTLIER`, verdictJson(verdict, explanation));
+        await context.globalState.update("agentGuardians.code.detected", detected);
+        updateStatus(`${verdict.residual.toFixed(2)} OUTLIER`, verdictJson(verdict, explanation), "warning");
       } else if (verdict.verdict === "insufficient-data") {
-        updateStatus("Shintoghi: NEED PEERS", verdictJson(verdict));
+        updateStatus("NEED PEERS", verdictJson(verdict));
       } else {
         if (previous?.verdict === "outlier") {
           corrected += 1;
-          await context.globalState.update("shintoghi.corrected", corrected);
-          void vscode.window.showInformationMessage(`Shintoghi: structural mismatch corrected. Residual ${previous.residual.toFixed(3)} -> ${verdict.residual.toFixed(3)}.`);
+          await context.globalState.update("agentGuardians.code.corrected", corrected);
+          void vscode.window.showInformationMessage(`Code Guard: structural mismatch corrected. Residual ${previous.residual.toFixed(3)} -> ${verdict.residual.toFixed(3)}.`);
         }
-        updateStatus(`Shintoghi: ${verdict.residual.toFixed(2)} OK`, verdictJson(verdict));
+        updateStatus(`${verdict.residual.toFixed(2)} OK`, verdictJson(verdict));
       }
       return verdict;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      updateStatus("Shintoghi: ERROR", message);
-      void vscode.window.showErrorMessage(`Shintoghi could not scan ${document.fileName}: ${message}`);
+      updateStatus("ERROR", message, "error");
+      void vscode.window.showErrorMessage(`Code Guard could not scan ${document.fileName}: ${message}`);
       return undefined;
     }
   };
@@ -166,16 +165,16 @@ export function activate(context: vscode.ExtensionContext): void {
   const scanFolder = async (): Promise<void> => {
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) {
-      void vscode.window.showInformationMessage("Open a workspace folder before scanning with Shintoghi.");
+      void vscode.window.showInformationMessage("Open a workspace folder before scanning with Code Guard.");
       return;
     }
     const maxFiles = Math.max(1, configuration(folder.uri).get<number>("maxFolderScanFiles", 200));
     const pattern = new vscode.RelativePattern(folder, `**/*.{${[...targetExtensions(folder.uri)].join(",")}}`);
     const uris = await vscode.workspace.findFiles(pattern, "**/{node_modules,dist,build,out,.git,target}/**", maxFiles + 1);
-    if (uris.length > maxFiles) void vscode.window.showWarningMessage(`Shintoghi stopped after the configured limit of ${maxFiles} files.`);
+    if (uris.length > maxFiles) void vscode.window.showWarningMessage(`Code Guard stopped after the configured limit of ${maxFiles} files.`);
     let outliers = 0;
     let abstentions = 0;
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Shintoghi: Scanning workspace", cancellable: true }, async (progress, token) => {
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Code Guard: Scanning workspace", cancellable: true }, async (progress, token) => {
       for (const [index, uri] of uris.slice(0, maxFiles).entries()) {
         if (token.isCancellationRequested) break;
         progress.report({ increment: 100 / Math.min(uris.length, maxFiles), message: `${index + 1}/${Math.min(uris.length, maxFiles)}` });
@@ -184,12 +183,11 @@ export function activate(context: vscode.ExtensionContext): void {
         if (verdict?.verdict === "insufficient-data") abstentions += 1;
       }
     });
-    void vscode.window.showInformationMessage(`Shintoghi scan complete: ${outliers} outlier${outliers === 1 ? "" : "s"}, ${abstentions} insufficient-data file${abstentions === 1 ? "" : "s"}.`);
+    void vscode.window.showInformationMessage(`Code Guard scan complete: ${outliers} outlier${outliers === 1 ? "" : "s"}, ${abstentions} insufficient-data file${abstentions === 1 ? "" : "s"}.`);
   };
 
   context.subscriptions.push(
     diagnostics,
-    statusBar,
     vscode.workspace.onDidSaveTextDocument((document) => { void analyze(document); }),
     vscode.workspace.onDidCloseTextDocument((document) => {
       diagnostics.delete(document.uri);
@@ -197,39 +195,39 @@ export function activate(context: vscode.ExtensionContext): void {
       generations.delete(document.uri.toString());
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (!event.affectsConfiguration("shintoghi")) return;
+      if (!event.affectsConfiguration("agentGuardians.code")) return;
       const enabled = configuration().get<boolean>("enabled", true);
-      updateStatus(enabled ? "Shintoghi: ON" : "Shintoghi: OFF", enabled ? "Scan saved files for structural outliers." : "Structural scanning is disabled.");
+      updateStatus(enabled ? "ON" : "OFF", enabled ? "Scan saved files for structural outliers." : "Structural scanning is disabled.", enabled ? "ready" : "disabled");
       if (enabled) for (const document of vscode.workspace.textDocuments) void analyze(document);
     }),
-    vscode.commands.registerCommand("shintoghi.scanDocument", async () => {
+    vscode.commands.registerCommand("agentGuardians.code.scanDocument", async () => {
       const document = vscode.window.activeTextEditor?.document;
       if (!document || !isTargetDocument(document)) {
-        void vscode.window.showInformationMessage("Open a configured source file before scanning with Shintoghi.");
+        void vscode.window.showInformationMessage("Open a configured source file before scanning with Code Guard.");
         return;
       }
       const verdict = await analyze(document);
-      if (verdict) void vscode.window.showInformationMessage(`Shintoghi: ${verdict.verdict}.`);
+      if (verdict) void vscode.window.showInformationMessage(`Code Guard: ${verdict.verdict}.`);
     }),
-    vscode.commands.registerCommand("shintoghi.scanFolder", scanFolder),
-    vscode.commands.registerCommand("shintoghi.copyLastResult", async () => {
+    vscode.commands.registerCommand("agentGuardians.code.scanFolder", scanFolder),
+    vscode.commands.registerCommand("agentGuardians.code.copyLastResult", async () => {
       const document = vscode.window.activeTextEditor?.document;
       const result = document ? results.get(document.uri.toString()) : undefined;
       if (!result) {
-        void vscode.window.showInformationMessage("Shintoghi has no result for the active document.");
+        void vscode.window.showInformationMessage("Code Guard has no result for the active document.");
         return;
       }
       await vscode.env.clipboard.writeText(verdictJson(result.verdict, result.explanation));
-      void vscode.window.showInformationMessage("Shintoghi copied the latest verdict JSON.");
+      void vscode.window.showInformationMessage("Code Guard copied the latest verdict JSON.");
     }),
-    vscode.commands.registerCommand("shintoghi.toggleEnabled", async () => {
+    vscode.commands.registerCommand("agentGuardians.code.toggleEnabled", async () => {
       const current = configuration().get<boolean>("enabled", true);
       await configuration().update("enabled", !current, vscode.ConfigurationTarget.Workspace);
     }),
   );
 
   registerMcp();
-  updateStatus("Shintoghi: ON", "Shintoghi Rust structural guard is ready.");
+  updateStatus("ON", "Code Guard structural analysis is ready.");
 }
 
 export function deactivate(): void {

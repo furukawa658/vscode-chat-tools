@@ -23,27 +23,27 @@ interface EncryptedEnvelope {
   ciphertext: string;
 }
 
-const ADDITIONAL_DATA = Buffer.from("kagi-vault-v1", "utf8");
+const ADDITIONAL_DATA = Buffer.from("agent-guardians-secret-vault-v1", "utf8");
 
 function decodeKey(encoded: string): Buffer {
   let key: Buffer;
   try {
     key = Buffer.from(encoded, "base64");
   } catch {
-    throw new Error("Kagi vault key must be base64-encoded.");
+    throw new Error("Secret Guard vault key must be base64-encoded.");
   }
-  if (key.length !== 32) throw new Error("Kagi vault key must contain exactly 32 bytes.");
+  if (key.length !== 32) throw new Error("Secret Guard vault key must contain exactly 32 bytes.");
   return key;
 }
 
-export class KagiVault {
+export class SecretGuardVault {
   private readonly dbPath: string;
   private readonly key: Buffer;
   private records: VaultRecord[] = [];
   private closed = false;
 
   constructor(workspaceRoot: string, encodedKey: string) {
-    this.dbPath = join(workspaceRoot, ".vscode", "kagi.vault.enc");
+    this.dbPath = join(workspaceRoot, ".vscode", "agent-guardians.secret.enc");
     this.key = decodeKey(encodedKey);
     if (existsSync(this.dbPath)) this.load();
   }
@@ -56,10 +56,10 @@ export class KagiVault {
     if (existing) return existing.placeholder;
 
     let sequence = this.records.filter((record) => record.secretType === normalizedType).length + 1;
-    let placeholder = `{{KAGI:${normalizedType}:${String(sequence).padStart(2, "0")}}}`;
+    let placeholder = `{{GUARDIAN:${normalizedType}:${String(sequence).padStart(2, "0")}}}`;
     while (this.records.some((record) => record.placeholder === placeholder)) {
       sequence += 1;
-      placeholder = `{{KAGI:${normalizedType}:${String(sequence).padStart(2, "0")}}}`;
+      placeholder = `{{GUARDIAN:${normalizedType}:${String(sequence).padStart(2, "0")}}}`;
     }
 
     this.records.push({
@@ -92,7 +92,7 @@ export class KagiVault {
   }
 
   private assertOpen(): void {
-    if (this.closed) throw new Error("Kagi vault is closed.");
+    if (this.closed) throw new Error("Secret Guard vault is closed.");
   }
 
   private load(): void {
@@ -108,7 +108,7 @@ export class KagiVault {
       this.records = document.records;
       plaintext.fill(0);
     } catch {
-      throw new Error("Unable to decrypt Kagi vault with the current workspace key.");
+      throw new Error("Unable to decrypt Secret Guard vault with the current workspace key.");
     }
   }
 

@@ -75,20 +75,20 @@ async function run() {
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
     "block-move": { id: "ShunsukeF.block-move", commands: ["block-move.moveUp", "block-move.moveDown"] },
-    kagi: { id: "ShunsukeF.kagi-secret-guard", commands: ["kagi.toggleGhostMask", "kagi.auditWorkspace", "kagi.purgeVault"] },
+    shintoghi: { id: "ShunsukeF.shintoghi", commands: ["agentGuardians.showStatus", "agentGuardians.code.scanDocument", "agentGuardians.secret.auditWorkspace", "agentGuardians.reasoning.scan", "agentGuardians.decision.openMonitor"] },
     "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["mempressor.compress", "mempressor.refresh", "mempressor.showStatus"] },
   };
   const definition = definitions[target];
   assert.ok(definition, `unknown target: ${target}`);
 
-  if (target === "kagi") console.log("Kagi smoke: extension lookup");
+  if (target === "shintoghi") console.log("Agent Guardians smoke: extension lookup");
   const extension = vscode.extensions.getExtension(definition.id);
   assert.ok(extension, `${definition.id} was not discovered`);
   await extension.activate();
-  if (target === "kagi") console.log("Kagi smoke: extension activated");
+  if (target === "shintoghi") console.log("Agent Guardians smoke: extension activated");
   const commands = await vscode.commands.getCommands(true);
   for (const command of definition.commands) assert.ok(commands.includes(command), `${command} was not registered`);
-  if (target === "kagi") console.log("Kagi smoke: commands registered");
+  if (target === "shintoghi") console.log("Agent Guardians smoke: commands registered");
 
   await delay(500);
   if (target === "fastmd") {
@@ -120,13 +120,13 @@ async function run() {
     assert.equal(document.positionAt(document.offsetAt(editor.selection.active)).isEqual(editor.selection.active), true);
     return;
   }
-  if (target === "kagi") {
+  if (target === "shintoghi") {
     const extensionRoot = extension.extensionUri.fsPath;
-    for (const file of ["extension.js", "mcp-server.js"]) {
-      assert.ok(existsSync(join(extensionRoot, "dist", file)), `Kagi is missing ${file}`);
+    for (const file of ["extension.js", "secret-guard-mcp-server.js"]) {
+      assert.ok(existsSync(join(extensionRoot, "dist", file)), `Agent Guardians is missing ${file}`);
     }
-    await vscode.commands.executeCommand("kagi.auditWorkspace");
-    console.log("Kagi smoke: audit command completed");
+    await vscode.commands.executeCommand("agentGuardians.secret.auditWorkspace");
+    console.log("Agent Guardians smoke: Secret Guard audit completed");
     await delay(300);
     return;
   }

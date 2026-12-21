@@ -8,9 +8,9 @@ const { version } = require('./package.json');
 const agentRoutingMarker = '<!-- contexttrim-mcp-agent-routing -->';
 const legacyAgentRoutingMarker = '<!-- zuma-mcp-agent-routing -->';
 const agentRoutingSection = `${agentRoutingMarker}
-## Tool Routing Rules (ContextTrim)
+## Tool Routing Rules (Context Guard)
 
-Before using generic file-read or terminal tools, prefer ContextTrim when the operation matches a router:
+Before using generic file-read or terminal tools, prefer Context Guard when the operation matches a router:
 
 - Use \`contexttrim_read\` for file outlines, exact symbols or sections, log summaries, searches, and traces.
 - Use \`contexttrim_verify\` for builds, tests, lint, type-checking, and affected verification.
@@ -37,17 +37,17 @@ function mergeAgentInstructions(existing) {
 }
 
 function registerAgentSetup(context) {
-    context.subscriptions.push(vscode.commands.registerCommand('inazumaPwsh.setupAgentInstructions', async () => {
+    context.subscriptions.push(vscode.commands.registerCommand('agentGuardians.context.setupAgentInstructions', async () => {
         const roots = vscode.workspace.workspaceFolders?.filter(folder => folder.uri.scheme === 'file') ?? [];
         if (roots.length === 0) {
-            vscode.window.showInformationMessage('Open a local workspace before setting up ContextTrim agent instructions.');
+            vscode.window.showInformationMessage('Open a local workspace before setting up Context Guard agent instructions.');
             return;
         }
         let rootFolder = roots[0];
         if (roots.length > 1) {
             const pickedRoot = await vscode.window.showQuickPick(
                 roots.map(folder => ({ label: folder.name, description: folder.uri.fsPath, folder })),
-                { title: 'ContextTrim: Select Workspace Folder', placeHolder: 'Choose where ContextTrim should add agent instructions' }
+                { title: 'Context Guard: Select Workspace Folder', placeHolder: 'Choose where Context Guard should add agent instructions' }
             );
             if (!pickedRoot) return;
             rootFolder = pickedRoot.folder;
@@ -56,7 +56,7 @@ function registerAgentSetup(context) {
             { label: 'GitHub Copilot', targets: ['.github/copilot-instructions.md'] },
             { label: 'Claude Code', targets: ['CLAUDE.md'] },
             { label: 'Copilot + Claude Code', targets: ['.github/copilot-instructions.md', 'CLAUDE.md'] }
-        ], { title: 'ContextTrim: Setup Agent Instructions', placeHolder: 'Choose which agent instruction files ContextTrim should update' });
+        ], { title: 'Context Guard: Setup Agent Instructions', placeHolder: 'Choose which agent instruction files Context Guard should update' });
         if (!selected) return;
         const pending = [];
         for (const relativePath of selected.targets) {
@@ -69,11 +69,11 @@ function registerAgentSetup(context) {
             if (updated !== existing) pending.push({ filePath, relativePath, updated });
         }
         if (pending.length === 0) {
-            vscode.window.showInformationMessage('ContextTrim routing rules are already configured in the selected workspace.');
+            vscode.window.showInformationMessage('Context Guard routing rules are already configured in the selected workspace.');
             return;
         }
         const confirmation = await vscode.window.showInformationMessage(
-            `Add a marked ContextTrim routing section to ${pending.map(item => item.relativePath).join(' and ')} in ${rootFolder.name}? Existing content will be preserved.`,
+            `Add a marked Context Guard routing section to ${pending.map(item => item.relativePath).join(' and ')} in ${rootFolder.name}? Existing content will be preserved.`,
             { modal: true },
             'Add Rules'
         );
@@ -82,7 +82,7 @@ function registerAgentSetup(context) {
             await mkdir(path.dirname(item.filePath), { recursive: true });
             await writeFile(item.filePath, item.updated, 'utf8');
         }
-        vscode.window.showInformationMessage(`ContextTrim routing rules were added to ${pending.length} file${pending.length === 1 ? '' : 's'} in ${rootFolder.name}.`);
+        vscode.window.showInformationMessage(`Context Guard routing rules were added to ${pending.length} file${pending.length === 1 ? '' : 's'} in ${rootFolder.name}.`);
     }));
 }
 
@@ -136,10 +136,10 @@ function formatBytes(bytes) {
 
 function registerExecutionGate(context, changes, restartServer) {
     const statePath = path.join(os.tmpdir(), 'inazuma-pwsh-logs', 'execution-gate.json');
-    const item = vscode.window.createStatusBarItem('inazumaPwsh.executionGate', vscode.StatusBarAlignment.Right, 1);
-    item.name = 'ContextTrim execution gate';
-    item.command = 'inazumaPwsh.selectExecutionGateMode';
-    const configuration = () => vscode.workspace.getConfiguration('inazumaPwsh');
+    const item = vscode.window.createStatusBarItem('agentGuardians.context.executionGate', vscode.StatusBarAlignment.Right, 1);
+    item.name = 'Context Guard execution gate';
+    item.command = 'agentGuardians.context.selectExecutionGateMode';
+    const configuration = () => vscode.workspace.getConfiguration('agentGuardians.context');
     let wasTripped = false;
     const refresh = async () => {
         const enabled = configuration().get('executionGuard.enabled', true);
@@ -153,56 +153,56 @@ function registerExecutionGate(context, changes, restartServer) {
             : tripped ? '$(debug-breakpoint-log)'
             : '$(shield)';
         item.tooltip = tripped
-            ? 'ContextTrim stopped a repeated-failure loop. Click to change mode or use Reset Execution Gate.'
-            : `ContextTrim execution gate mode: ${mode}. Click to change the workspace mode.`;
+            ? 'Context Guard stopped a repeated-failure loop. Click to change mode or use Reset Execution Gate.'
+            : `Context Guard execution gate mode: ${mode}. Click to change the workspace mode.`;
         if (tripped && !wasTripped) {
-            vscode.window.showWarningMessage('ContextTrim blocked a repeated build or test failure. Inspect the latest cause before retrying or resetting the gate.');
+            vscode.window.showWarningMessage('Context Guard blocked a repeated build or test failure. Inspect the latest cause before retrying or resetting the gate.');
         }
         wasTripped = tripped;
-        item.show();
+        if (!process.env.AGENT_GUARDIANS_UNIFIED_STATUS) item.show();
     };
     watchFile(statePath, { interval: 1000 }, refresh);
     refresh();
     context.subscriptions.push(
         item,
         { dispose: () => unwatchFile(statePath, refresh) },
-        vscode.commands.registerCommand('inazumaPwsh.selectExecutionGateMode', async () => {
+        vscode.commands.registerCommand('agentGuardians.context.selectExecutionGateMode', async () => {
             const selected = await vscode.window.showQuickPick([
                 { label: 'manual', description: 'Keep normal test execution; repeat-failure breaker remains active' },
                 { label: 'incremental', description: 'Block unscoped full tests; use affected or specific tests' },
                 { label: 'milestone', description: 'Allow the full regression suite' }
-            ], { title: 'ContextTrim execution gate mode', placeHolder: 'Choose the workspace mode' });
+            ], { title: 'Context Guard execution gate mode', placeHolder: 'Choose the workspace mode' });
             if (!selected) return;
             await configuration().update('executionGuard.mode', selected.label, vscode.ConfigurationTarget.Workspace);
             changes.fire();
             await refresh();
         }),
-        vscode.commands.registerCommand('inazumaPwsh.resetExecutionGate', async () => {
+        vscode.commands.registerCommand('agentGuardians.context.resetExecutionGate', async () => {
             restartServer();
             changes.fire();
             await refresh();
-            vscode.window.showInformationMessage('ContextTrim execution gate reset requested. The next server definition will start with empty failure history.');
+            vscode.window.showInformationMessage('Context Guard execution gate reset requested. The next server definition will start with empty failure history.');
         }),
         vscode.workspace.onDidChangeConfiguration(event => {
-            if (event.affectsConfiguration('inazumaPwsh.executionGuard')) refresh();
+            if (event.affectsConfiguration('agentGuardians.context.executionGuard')) refresh();
         }));
 }
 
 function registerSavings(context) {
     const usagePath = path.join(os.tmpdir(), 'inazuma-pwsh-logs', 'usage.jsonl');
-    const item = vscode.window.createStatusBarItem('inazumaPwsh.savings', vscode.StatusBarAlignment.Right, 0);
-    item.name = 'ContextTrim savings';
-    item.command = 'inazumaPwsh.showSavings';
+    const item = vscode.window.createStatusBarItem('agentGuardians.context.savings', vscode.StatusBarAlignment.Right, 0);
+    item.name = 'Context Guard savings';
+    item.command = 'agentGuardians.context.showSavings';
     let summary = summarizeUsage('');
     const sinceText = () => summary.since ? ` since ${new Date(summary.since).toLocaleString()}` : '';
     const refresh = async () => {
         let text = '';
         try { text = await readFile(usagePath, 'utf8'); } catch { }
         summary = summarizeUsage(text);
-        if (summary.total.calls === 0) { item.hide(); return; }
+        if (summary.total.calls === 0 || process.env.AGENT_GUARDIANS_UNIFIED_STATUS) { item.hide(); return; }
         const savings = summary.total.sourceBytes > 0 ? `${savedPercent(summary.total)}% saved | ` : '';
         item.text = `$(zap) ${savings}${summary.total.calls} calls`;
-        item.tooltip = `ContextTrim recorded ${summary.total.calls} tool calls${sinceText()}. For calls with measured savings, it read ${formatBytes(summary.total.sourceBytes)} and returned ${formatBytes(summary.total.responseBytes)}. Click for the breakdown.`;
+        item.tooltip = `Context Guard recorded ${summary.total.calls} tool calls${sinceText()}. For calls with measured savings, it read ${formatBytes(summary.total.sourceBytes)} and returned ${formatBytes(summary.total.responseBytes)}. Click for the breakdown.`;
         item.show();
     };
     watchFile(usagePath, { interval: 2000 }, refresh);
@@ -210,10 +210,10 @@ function registerSavings(context) {
     context.subscriptions.push(
         item,
         { dispose: () => unwatchFile(usagePath, refresh) },
-        vscode.commands.registerCommand('inazumaPwsh.showSavings', async () => {
+        vscode.commands.registerCommand('agentGuardians.context.showSavings', async () => {
             await refresh();
             if (summary.total.calls === 0) {
-                vscode.window.showInformationMessage('ContextTrim has not recorded any tool calls yet.');
+                vscode.window.showInformationMessage('Context Guard has not recorded any tool calls yet.');
                 return;
             }
             const toPick = (label, row) => ({
@@ -225,7 +225,7 @@ function registerSavings(context) {
             });
             await vscode.window.showQuickPick(
                 [toPick('Total', summary.total), ...summary.rows.map(row => toPick(row.tool, row))],
-                { title: `ContextTrim savings${sinceText()}`, placeHolder: 'Size of the files and logs each tool read, compared with the size of its response' });
+                { title: `Context Guard savings${sinceText()}`, placeHolder: 'Size of the files and logs each tool read, compared with the size of its response' });
         }));
 }
 
@@ -237,7 +237,7 @@ function activate(context) {
         onDidChangeMcpServerDefinitions: changes.event,
         provideMcpServerDefinitions() {
             if (!executable) return [];
-            const config = vscode.workspace.getConfiguration('inazumaPwsh');
+            const config = vscode.workspace.getConfiguration('agentGuardians.context');
             const pwshPath = config.get('pwshPath', '').trim();
             const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri;
             const environment = {
@@ -252,7 +252,7 @@ function activate(context) {
             if (pwshPath) environment.INAZUMA_PWSH_PATH = pwshPath;
             if (workspaceRoot?.scheme === 'file') environment.ZUMA_WORKSPACE_ROOT = workspaceRoot.fsPath;
             const definition = new vscode.McpStdioServerDefinition(
-                'ContextTrim', executable, ['--parent-pid', String(process.pid)], Object.keys(environment).length ? environment : undefined, version);
+                'Context Guard', executable, ['--parent-pid', String(process.pid)], Object.keys(environment).length ? environment : undefined, version);
             definition.cwd = vscode.Uri.file(path.dirname(executable));
             return [definition];
         },
@@ -264,10 +264,10 @@ function activate(context) {
         }
     };
     context.subscriptions.push(
-        vscode.lm.registerMcpServerDefinitionProvider('inazuma-pwsh.server', provider),
+        vscode.lm.registerMcpServerDefinitionProvider('agent-guardians.context', provider),
         changes,
         vscode.workspace.onDidChangeConfiguration(event => {
-            if (event.affectsConfiguration('inazumaPwsh.pwshPath') || event.affectsConfiguration('inazumaPwsh.executionGuard') || event.affectsConfiguration('inazumaPwsh.handoff')) changes.fire();
+            if (event.affectsConfiguration('agentGuardians.context.pwshPath') || event.affectsConfiguration('agentGuardians.context.executionGuard') || event.affectsConfiguration('agentGuardians.context.handoff')) changes.fire();
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(() => changes.fire()));
     registerAgentSetup(context);

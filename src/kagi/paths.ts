@@ -7,21 +7,21 @@ function isContained(root: string, candidate: string): boolean {
 }
 
 export function resolveWorkspacePath(workspaceRoot: string, workspacePath: string): string {
-  if (!workspacePath || workspacePath.includes("\0")) throw new Error("Kagi path must be a non-empty workspace-relative path.");
-  if (isAbsolute(workspacePath)) throw new Error(`Kagi path is outside workspace: ${workspacePath}`);
+  if (!workspacePath || workspacePath.includes("\0")) throw new Error("Secret Guard path must be a non-empty workspace-relative path.");
+  if (isAbsolute(workspacePath)) throw new Error(`Secret Guard path is outside workspace: ${workspacePath}`);
 
   const root = resolve(workspaceRoot);
   const candidate = resolve(root, workspacePath);
-  if (!isContained(root, candidate)) throw new Error(`Kagi path is outside workspace: ${workspacePath}`);
+  if (!isContained(root, candidate)) throw new Error(`Secret Guard path is outside workspace: ${workspacePath}`);
 
   let existing = candidate;
   while (!existsSync(existing) && existing !== dirname(existing)) existing = dirname(existing);
   const realRoot = realpathSync(root);
   const realExisting = realpathSync(existing);
-  if (!isContained(realRoot, realExisting)) throw new Error(`Kagi path resolves outside workspace: ${workspacePath}`);
+  if (!isContained(realRoot, realExisting)) throw new Error(`Secret Guard path resolves outside workspace: ${workspacePath}`);
   if (existsSync(candidate)) {
     const realCandidate = realpathSync(candidate);
-    if (!isContained(realRoot, realCandidate)) throw new Error(`Kagi path resolves outside workspace: ${workspacePath}`);
+    if (!isContained(realRoot, realCandidate)) throw new Error(`Secret Guard path resolves outside workspace: ${workspacePath}`);
   }
   return candidate;
 }

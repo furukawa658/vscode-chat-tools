@@ -1,7 +1,7 @@
 {
   "name": "shintoghi",
-  "displayName": "AGENT GUARD - Shintoghi",
-  "description": "One-install guard for AI coding agents: structural drift, repeated failures, context bloat, reasoning loops, and bounded multi-model review.",
+  "displayName": "Agent Guardians",
+  "description": "Five safety guards for AI coding agents: secrets, code, context, reasoning, and decisions.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -19,178 +19,487 @@
   "keywords": [
     "ai-agent",
     "ai-coding",
-    "circuit-breaker",
+    "security",
+    "secret-detection",
     "code-review",
     "context-compression",
-    "copilot-agent",
+    "reasoning",
+    "decision-review",
     "mcp",
-    "multi-model",
-    "reasoning-loop",
-    "structural-analysis"
+    "copilot-agent"
   ],
-  "version": "1.0.0",
-  "extensionKind": ["workspace"],
+  "version": "2.0.0",
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
-    }
+    },
+    "virtualWorkspaces": false
   },
   "activationEvents": [
     "onStartupFinished",
-    "onMcpServerDefinitionProvider:inazuma-pwsh.server",
-    "onMcpServerDefinitionProvider:think-xray.local",
-    "onMcpServerDefinitionProvider:hyogi.local"
+    "onMcpServerDefinitionProvider:agent-guardians.code",
+    "onMcpServerDefinitionProvider:agent-guardians.context",
+    "onMcpServerDefinitionProvider:agent-guardians.secret",
+    "onMcpServerDefinitionProvider:agent-guardians.reasoning",
+    "onMcpServerDefinitionProvider:agent-guardians.decision"
   ],
   "contributes": {
     "mcpServerDefinitionProviders": [
       {
-        "id": "shunsukef.shintoghi",
-        "label": "Shintoghi Structural Guard"
+        "id": "agent-guardians.code",
+        "label": "Agent Guardians: Code Guard"
       },
       {
-        "id": "inazuma-pwsh.server",
-        "label": "ContextTrim"
+        "id": "agent-guardians.context",
+        "label": "Agent Guardians: Context Guard"
       },
       {
-        "id": "think-xray.local",
-        "label": "THINK-X-RAY"
+        "id": "agent-guardians.secret",
+        "label": "Agent Guardians: Secret Guard"
       },
       {
-        "id": "hyogi.local",
-        "label": "Hyogi AI Council"
+        "id": "agent-guardians.reasoning",
+        "label": "Agent Guardians: Reasoning Guard"
+      },
+      {
+        "id": "agent-guardians.decision",
+        "label": "Agent Guardians: Decision Guard"
       }
     ],
     "commands": [
       {
-        "command": "shintoghi.scanDocument",
-        "title": "Shintoghi: Scan Current File"
+        "command": "agentGuardians.showStatus",
+        "title": "Agent Guardians: Show Status"
       },
       {
-        "command": "shintoghi.scanFolder",
-        "title": "Shintoghi: Scan Workspace"
+        "command": "agentGuardians.code.scanDocument",
+        "title": "Code Guard: Scan Current File"
       },
       {
-        "command": "shintoghi.copyLastResult",
-        "title": "Shintoghi: Copy Last Verdict JSON"
+        "command": "agentGuardians.code.scanFolder",
+        "title": "Code Guard: Scan Workspace"
       },
       {
-        "command": "shintoghi.toggleEnabled",
-        "title": "Shintoghi: Toggle Automatic Scanning"
+        "command": "agentGuardians.code.copyLastResult",
+        "title": "Code Guard: Copy Last Verdict JSON"
       },
       {
-        "command": "inazumaPwsh.setupAgentInstructions",
-        "title": "ContextTrim: Setup Agent Instructions"
+        "command": "agentGuardians.code.toggleEnabled",
+        "title": "Code Guard: Toggle Automatic Scanning"
       },
       {
-        "command": "inazumaPwsh.showSavings",
-        "title": "ContextTrim: Show Savings"
+        "command": "agentGuardians.secret.toggleGhostMask",
+        "title": "Secret Guard: Toggle Editor Ghost Masking"
       },
       {
-        "command": "inazumaPwsh.selectExecutionGateMode",
-        "title": "ContextTrim: Select Execution Gate Mode"
+        "command": "agentGuardians.secret.auditWorkspace",
+        "title": "Secret Guard: Audit Workspace"
       },
       {
-        "command": "inazumaPwsh.resetExecutionGate",
-        "title": "ContextTrim: Reset Execution Gate"
+        "command": "agentGuardians.secret.purgeVault",
+        "title": "Secret Guard: Purge Local Vault"
       },
       {
-        "command": "thinkXray.scan",
-        "title": "THINK-X-RAY: Scan Cognitive Trace"
+        "command": "agentGuardians.context.setupAgentInstructions",
+        "title": "Context Guard: Setup Agent Instructions"
       },
       {
-        "command": "thinkXray.checkpoint",
-        "title": "THINK-X-RAY: Insert Recovery Checkpoint"
+        "command": "agentGuardians.context.showSavings",
+        "title": "Context Guard: Show Savings"
       },
       {
-        "command": "thinkXray.copyAiReport",
-        "title": "THINK-X-RAY: Copy AI Report"
+        "command": "agentGuardians.context.selectExecutionGateMode",
+        "title": "Context Guard: Select Execution Gate Mode"
       },
       {
-        "command": "thinkXray.copyMcpConfig",
-        "title": "THINK-X-RAY: Copy MCP Configuration"
+        "command": "agentGuardians.context.resetExecutionGate",
+        "title": "Context Guard: Reset Execution Gate"
       },
       {
-        "command": "hyogi.openMonitor",
-        "title": "Hyogi: Open Council Monitor"
+        "command": "agentGuardians.reasoning.scan",
+        "title": "Reasoning Guard: Scan Cognitive Trace"
       },
       {
-        "command": "hyogi.initRules",
-        "title": "Hyogi: Initialize Autonomous Council Rules"
+        "command": "agentGuardians.reasoning.checkpoint",
+        "title": "Reasoning Guard: Insert Recovery Checkpoint"
+      },
+      {
+        "command": "agentGuardians.reasoning.copyAiReport",
+        "title": "Reasoning Guard: Copy AI Report"
+      },
+      {
+        "command": "agentGuardians.reasoning.copyMcpConfig",
+        "title": "Reasoning Guard: Copy MCP Configuration"
+      },
+      {
+        "command": "agentGuardians.decision.openMonitor",
+        "title": "Decision Guard: Open Council Monitor"
+      },
+      {
+        "command": "agentGuardians.decision.initRules",
+        "title": "Decision Guard: Initialize Review Rules"
       }
     ],
     "languageModelTools": [
       {
-        "name": "thinkx_anchor",
-        "toolReferenceName": "thinkx_anchor",
-        "displayName": "THINK-X-RAY: Anchor Task",
+        "name": "reasoning_anchor",
+        "toolReferenceName": "reasoning_anchor",
+        "displayName": "Reasoning Guard: Anchor Task",
         "modelDescription": "Lock the task goal, kind, allowed paths, and invariants before editing.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["goal", "taskKind", "allowedPaths"], "properties": { "goal": { "type": "string" }, "taskKind": { "type": "string", "enum": ["fix", "feature", "refactor", "docs", "chore"] }, "allowedPaths": { "type": "array", "items": { "type": "string" } }, "invariants": { "type": "array", "items": { "type": "string" } } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "goal",
+            "taskKind",
+            "allowedPaths"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string"
+            },
+            "taskKind": {
+              "type": "string",
+              "enum": [
+                "fix",
+                "feature",
+                "refactor",
+                "docs",
+                "chore"
+              ]
+            },
+            "allowedPaths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "invariants": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
       },
       {
-        "name": "thinkx_hypothesize",
-        "toolReferenceName": "thinkx_hypothesize",
-        "displayName": "THINK-X-RAY: Register Hypothesis",
+        "name": "reasoning_hypothesize",
+        "toolReferenceName": "reasoning_hypothesize",
+        "displayName": "Reasoning Guard: Register Hypothesis",
         "modelDescription": "Register a falsifiable hypothesis, verification plan, and fallback before a bug fix.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["statement", "verificationPlan", "fallbackPlan"], "properties": { "statement": { "type": "string" }, "verificationPlan": { "type": "string" }, "fallbackPlan": { "type": "string" } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "statement",
+            "verificationPlan",
+            "fallbackPlan"
+          ],
+          "properties": {
+            "statement": {
+              "type": "string"
+            },
+            "verificationPlan": {
+              "type": "string"
+            },
+            "fallbackPlan": {
+              "type": "string"
+            }
+          }
+        }
       },
       {
-        "name": "thinkx_record_event",
-        "toolReferenceName": "thinkx_record_event",
-        "displayName": "THINK-X-RAY: Record Trace Event",
+        "name": "reasoning_record_event",
+        "toolReferenceName": "reasoning_record_event",
+        "displayName": "Reasoning Guard: Record Trace Event",
         "modelDescription": "Record an edit or execution event and return the latest metacognitive scan.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["eventType"], "properties": { "eventType": { "type": "string", "enum": ["edit", "execution"] }, "filePath": { "type": "string" }, "lineStart": { "type": "number" }, "lineEnd": { "type": "number" }, "contentSnippet": { "type": "string" }, "hadPriorRead": { "type": "boolean" }, "isNewFile": { "type": "boolean" }, "command": { "type": "string" }, "exitCode": { "type": "number" }, "errorOutput": { "type": "string" } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "eventType"
+          ],
+          "properties": {
+            "eventType": {
+              "type": "string",
+              "enum": [
+                "edit",
+                "execution"
+              ]
+            },
+            "filePath": {
+              "type": "string"
+            },
+            "lineStart": {
+              "type": "number"
+            },
+            "lineEnd": {
+              "type": "number"
+            },
+            "contentSnippet": {
+              "type": "string"
+            },
+            "hadPriorRead": {
+              "type": "boolean"
+            },
+            "isNewFile": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "exitCode": {
+              "type": "number"
+            },
+            "errorOutput": {
+              "type": "string"
+            }
+          }
+        }
       },
       {
-        "name": "thinkx_scan",
-        "toolReferenceName": "thinkx_scan",
-        "displayName": "THINK-X-RAY: Scan Cognitive Trace",
+        "name": "reasoning_scan",
+        "toolReferenceName": "reasoning_scan",
+        "displayName": "Reasoning Guard: Scan Cognitive Trace",
         "modelDescription": "Scan recent edits, executions, hypotheses, and the task anchor for THINK-001 through THINK-006.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "properties": {} }
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
       },
       {
-        "name": "thinkx_checkpoint",
-        "toolReferenceName": "thinkx_checkpoint",
-        "displayName": "THINK-X-RAY: Record Checkpoint",
+        "name": "reasoning_checkpoint",
+        "toolReferenceName": "reasoning_checkpoint",
+        "displayName": "Reasoning Guard: Record Checkpoint",
         "modelDescription": "Persist verified progress, rejected hypotheses, and remaining risks.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["progressSummary"], "properties": { "progressSummary": { "type": "string" }, "rejectedHypotheses": { "type": "array", "items": { "type": "string" } }, "remainingRisks": { "type": "array", "items": { "type": "string" } } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "progressSummary"
+          ],
+          "properties": {
+            "progressSummary": {
+              "type": "string"
+            },
+            "rejectedHypotheses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "remainingRisks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
       },
       {
-        "name": "convene_ai_council",
-        "toolReferenceName": "convene_ai_council",
-        "displayName": "Hyogi: Convene AI Council",
+        "name": "decision_review",
+        "toolReferenceName": "decision_review",
+        "displayName": "Decision Guard: Review Decision",
         "modelDescription": "Call instead of a third failed fix, or when a significant architecture or specification decision blocks implementation.",
         "canBeReferencedInPrompt": true,
-        "inputSchema": { "type": "object", "required": ["stuckReason", "attemptedOrOptions"], "properties": { "stuckReason": { "type": "string" }, "attemptedOrOptions": { "type": "string" }, "relevantCode": { "type": "string" } } }
+        "inputSchema": {
+          "type": "object",
+          "required": [
+            "stuckReason",
+            "attemptedOrOptions"
+          ],
+          "properties": {
+            "stuckReason": {
+              "type": "string"
+            },
+            "attemptedOrOptions": {
+              "type": "string"
+            },
+            "relevantCode": {
+              "type": "string"
+            }
+          }
+        }
       }
     ],
     "configuration": {
-      "title": "AGENT GUARD - Shintoghi",
+      "title": "Agent Guardians",
       "properties": {
-        "shintoghi.enabled": { "type": "boolean", "default": true, "description": "Scan saved source files for structural outliers." },
-        "shintoghi.targetExtensions": { "type": "array", "items": { "type": "string" }, "default": ["ts", "tsx", "cs", "rs", "py", "go"], "description": "File extensions monitored by Shintoghi." },
-        "shintoghi.minReferenceFiles": { "type": "integer", "default": 3, "minimum": 1, "description": "Minimum sibling files required before a verdict is produced." },
-        "shintoghi.alpha": { "type": "number", "default": 0.05, "minimum": 0.01, "maximum": 0.49, "description": "Conformal significance level. Lower values report fewer statistical outliers." },
-        "shintoghi.rankK": { "type": "integer", "default": 3, "minimum": 1, "maximum": 16, "description": "Rank of the low-rank SVD reference subspace." },
-        "shintoghi.enableSubagentExplanation": { "type": "boolean", "default": false, "description": "Ask a Copilot language model to explain only confirmed structural outliers." },
-        "shintoghi.maxReferenceFiles": { "type": "integer", "default": 40, "minimum": 1, "description": "Maximum sibling files read for one document." },
-        "shintoghi.maxFileBytes": { "type": "integer", "default": 200000, "minimum": 1000, "description": "Maximum bytes read from one unopened sibling file." },
-        "shintoghi.maxFolderScanFiles": { "type": "integer", "default": 200, "minimum": 1, "description": "Maximum files checked by the workspace scan command." },
-        "inazumaPwsh.pwshPath": { "type": "string", "default": "", "scope": "machine", "description": "Absolute path to pwsh. Leave empty to search PATH and standard locations." },
-        "inazumaPwsh.executionGuard.enabled": { "type": "boolean", "default": true, "scope": "resource", "description": "Enable ContextTrim repeated-failure and test execution policy checks." },
-        "inazumaPwsh.handoff.enabled": { "type": "boolean", "default": false, "scope": "resource", "description": "Allow ContextTrim to summarize an explicitly selected local chat session for handoff." },
-        "inazumaPwsh.executionGuard.mode": { "type": "string", "enum": ["manual", "incremental", "milestone"], "default": "manual", "scope": "resource", "description": "ContextTrim execution policy for the active workspace." },
-        "inazumaPwsh.executionGuard.repeatFailureThreshold": { "type": "integer", "minimum": 2, "maximum": 10, "default": 3, "scope": "resource", "description": "Identical failures with the same command and Git diff before the circuit breaker trips." },
-        "inazumaPwsh.executionGuard.historySeconds": { "type": "integer", "minimum": 10, "maximum": 3600, "default": 120, "scope": "resource", "description": "Retention window for repeat-failure detection." },
-        "inazumaPwsh.executionGuard.skipRedPhase": { "type": "boolean", "default": false, "scope": "resource", "description": "Block execution when only test files changed until an implementation change or explicit reset." },
-        "thinkXray.enabled": { "type": "boolean", "default": true, "scope": "resource", "description": "Enable THINK-X-RAY diagnostics and cognitive trace capture." },
-        "thinkXray.autoCapture": { "type": "boolean", "default": true, "scope": "resource", "description": "Record file saves and terminal shell executions into the local .xray ledger." },
-        "hyogi.autoExportAdr": { "type": "boolean", "default": false, "scope": "resource", "description": "Automatically export council decisions and transcripts as ADR files." },
-        "hyogi.adrDirectory": { "type": "string", "default": "docs/adr", "scope": "resource", "description": "Workspace-relative directory for exported ADR files." }
+        "agentGuardians.code.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Scan saved source files for structural outliers."
+        },
+        "agentGuardians.code.targetExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "ts",
+            "tsx",
+            "cs",
+            "rs",
+            "py",
+            "go"
+          ],
+          "description": "File extensions monitored by Code Guard."
+        },
+        "agentGuardians.code.minReferenceFiles": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 1,
+          "description": "Minimum sibling files required before a verdict is produced."
+        },
+        "agentGuardians.code.alpha": {
+          "type": "number",
+          "default": 0.05,
+          "minimum": 0.01,
+          "maximum": 0.49,
+          "description": "Conformal significance level. Lower values report fewer statistical outliers."
+        },
+        "agentGuardians.code.rankK": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 16,
+          "description": "Rank of the low-rank SVD reference subspace."
+        },
+        "agentGuardians.code.enableSubagentExplanation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Ask a Copilot language model to explain only confirmed structural outliers."
+        },
+        "agentGuardians.code.maxReferenceFiles": {
+          "type": "integer",
+          "default": 40,
+          "minimum": 1,
+          "description": "Maximum sibling files read for one document."
+        },
+        "agentGuardians.code.maxFileBytes": {
+          "type": "integer",
+          "default": 200000,
+          "minimum": 1000,
+          "description": "Maximum bytes read from one unopened sibling file."
+        },
+        "agentGuardians.code.maxFolderScanFiles": {
+          "type": "integer",
+          "default": 200,
+          "minimum": 1,
+          "description": "Maximum files checked by the workspace scan command."
+        },
+        "agentGuardians.context.pwshPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to pwsh. Leave empty to search PATH and standard locations."
+        },
+        "agentGuardians.context.executionGuard.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Enable Context Guard repeated-failure and test execution policy checks."
+        },
+        "agentGuardians.context.handoff.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Allow Context Guard to summarize an explicitly selected local chat session for handoff."
+        },
+        "agentGuardians.context.executionGuard.mode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "incremental",
+            "milestone"
+          ],
+          "default": "manual",
+          "scope": "resource",
+          "description": "Context Guard execution policy for the active workspace."
+        },
+        "agentGuardians.context.executionGuard.repeatFailureThreshold": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10,
+          "default": 3,
+          "scope": "resource",
+          "description": "Identical failures with the same command and Git diff before the circuit breaker trips."
+        },
+        "agentGuardians.context.executionGuard.historySeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600,
+          "default": 120,
+          "scope": "resource",
+          "description": "Retention window for repeat-failure detection."
+        },
+        "agentGuardians.context.executionGuard.skipRedPhase": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Block execution when only test files changed until an implementation change or explicit reset."
+        },
+        "agentGuardians.reasoning.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Enable Reasoning Guard diagnostics and cognitive trace capture."
+        },
+        "agentGuardians.reasoning.autoCapture": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Record file saves and terminal shell executions into the local .xray ledger."
+        },
+        "agentGuardians.decision.autoExportAdr": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Automatically export council decisions and transcripts as ADR files."
+        },
+        "agentGuardians.decision.adrDirectory": {
+          "type": "string",
+          "default": "docs/adr",
+          "scope": "resource",
+          "description": "Workspace-relative directory for exported ADR files."
+        },
+        "agentGuardians.secret.commandExecution.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Allow Secret Guard command execution. The executable must also match the allowlist."
+        },
+        "agentGuardians.secret.commandExecution.allowlist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "description": "Exact executable names or absolute paths that Secret Guard may start without a shell."
+        },
+        "agentGuardians.secret.commandExecution.timeoutMs": {
+          "type": "integer",
+          "default": 30000,
+          "minimum": 1000,
+          "maximum": 120000,
+          "scope": "resource",
+          "description": "Maximum execution time for one allowlisted Secret Guard command."
+        },
+        "agentGuardians.secret.audit.maxFiles": {
+          "type": "integer",
+          "default": 2000,
+          "minimum": 1,
+          "maximum": 20000,
+          "scope": "resource",
+          "description": "Maximum files inspected by one Secret Guard workspace audit."
+        }
       }
     }
   },
