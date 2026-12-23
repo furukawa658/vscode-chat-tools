@@ -109,8 +109,20 @@ describe("Agent Guardians package contract", () => {
     expect(publish).toContain("for target in win32-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64");
     expect(publish).toContain("verify-agent-guard-vsix.mjs");
     expect(publish).toContain("retired-standalone");
+    expect(publish).toContain("publish-prebuilt");
+    expect(publish).toContain("artifact_run_id");
+    expect(publish).toContain("run-id: ${{ inputs.artifact_run_id }}");
+    expect(publish).toContain("Build Agent Guardians TypeScript bundle");
+    expect(publish).toContain("Test Agent Guardians package");
+    expect(publish).toContain("tests/shintoghi-agent-guard-package.test.ts");
+    expect(publish).toContain("tests/shintoghi-agent-guard-activation.test.ts");
+    expect(publish).toContain("tests/shintoghi-runtime.test.ts");
+    expect(publish).toContain("inputs.extension != 'publish-prebuilt'");
     const retirementSkips = publish.match(/if: \$\{\{ inputs\.extension != 'retired-standalone' \}\}/g) ?? [];
-    expect(retirementSkips.length).toBeGreaterThanOrEqual(8);
+    expect(retirementSkips.length).toBeGreaterThanOrEqual(3);
+    expect(publish).toContain("if: ${{ (inputs.extension == 'shintoghi' || inputs.extension == 'publish-prebuilt' || inputs.extension == 'all') }}");
+    expect(publish).toContain("if: ${{ (inputs.extension == 'ja-biz-lint' || inputs.extension == 'all') }}");
+    expect(publish).toContain("if: ${{ (inputs.extension == 'fastmd' || inputs.extension == 'all') }}");
     for (const extensionId of [
       "ShunsukeF.kagi-secret-guard",
       "ShunsukeF.inazuma-pwsh",

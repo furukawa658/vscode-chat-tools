@@ -27,6 +27,12 @@ on:
           - editor-pack
           - pack
           - retired-standalone
+          - publish-prebuilt
+      artifact_run_id:
+        description: Workflow run ID containing verified Shintoghi build artifacts
+        required: false
+        default: ''
+        type: string
 jobs:
   build-shintoghi:
     if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
@@ -164,6 +170,14 @@ jobs:
           path: extensions/shintoghi/bin
           merge-multiple: true
       - uses: actions/download-artifact@v4
+        if: ${{ inputs.extension == 'publish-prebuilt' && inputs.artifact_run_id != '' }}
+        with:
+          pattern: shintoghi-binary-*
+          path: extensions/shintoghi/bin
+          merge-multiple: true
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
         if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
         with:
           pattern: ja-biz-lint-binary-*
@@ -176,7 +190,7 @@ jobs:
           path: extensions/mem-presser/bin
           merge-multiple: true
       - run: chmod +x extensions/shintoghi/bin/shintoghi-linux-* extensions/shintoghi/bin/shintoghi-darwin-*
-        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' || inputs.extension == 'publish-prebuilt' }}
       - run: chmod +x extensions/ja-biz-lint/bin/ja-biz-lint-linux-* extensions/ja-biz-lint/bin/ja-biz-lint-darwin-*
         if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
       - uses: oven-sh/setup-bun@v2
@@ -188,17 +202,28 @@ jobs:
         if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun install --frozen-lockfile
       - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ (inputs.extension == 'shintoghi' || inputs.extension == 'publish-prebuilt' || inputs.extension == 'all') }}
       - run: cargo test --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ (inputs.extension == 'ja-biz-lint' || inputs.extension == 'all') }}
       - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ (inputs.extension == 'fastmd' || inputs.extension == 'all') }}
       - run: bun run build
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ inputs.extension != 'retired-standalone' && inputs.extension != 'publish-prebuilt' }}
+      - name: Build Agent Guardians TypeScript bundle
+        if: ${{ inputs.extension == 'publish-prebuilt' }}
+        run: |
+          node_modules/.bin/esbuild src/shintoghi/extension-rust.ts --bundle --platform=node --format=cjs --external:vscode --outfile=extensions/shintoghi/dist/extension.js --minify
+          node_modules/.bin/esbuild src/kagi/mcp-server.ts --bundle --platform=node --format=cjs --outfile=extensions/shintoghi/dist/secret-guard-mcp-server.js --minify
       - run: bun test
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ inputs.extension != 'retired-standalone' && inputs.extension != 'publish-prebuilt' }}
+      - name: Test Agent Guardians package
+        if: ${{ inputs.extension == 'publish-prebuilt' }}
+        run: |
+          bun test tests/shintoghi-agent-guard-package.test.ts
+          bun test tests/shintoghi-agent-guard-activation.test.ts
+          bun test tests/shintoghi-runtime.test.ts
       - name: Verify native package contents
-        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' || inputs.extension == 'publish-prebuilt' }}
         run: |
           test -x extensions/shintoghi/bin/shintoghi-linux-x64
           test -x extensions/shintoghi/bin/shintoghi-linux-arm64
@@ -233,6 +258,8 @@ jobs:
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
             targets="tsugi ne-memory eien makaseru shintoghi yubisashi zod-xray shitatame chizu ja-biz-lint fastmd waza mem-presser block-move teraterm-mcp editor-pack pack"
+          elif [ "$TARGET_EXTENSION" = "publish-prebuilt" ]; then
+            targets="shintoghi"
           else
             targets="$TARGET_EXTENSION"
           fi
@@ -315,7 +342,7 @@ jobs:
             fi
           done
       - name: Unpublish retired standalone Agent Guard extensions
-        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' || inputs.extension == 'retired-standalone' }}
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' || inputs.extension == 'retired-standalone' || inputs.extension == 'publish-prebuilt' }}
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
