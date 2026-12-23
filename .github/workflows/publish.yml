@@ -251,7 +251,7 @@ jobs:
                 cp "$binary_stash/$binary" extensions/shintoghi/bin/
                 node scripts/stage-agent-guard-runtime.mjs "$target"
                 chmod +x extensions/shintoghi/bin/shintoghi-* 2>/dev/null || true
-                vsix_path="$PWD/tmp/agent-guard-vsix/shintoghi-1.0.0-$target.vsix"
+                vsix_path="$PWD/tmp/agent-guard-vsix/shintoghi-1.0.1-$target.vsix"
                 (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target "$target" --out "$vsix_path")
                 node scripts/verify-agent-guard-vsix.mjs "$vsix_path" "$target"
                 if output=$(cd extensions/shintoghi && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license --packagePath "$vsix_path" 2>&1); then

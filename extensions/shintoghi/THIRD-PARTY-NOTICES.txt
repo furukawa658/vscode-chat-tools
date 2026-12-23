@@ -2,8 +2,8 @@ AGENT GUARD - Shintoghi
 
 Integrated components are packaged with their original notices and licenses.
 
-ContextTrim 2.0.2
-Source: https://github.com/furukawa658/zuma/tree/v2.0.2
+ContextTrim 2.0.3
+Source: https://github.com/furukawa658/zuma/tree/v2.0.3
 License: MIT
 Notice: vendor/contexttrim/LICENSE.txt and vendor/contexttrim/THIRD-PARTY-NOTICES.txt
 

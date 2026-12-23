@@ -10,34 +10,34 @@ import { unzipSync } from "fflate";
 const target = process.argv[2];
 const assets = {
   "win32-x64": {
-    name: "contexttrim-2.0.2-win32-x64.vsix",
+    name: "contexttrim-2.0.3-win32-x64.vsix",
     runtime: "win-x64",
     executable: "InazumaPwsh.exe",
-    sha256: "78379c71f4bd7e87eb1b8303f7f69871cf751b6c21e859b4b291b4058da5a5ab",
+    sha256: "0a8358de6f88df9092c9d60147e50f69d4f06da5982596c7bbdd2955d5b09f26",
   },
   "linux-x64": {
-    name: "contexttrim-2.0.2-linux-x64.vsix",
+    name: "contexttrim-2.0.3-linux-x64.vsix",
     runtime: "linux-x64",
     executable: "InazumaPwsh",
-    sha256: "f50d099d23ca555069b812539987769a63321b81d069b2ef1e24552d8edb38f5",
+    sha256: "a316aaf1cd8bc1a264e18518556e3ed643c5b050f19952eb053758f8b0da5c5c",
   },
   "linux-arm64": {
-    name: "contexttrim-2.0.2-linux-arm64.vsix",
+    name: "contexttrim-2.0.3-linux-arm64.vsix",
     runtime: "linux-arm64",
     executable: "InazumaPwsh",
-    sha256: "52250af5c57a25a461396f90d7fdb95cf8aeb6b6cd2f93df9d43524d3d1a8e8a",
+    sha256: "691eedf49651da88c2ee3625aeb39dc6db22c4dbd75d26bfbcfbb507dfc43847",
   },
   "darwin-x64": {
-    name: "contexttrim-2.0.2-darwin-x64.vsix",
+    name: "contexttrim-2.0.3-darwin-x64.vsix",
     runtime: "osx-x64",
     executable: "InazumaPwsh",
-    sha256: "10e967d72b80935bc11071a66fef69cba271de87dea852c0299053813a0781d3",
+    sha256: "be227ad25fa9724ef6133a76b33a9234de71962b1ea5b66bd58a01909e0fc25e",
   },
   "darwin-arm64": {
-    name: "contexttrim-2.0.2-darwin-arm64.vsix",
+    name: "contexttrim-2.0.3-darwin-arm64.vsix",
     runtime: "osx-arm64",
     executable: "InazumaPwsh",
-    sha256: "d2eadadc50cde101e25fa2a09cb0751d7e3c58227e3611dde483e0f1aac589f5",
+    sha256: "0731b8e95dc17dc1bdb87970b6634debb2d8b909264b6f8a00af63be7fe5ba20",
   },
 };
 
@@ -54,7 +54,7 @@ try {
   execFileSync("gh", [
     "release",
     "download",
-    "v2.0.2",
+    "v2.0.3",
     "--repo",
     "furukawa658/zuma",
     "--pattern",
