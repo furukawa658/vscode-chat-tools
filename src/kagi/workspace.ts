@@ -3,21 +3,21 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { dirname, join, relative } from "node:path";
 import { resolveWorkspacePath } from "./paths";
 import { auditText, sealText, unsealText } from "./scanner";
-import { KagiVault } from "./vault";
+import { SecretGuardVault } from "./vault";
 
 const MAX_FILE_BYTES = 2_000_000;
 const MAX_OUTPUT_BYTES = 256_000;
 const DEFAULT_MAX_AUDIT_FILES = 2_000;
 const IGNORED_DIRECTORIES = new Set([".git", ".vscode", "node_modules", "out", "dist", "bin", "obj", "coverage"]);
 
-export interface KagiWorkspaceOptions {
+export interface SecretGuardWorkspaceOptions {
   commandExecutionEnabled?: boolean;
   commandAllowlist?: string[];
   commandTimeoutMs?: number;
   maxAuditFiles?: number;
 }
 
-export interface KagiExecInput {
+export interface SecretGuardExecInput {
   executable: string;
   args?: string[];
   cwd?: string;
@@ -25,13 +25,13 @@ export interface KagiExecInput {
   confirmed: boolean;
 }
 
-export interface KagiAuditFinding {
+export interface SecretGuardAuditFinding {
   path: string;
   secretCount: number;
   types: string[];
 }
 
-export interface KagiCommandResult {
+export interface SecretGuardCommandResult {
   exitCode: number;
   timedOut: boolean;
   stdout: string;
@@ -44,14 +44,14 @@ function normalizeExecutable(value: string): string {
 }
 
 function isReservedVaultPath(workspaceRoot: string, target: string): boolean {
-  return target === resolveWorkspacePath(workspaceRoot, ".vscode/kagi.vault.enc") || target.endsWith(".vscode/kagi.vault.enc");
+  return target === resolveWorkspacePath(workspaceRoot, ".vscode/agent-guardians.secret.enc") || target.endsWith(".vscode/agent-guardians.secret.enc");
 }
 
 function readUtf8File(target: string): string {
   const size = statSync(target).size;
-  if (size > MAX_FILE_BYTES) throw new Error(`Kagi refused a file larger than ${MAX_FILE_BYTES} bytes.`);
+  if (size > MAX_FILE_BYTES) throw new Error(`Secret Guard refused a file larger than ${MAX_FILE_BYTES} bytes.`);
   const buffer = readFileSync(target);
-  if (buffer.includes(0)) throw new Error("Kagi only supports UTF-8 text files; binary files are blocked.");
+  if (buffer.includes(0)) throw new Error("Secret Guard only supports UTF-8 text files; binary files are blocked.");
   return buffer.toString("utf8");
 }
 
@@ -63,9 +63,9 @@ export function auditWorkspaceFiles(
   workspaceRoot: string,
   targetDir = ".",
   maxFiles = DEFAULT_MAX_AUDIT_FILES,
-): { totalFilesWithSecrets: number; findings: KagiAuditFinding[] } {
+): { totalFilesWithSecrets: number; findings: SecretGuardAuditFinding[] } {
   const target = resolveWorkspacePath(workspaceRoot, targetDir);
-  const findings: KagiAuditFinding[] = [];
+  const findings: SecretGuardAuditFinding[] = [];
   let visited = 0;
   const limit = Math.min(Math.max(maxFiles, 1), 20_000);
 
@@ -102,16 +102,16 @@ export function auditWorkspaceFiles(
   return { totalFilesWithSecrets: findings.length, findings };
 }
 
-export class KagiWorkspace {
-  private readonly vault: KagiVault;
+export class SecretGuardWorkspace {
+  private readonly vault: SecretGuardVault;
   private readonly commandAllowlist: Set<string>;
   private readonly commandExecutionEnabled: boolean;
   private readonly commandTimeoutMs: number;
   private readonly maxAuditFiles: number;
   private closed = false;
 
-  constructor(private readonly workspaceRoot: string, vaultKey: string, options: KagiWorkspaceOptions) {
-    this.vault = new KagiVault(workspaceRoot, vaultKey);
+  constructor(private readonly workspaceRoot: string, vaultKey: string, options: SecretGuardWorkspaceOptions) {
+    this.vault = new SecretGuardVault(workspaceRoot, vaultKey);
     this.commandAllowlist = new Set((options.commandAllowlist ?? []).map(normalizeExecutable));
     this.commandExecutionEnabled = options.commandExecutionEnabled === true;
     this.commandTimeoutMs = Math.min(Math.max(options.commandTimeoutMs ?? 30_000, 1_000), 120_000);
@@ -129,8 +129,8 @@ export class KagiWorkspace {
     this.assertOpen();
     const target = this.resolveSafePath(path);
     const result = unsealText(content, this.vault);
-    if (result.unresolved.length > 0) throw new Error(`Unknown Kagi placeholder: ${result.unresolved.join(", ")}`);
-    if (Buffer.byteLength(result.unsealed, "utf8") > MAX_FILE_BYTES) throw new Error(`Kagi refused a file larger than ${MAX_FILE_BYTES} bytes.`);
+    if (result.unresolved.length > 0) throw new Error(`Unknown Secret Guard placeholder: ${result.unresolved.join(", ")}`);
+    if (Buffer.byteLength(result.unsealed, "utf8") > MAX_FILE_BYTES) throw new Error(`Secret Guard refused a file larger than ${MAX_FILE_BYTES} bytes.`);
 
     mkdirSync(dirname(target), { recursive: true });
     const temporaryPath = `${target}.${process.pid}.${Date.now()}.tmp`;
@@ -139,30 +139,30 @@ export class KagiWorkspace {
     return { path: normalizeRelativePath(this.workspaceRoot, target), status: "ok" };
   }
 
-  auditWorkspace(targetDir = "."): { totalFilesWithSecrets: number; findings: KagiAuditFinding[] } {
+  auditWorkspace(targetDir = "."): { totalFilesWithSecrets: number; findings: SecretGuardAuditFinding[] } {
     this.assertOpen();
     this.resolveSafePath(targetDir, true);
     return auditWorkspaceFiles(this.workspaceRoot, targetDir, this.maxAuditFiles);
   }
 
-  async execCommand(input: KagiExecInput): Promise<KagiCommandResult> {
+  async execCommand(input: SecretGuardExecInput): Promise<SecretGuardCommandResult> {
     this.assertOpen();
-    if (!this.commandExecutionEnabled) throw new Error("Kagi command execution is disabled by configuration.");
-    if (!input.confirmed) throw new Error("Kagi command execution requires explicit confirmation.");
+    if (!this.commandExecutionEnabled) throw new Error("Secret Guard command execution is disabled by configuration.");
+    if (!input.confirmed) throw new Error("Secret Guard command execution requires explicit confirmation.");
     const executable = normalizeExecutable(input.executable);
-    if (!this.commandAllowlist.has(executable)) throw new Error(`Kagi executable is not in the command allowlist: ${input.executable}`);
+    if (!this.commandAllowlist.has(executable)) throw new Error(`Secret Guard executable is not in the command allowlist: ${input.executable}`);
     const cwd = this.resolveSafePath(input.cwd ?? ".", true);
     const args = (input.args ?? []).map((value) => {
       const resolved = unsealText(value, this.vault);
-      if (resolved.unresolved.length > 0) throw new Error(`Unknown Kagi placeholder: ${resolved.unresolved.join(", ")}`);
-      if (resolved.unsealed.includes("\0")) throw new Error("Kagi command arguments cannot contain NUL bytes.");
+      if (resolved.unresolved.length > 0) throw new Error(`Unknown Secret Guard placeholder: ${resolved.unresolved.join(", ")}`);
+      if (resolved.unsealed.includes("\0")) throw new Error("Secret Guard command arguments cannot contain NUL bytes.");
       return resolved.unsealed;
     });
 
     const childEnvironment = { ...process.env };
-    delete childEnvironment.KAGI_VAULT_KEY;
-    delete childEnvironment.KAGI_COMMAND_ALLOWLIST;
-    delete childEnvironment.KAGI_ALLOW_COMMAND_EXECUTION;
+    delete childEnvironment.AGENT_GUARDIANS_SECRET_VAULT_KEY;
+    delete childEnvironment.AGENT_GUARDIANS_SECRET_COMMAND_ALLOWLIST;
+    delete childEnvironment.AGENT_GUARDIANS_SECRET_ALLOW_COMMAND_EXECUTION;
 
     const timeoutMs = Math.min(Math.max(input.timeoutMs ?? this.commandTimeoutMs, 1_000), this.commandTimeoutMs);
     const stdout: Buffer[] = [];
@@ -171,12 +171,12 @@ export class KagiWorkspace {
     let stderrBytes = 0;
     let timedOut = false;
 
-    return await new Promise<KagiCommandResult>((resolvePromise, reject) => {
+    return await new Promise<SecretGuardCommandResult>((resolvePromise, reject) => {
       const child = spawn(input.executable, args, { cwd, shell: false, env: childEnvironment, windowsHide: true });
       const failOutputLimit = () => {
         if (stdoutBytes <= MAX_OUTPUT_BYTES && stderrBytes <= MAX_OUTPUT_BYTES) return;
         child.kill();
-        reject(new Error("Kagi command output exceeded the 256 KB per-stream limit."));
+        reject(new Error("Secret Guard command output exceeded the 256 KB per-stream limit."));
       };
       const timer = setTimeout(() => {
         timedOut = true;
@@ -223,12 +223,12 @@ export class KagiWorkspace {
 
   private resolveSafePath(path: string, allowDirectory = false): string {
     const target = resolveWorkspacePath(this.workspaceRoot, path);
-    if (isReservedVaultPath(this.workspaceRoot, target)) throw new Error("Kagi vault files cannot be accessed by agent tools.");
-    if (!allowDirectory && existsSync(target) && !lstatSync(target).isFile()) throw new Error("Kagi file operations require a file path.");
+    if (isReservedVaultPath(this.workspaceRoot, target)) throw new Error("Secret Guard vault files cannot be accessed by agent tools.");
+    if (!allowDirectory && existsSync(target) && !lstatSync(target).isFile()) throw new Error("Secret Guard file operations require a file path.");
     return target;
   }
 
   private assertOpen(): void {
-    if (this.closed) throw new Error("Kagi workspace is closed.");
+    if (this.closed) throw new Error("Secret Guard workspace is closed.");
   }
 }

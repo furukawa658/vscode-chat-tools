@@ -2,3 +2,4 @@ src/**
 rust-core/**
 .vscode/**
 icon.svg
+**/*.vsix

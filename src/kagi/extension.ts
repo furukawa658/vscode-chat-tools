@@ -3,18 +3,25 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import { auditText } from "./scanner";
-import { auditWorkspaceFiles, KagiWorkspace } from "./workspace";
+import { auditWorkspaceFiles, SecretGuardWorkspace } from "./workspace";
 
 interface McpProviderApi {
   registerMcpServerDefinitionProvider(id: string, provider: object): vscode.Disposable;
 }
 
-const VAULT_KEY_SECRET = "kagi.vaultKey";
+interface SecretGuardOptions {
+  integrated?: boolean;
+  serverFileName?: string;
+  providerId?: string;
+  updateStatus?: (level: "ready" | "warning" | "error" | "disabled", detail: string) => void;
+}
+
+const VAULT_KEY_SECRET = "agentGuardians.secret.vaultKey";
 let ghostMaskEnabled = false;
 
 function ensureIgnoreEntry(workspaceRoot: string, fileName: string): void {
   const target = join(workspaceRoot, fileName);
-  const entry = ".vscode/kagi.vault.enc*";
+  const entry = ".vscode/agent-guardians.secret.enc*";
   if (!existsSync(target)) return;
   const content = readFileSync(target, "utf8");
   if (!content.split(/\r?\n/).some((line) => line.trim() === entry)) {
@@ -30,9 +37,9 @@ async function vaultKey(secret: vscode.SecretStorage): Promise<string> {
   return generated;
 }
 
-function createWorkspace(root: string, key: string): KagiWorkspace {
-  const config = vscode.workspace.getConfiguration("kagi", vscode.Uri.file(root));
-  return new KagiWorkspace(root, key, {
+function createWorkspace(root: string, key: string): SecretGuardWorkspace {
+  const config = vscode.workspace.getConfiguration("agentGuardians.secret", vscode.Uri.file(root));
+  return new SecretGuardWorkspace(root, key, {
     commandExecutionEnabled: config.get("commandExecution.enabled", false),
     commandAllowlist: config.get<string[]>("commandExecution.allowlist", []),
     commandTimeoutMs: config.get("commandExecution.timeoutMs", 30_000),
@@ -40,7 +47,7 @@ function createWorkspace(root: string, key: string): KagiWorkspace {
   });
 }
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activateSecretGuard(context: vscode.ExtensionContext, options: SecretGuardOptions = {}): void {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   let keyPromise: Promise<string> | undefined;
   const getVaultKey = (): Promise<string> => {
@@ -53,18 +60,23 @@ export function activate(context: vscode.ExtensionContext): void {
     ensureIgnoreEntry(root, ".copilotignore");
   }
 
-  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 95);
-  status.command = "kagi.toggleGhostMask";
-  status.name = "Kagi Secret Guard";
-  status.text = "$(lock)";
-  status.tooltip = "Kagi: Armed. Masks secrets and PII before AI agents read workspace files.";
-  status.show();
+  const status = options.integrated ? undefined : vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 95);
+  if (status) {
+    status.command = "agentGuardians.secret.toggleGhostMask";
+    status.name = "Agent Guardians Secret Guard";
+    status.text = "$(lock)";
+    status.tooltip = "Secret Guard: Armed. Masks secrets and PII before AI agents read workspace files.";
+    status.show();
+  }
+  const updateStatus = (level: "ready" | "warning" | "error" | "disabled", detail: string): void => {
+    options.updateStatus?.(level, detail);
+  };
 
   const maskDecoration = vscode.window.createTextEditorDecorationType({
     backgroundColor: "rgba(160, 35, 35, 0.24)",
     color: "transparent",
     before: {
-      contentText: "$(lock) [KAGI SEALED] ",
+      contentText: "$(lock) [SECRET SEALED] ",
       color: new vscode.ThemeColor("editorError.foreground"),
       fontWeight: "bold",
     },
@@ -87,7 +99,7 @@ export function activate(context: vscode.ExtensionContext): void {
     editor.setDecorations(maskDecoration, ranges);
   };
 
-  const serverPath = join(context.extensionUri.fsPath, "dist", "mcp-server.js");
+  const serverPath = join(context.extensionUri.fsPath, "dist", options.serverFileName ?? "mcp-server.js");
   if (root && existsSync(serverPath)) {
     const Definition = (vscode as unknown as {
       McpStdioServerDefinition: new (
@@ -99,73 +111,79 @@ export function activate(context: vscode.ExtensionContext): void {
       ) => unknown;
     }).McpStdioServerDefinition;
     const provider = vscode.lm as unknown as McpProviderApi;
-    context.subscriptions.push(provider.registerMcpServerDefinitionProvider("shunsukef.kagi-secret-guard-mcp", {
+    context.subscriptions.push(provider.registerMcpServerDefinitionProvider(options.providerId ?? "agent-guardians.secret", {
       provideMcpServerDefinitions: async () => {
-        if (process.env.KAGI_SKIP_MCP_PROVIDER === "1") return [];
         const key = await getVaultKey();
-        const config = vscode.workspace.getConfiguration("kagi", vscode.Uri.file(root));
+        const config = vscode.workspace.getConfiguration("agentGuardians.secret", vscode.Uri.file(root));
         return [new Definition(
-          "Kagi Secret Guard MCP",
+          "Secret Guard MCP",
           process.execPath,
           [serverPath, "--workspace", root],
           {
             ELECTRON_RUN_AS_NODE: "1",
-            KAGI_VAULT_KEY: key,
-            KAGI_ALLOW_COMMAND_EXECUTION: config.get("commandExecution.enabled", false) ? "1" : "0",
-            KAGI_COMMAND_ALLOWLIST: JSON.stringify(config.get<string[]>("commandExecution.allowlist", [])),
-            KAGI_COMMAND_TIMEOUT_MS: String(config.get("commandExecution.timeoutMs", 30_000)),
-            KAGI_MAX_AUDIT_FILES: String(config.get("audit.maxFiles", 2_000)),
+            AGENT_GUARDIANS_SECRET_VAULT_KEY: key,
+            AGENT_GUARDIANS_SECRET_ALLOW_COMMAND_EXECUTION: config.get("commandExecution.enabled", false) ? "1" : "0",
+            AGENT_GUARDIANS_SECRET_COMMAND_ALLOWLIST: JSON.stringify(config.get<string[]>("commandExecution.allowlist", [])),
+            AGENT_GUARDIANS_SECRET_COMMAND_TIMEOUT_MS: String(config.get("commandExecution.timeoutMs", 30_000)),
+            AGENT_GUARDIANS_SECRET_MAX_AUDIT_FILES: String(config.get("audit.maxFiles", 2_000)),
+            AGENT_GUARDIANS_VERSION: String(context.extension.packageJSON.version),
           },
-          "0.1.0",
+          String(context.extension.packageJSON.version),
         )];
       },
     }));
   }
 
   context.subscriptions.push(
-    status,
+    ...(status ? [status] : []),
     maskDecoration,
     vscode.window.onDidChangeActiveTextEditor(applyGhostMask),
     vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.document === vscode.window.activeTextEditor?.document) applyGhostMask(vscode.window.activeTextEditor);
     }),
-    vscode.commands.registerCommand("kagi.toggleGhostMask", () => {
+    vscode.commands.registerCommand("agentGuardians.secret.toggleGhostMask", () => {
       ghostMaskEnabled = !ghostMaskEnabled;
-      status.text = ghostMaskEnabled ? "$(eye-closed)" : "$(lock)";
-      status.tooltip = ghostMaskEnabled
-        ? "Kagi: Ghost Masked. Secrets and PII are masked in the active editor."
-        : "Kagi: Armed. Masks secrets and PII before AI agents read workspace files.";
+      if (status) {
+        status.text = ghostMaskEnabled ? "$(eye-closed)" : "$(lock)";
+        status.tooltip = ghostMaskEnabled
+          ? "Secret Guard: Ghost Masked. Secrets and PII are masked in the active editor."
+          : "Secret Guard: Armed. Masks secrets and PII before AI agents read workspace files.";
+      }
+      updateStatus("ready", ghostMaskEnabled ? "Ghost masking enabled" : "Armed");
       applyGhostMask(vscode.window.activeTextEditor);
     }),
-    vscode.commands.registerCommand("kagi.auditWorkspace", async () => {
+    vscode.commands.registerCommand("agentGuardians.secret.auditWorkspace", async () => {
       if (!root) {
-        await vscode.window.showWarningMessage("Kagi requires an open workspace.");
+        await vscode.window.showWarningMessage("Secret Guard requires an open workspace.");
         return;
       }
       try {
-        const config = vscode.workspace.getConfiguration("kagi", vscode.Uri.file(root));
+        const config = vscode.workspace.getConfiguration("agentGuardians.secret", vscode.Uri.file(root));
         const report = auditWorkspaceFiles(root, ".", config.get("audit.maxFiles", 2_000));
-        void vscode.window.showInformationMessage(`Kagi audit found unsealed values in ${report.totalFilesWithSecrets} file(s).`);
+        updateStatus(report.totalFilesWithSecrets > 0 ? "warning" : "ready", `${report.totalFilesWithSecrets} file(s) contain unsealed values`);
+        void vscode.window.showInformationMessage(`Secret Guard audit found unsealed values in ${report.totalFilesWithSecrets} file(s).`);
       } catch (error) {
-        void vscode.window.showErrorMessage(`Kagi audit failed: ${error instanceof Error ? error.message : String(error)}`);
+        updateStatus("error", error instanceof Error ? error.message : String(error));
+        void vscode.window.showErrorMessage(`Secret Guard audit failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     }),
-    vscode.commands.registerCommand("kagi.purgeVault", async () => {
+    vscode.commands.registerCommand("agentGuardians.secret.purgeVault", async () => {
       if (!root) {
-        await vscode.window.showWarningMessage("Kagi requires an open workspace.");
+        await vscode.window.showWarningMessage("Secret Guard requires an open workspace.");
         return;
       }
       const choice = await vscode.window.showWarningMessage(
-        "Purge all local Kagi placeholder mappings? Existing placeholders will no longer resolve until files are sealed again.",
+        "Purge all local Secret Guard placeholder mappings? Existing placeholders will no longer resolve until files are sealed again.",
         { modal: true },
-        "Purge Kagi Vault",
+        "Purge Secret Guard Vault",
       );
-      if (choice !== "Purge Kagi Vault") return;
+      if (choice !== "Purge Secret Guard Vault") return;
       const key = await getVaultKey();
       const operation = createWorkspace(root, key);
       try {
         operation.purgeVault();
-        await vscode.window.showInformationMessage("Kagi local vault purged. Restart the Kagi MCP server before continuing.");
+        updateStatus("ready", "Vault purged");
+        await vscode.window.showInformationMessage("Secret Guard local vault purged. Restart the Secret Guard MCP server before continuing.");
       } finally {
         operation.close();
       }
@@ -173,6 +191,11 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   applyGhostMask(vscode.window.activeTextEditor);
+  updateStatus("ready", "Armed");
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  activateSecretGuard(context);
 }
 
 export function deactivate(): void {

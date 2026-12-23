@@ -89,7 +89,7 @@ function evaluateMetacognitiveRules(snapshot) {
         failureCount: 3,
         activeHypothesisId: snapshot.activeHypothesis?.id ?? null
       },
-      (snapshot.activeHypothesis?.fallbackPlan ? `Execute the registered fallback plan: ${snapshot.activeHypothesis.fallbackPlan}` : "Register a fundamentally different hypothesis before changing code again.") + " If the Hyogi convene_ai_council tool is available, call it for independent opinions before retrying."
+      (snapshot.activeHypothesis?.fallbackPlan ? `Execute the registered fallback plan: ${snapshot.activeHypothesis.fallbackPlan}` : "Register a fundamentally different hypothesis before changing code again.") + " If the Decision Guard decision_review tool is available, call it for independent opinions before retrying."
     ));
   }
   const tailEdits = snapshot.recentEdits.slice(-3);
@@ -478,7 +478,7 @@ function scanThink(workspaceRoot2) {
       units: [
         {
           index: 0,
-          name: "THINK-X-RAY cognitive trace",
+          name: "Reasoning Guard cognitive trace",
           hidden: false,
           sourcePath: store.databasePath,
           shapes: [],
@@ -595,38 +595,38 @@ function send(value) {
 function definitions() {
   return [
     {
-      name: "thinkx_anchor",
+      name: "reasoning_anchor",
       description: "Lock the task goal, kind, allowed paths, and invariants before editing.",
       inputSchema: { type: "object", required: ["goal", "taskKind", "allowedPaths"], properties: { goal: { type: "string" }, taskKind: { type: "string", enum: ["fix", "feature", "refactor", "docs", "chore"] }, allowedPaths: { type: "array", items: { type: "string" } }, invariants: { type: "array", items: { type: "string" } } } }
     },
     {
-      name: "thinkx_hypothesize",
+      name: "reasoning_hypothesize",
       description: "Register a falsifiable hypothesis, exact verification plan, and distinct fallback plan.",
       inputSchema: { type: "object", required: ["statement", "verificationPlan", "fallbackPlan"], properties: { statement: { type: "string" }, verificationPlan: { type: "string" }, fallbackPlan: { type: "string" } } }
     },
     {
-      name: "thinkx_record_event",
+      name: "reasoning_record_event",
       description: "Record an edit or execution event into the local cognitive trace and return a fresh scan.",
       inputSchema: { type: "object", required: ["eventType"], properties: { eventType: { type: "string", enum: ["edit", "execution"] }, filePath: { type: "string" }, lineStart: { type: "number" }, lineEnd: { type: "number" }, contentSnippet: { type: "string" }, hadPriorRead: { type: "boolean" }, isNewFile: { type: "boolean" }, command: { type: "string" }, exitCode: { type: "number" }, errorOutput: { type: "string" } } }
     },
     {
-      name: "thinkx_scan",
+      name: "reasoning_scan",
       description: "Scan the current metacognitive trace for THINK-001 through THINK-006.",
       inputSchema: { type: "object", properties: {} }
     },
     {
-      name: "thinkx_checkpoint",
+      name: "reasoning_checkpoint",
       description: "Persist verified progress, rejected hypotheses, and remaining risks to reset context drift.",
       inputSchema: { type: "object", required: ["progressSummary"], properties: { progressSummary: { type: "string" }, rejectedHypotheses: { type: "array", items: { type: "string" } }, remainingRisks: { type: "array", items: { type: "string" } } } }
     }
   ];
 }
 function call(name, args) {
-  if (name === "thinkx_anchor") return anchorWorkspace(workspaceRoot, args);
-  if (name === "thinkx_hypothesize") return registerHypothesis(workspaceRoot, args);
-  if (name === "thinkx_record_event") return recordEvent(workspaceRoot, args);
-  if (name === "thinkx_scan") return scanThink(workspaceRoot);
-  if (name === "thinkx_checkpoint") return recordCheckpoint(workspaceRoot, args);
+  if (name === "reasoning_anchor") return anchorWorkspace(workspaceRoot, args);
+  if (name === "reasoning_hypothesize") return registerHypothesis(workspaceRoot, args);
+  if (name === "reasoning_record_event") return recordEvent(workspaceRoot, args);
+  if (name === "reasoning_scan") return scanThink(workspaceRoot);
+  if (name === "reasoning_checkpoint") return recordCheckpoint(workspaceRoot, args);
   throw new Error(`Unknown tool: ${name}`);
 }
 async function handleLine(line) {

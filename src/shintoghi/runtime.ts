@@ -33,7 +33,7 @@ function parseVerdict(stdout: string): RustVerdict {
   const lines = stdout.trim().split(/\r?\n/);
   const value = JSON.parse(lines.at(-1) ?? "{}") as RustVerdict;
   if (!value.verdict || !value.action || typeof value.residual !== "number") {
-    throw new Error("Shintoghi returned an invalid verdict JSON");
+    throw new Error("Code Guard returned an invalid verdict JSON");
   }
   return value;
 }
@@ -49,7 +49,7 @@ export async function runVerdict(extensionRoot: string, options: {
 }): Promise<RustVerdict> {
   const executable = binaryPath(extensionRoot);
   if (!existsSync(executable)) {
-    throw new Error(`Shintoghi native binary is missing: ${executable}`);
+    throw new Error(`Code Guard native binary is missing: ${executable}`);
   }
   const args = [
     "check-file",

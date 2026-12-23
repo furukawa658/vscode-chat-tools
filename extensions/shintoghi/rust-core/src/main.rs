@@ -443,7 +443,7 @@ fn main() {
         }
         Commands::Mcp => match run_mcp() {
             Ok(()) => 0,
-            Err(error) => { eprintln!("Shintoghi MCP failed: {error}"); 1 }
+            Err(error) => { eprintln!("Code Guard MCP failed: {error}"); 1 }
         },
     };
     std::process::exit(exit_code);

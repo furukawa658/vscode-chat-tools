@@ -25,14 +25,14 @@ jobs:
           path: extensions/tsugi/bin/session-scan-*
           if-no-files-found: error
       - run: |
-          for extension in tsugi ne-memory eien makaseru yubisashi kagi shitatame chizu fastmd pack; do
+          for extension in tsugi ne-memory eien makaseru yubisashi shitatame chizu fastmd pack; do
             if [ "$extension" != "pack" ]; then
               test -s "extensions/$extension/dist/extension.js"
             fi
             cp LICENSE extensions/$extension/LICENSE
             (cd extensions/$extension && ../../node_modules/.bin/vsce package --no-dependencies --skip-license)
           done
-      - name: Verify AGENT GUARD Shintoghi Linux package
+      - name: Verify Agent Guardians Linux package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -41,8 +41,8 @@ jobs:
           chmod +x extensions/shintoghi/bin/shintoghi-linux-x64
           cp LICENSE extensions/shintoghi/LICENSE
           mkdir -p tmp
-          (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target linux-x64 --out ../../tmp/shintoghi-1.0.1-linux-x64.vsix)
-          node scripts/verify-agent-guard-vsix.mjs tmp/shintoghi-1.0.1-linux-x64.vsix linux-x64
+          (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target linux-x64 --out ../../tmp/agent-guardians-2.0.1-linux-x64.vsix)
+          node scripts/verify-agent-guard-vsix.mjs tmp/agent-guardians-2.0.1-linux-x64.vsix linux-x64
           node scripts/verify-agent-guard-mcp.mjs
           node scripts/verify-chizu-vsix.mjs
   mem-presser-windows:

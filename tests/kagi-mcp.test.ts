@@ -14,13 +14,13 @@ beforeAll(async () => {
   writeFileSync(join(root, "app.env"), `OPENAI_API_KEY=${testOpenAiKey}\n`);
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: ["src/kagi/mcp-server.ts", "--workspace", root],
+    args: [join(import.meta.dir, "..", "src", "kagi", "mcp-server.ts"), "--workspace", root],
     env: {
-      KAGI_VAULT_KEY: vaultKey,
-      KAGI_ALLOW_COMMAND_EXECUTION: "0",
+      AGENT_GUARDIANS_SECRET_VAULT_KEY: vaultKey,
+      AGENT_GUARDIANS_SECRET_ALLOW_COMMAND_EXECUTION: "0",
     },
   });
-  client = new Client({ name: "kagi-test", version: "1" });
+  client = new Client({ name: "secret-guard-test", version: "1" });
   await client.connect(transport);
 });
 
@@ -29,29 +29,30 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("Kagi MCP", () => {
+describe("Secret Guard MCP", () => {
   test("registers four guarded tools", async () => {
     const result = await client.listTools();
     expect(result.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
-      "kagi_read_file",
-      "kagi_write_file",
-      "kagi_exec_command",
-      "kagi_audit_workspace",
+      "secret_read_file",
+      "secret_write_file",
+      "secret_exec_command",
+      "secret_audit_workspace",
     ]));
+    expect(result.tools.find((tool) => tool.name === "secret_read_file")?.annotations?.idempotentHint).toBe(true);
   });
 
   test("returns sealed file content and rejects traversal", async () => {
-    const result = await client.callTool({ name: "kagi_read_file", arguments: { path: "app.env" } });
+    const result = await client.callTool({ name: "secret_read_file", arguments: { path: "app.env" } });
     const value = JSON.parse((result.content[0] as { text: string }).text);
-    expect(value.content).toContain("{{KAGI:OPENAI_KEY:01}}");
+    expect(value.content).toContain("{{GUARDIAN:OPENAI_KEY:01}}");
     expect(value.content).not.toContain("sk-proj-");
 
-    const traversal = await client.callTool({ name: "kagi_read_file", arguments: { path: "../app.env" } });
+    const traversal = await client.callTool({ name: "secret_read_file", arguments: { path: "../app.env" } });
     expect(traversal.isError).toBe(true);
   });
 
   test("returns audit metadata without sensitive values", async () => {
-    const result = await client.callTool({ name: "kagi_audit_workspace", arguments: { targetDir: "." } });
+    const result = await client.callTool({ name: "secret_audit_workspace", arguments: { targetDir: "." } });
     const text = (result.content[0] as { text: string }).text;
     expect(text).toContain("app.env");
     expect(text).not.toContain("sk-proj-");
@@ -59,7 +60,7 @@ describe("Kagi MCP", () => {
 
   test("blocks disabled command execution", async () => {
     const result = await client.callTool({
-      name: "kagi_exec_command",
+      name: "secret_exec_command",
       arguments: {
         executable: process.execPath,
         args: ["-e", "console.log('no')"],

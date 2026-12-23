@@ -27,7 +27,7 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 夜間に処理が止まる。チャットを再開し、Gitのチェックポイントを残す |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示が戻ってくる。一度確認して再利用できるルールにする |
 | Makaseru MCP | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
-| Shintoghi | AI生成コードが通るが、同じフォルダーの実装構造から外れている疑いがある |
+| Agent Guardians | 秘密情報、コード構造、コンテキスト、推論、意思決定を5つのGuardで保護する |
 | Yubisashi | TypeScriptとZodの境界値を式から算出し、対象テストのひな形を作る |
 | ZOD-X-RAY | Zodスキーマを診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |
 | RepoMap MCP | コードベース全体を読む前に地図・節約推定を返し、影響を確認して安全な変更を支援する |

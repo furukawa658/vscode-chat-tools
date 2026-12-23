@@ -44,6 +44,7 @@ const required = [
   "extension/vendor/hyogi/extension.cjs",
   "extension/vendor/hyogi/mcp-server.cjs",
   "extension/vendor/hyogi/LICENSE.txt",
+  "extension/dist/secret-guard-mcp-server.js",
 ];
 for (const expected of required) {
   assert.ok([...names].some((name) => expected.endsWith("/") ? name.startsWith(expected) : name === expected), `Missing VSIX entry: ${expected}`);
@@ -52,18 +53,18 @@ for (const expected of required) {
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "shintoghi");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "1.0.1");
+assert.equal(manifest.version, "2.0.1");
 assert.equal(manifest.extensionPack, undefined);
-assert.match(manifest.displayName, /AGENT GUARD/);
+assert.equal(manifest.displayName, "Agent Guardians");
 const contextTrimManifest = JSON.parse(strFromU8(files["extension/vendor/contexttrim/package.json"]));
 assert.equal(contextTrimManifest.version, "2.0.3");
 
 const toolNames = new Set(manifest.contributes.languageModelTools.map((tool) => tool.name));
-for (const toolName of ["thinkx_anchor", "thinkx_scan", "convene_ai_council"]) {
+for (const toolName of ["reasoning_anchor", "reasoning_scan", "decision_review"]) {
   assert.ok(toolNames.has(toolName), `Missing integrated tool: ${toolName}`);
 }
 const providerIds = new Set(manifest.contributes.mcpServerDefinitionProviders.map((provider) => provider.id));
-for (const providerId of ["shunsukef.shintoghi", "inazuma-pwsh.server", "think-xray.local", "hyogi.local"]) {
+for (const providerId of ["agent-guardians.code", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
   assert.ok(providerIds.has(providerId), `Missing integrated provider: ${providerId}`);
 }
 

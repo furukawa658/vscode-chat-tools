@@ -16,7 +16,6 @@ on:
           - shintoghi
           - yubisashi
           - zod-xray
-          - kagi
           - shitatame
           - chizu
           - ja-biz-lint
@@ -46,7 +45,7 @@ jobs:
             target: x86_64-apple-darwin
             asset: shintoghi-darwin-x64
             executable: shintoghi
-          - os: macos-15
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             asset: shintoghi-darwin-arm64
             executable: shintoghi
@@ -92,7 +91,7 @@ jobs:
             target: x86_64-apple-darwin
             asset: ja-biz-lint-darwin-x64
             executable: ja-biz-lint
-          - os: macos-15
+          - os: macos-15-intel
             target: aarch64-apple-darwin
             asset: ja-biz-lint-darwin-arm64
             executable: ja-biz-lint
@@ -224,7 +223,7 @@ jobs:
           TARGET_EXTENSION: ${{ inputs.extension }}
         run: |
           if [ "$TARGET_EXTENSION" = "all" ]; then
-            targets="tsugi ne-memory eien makaseru shintoghi yubisashi zod-xray kagi shitatame chizu ja-biz-lint fastmd waza mem-presser block-move teraterm-mcp editor-pack pack"
+            targets="tsugi ne-memory eien makaseru shintoghi yubisashi zod-xray shitatame chizu ja-biz-lint fastmd waza mem-presser block-move teraterm-mcp editor-pack pack"
           else
             targets="$TARGET_EXTENSION"
           fi
@@ -251,7 +250,7 @@ jobs:
                 cp "$binary_stash/$binary" extensions/shintoghi/bin/
                 node scripts/stage-agent-guard-runtime.mjs "$target"
                 chmod +x extensions/shintoghi/bin/shintoghi-* 2>/dev/null || true
-                vsix_path="$PWD/tmp/agent-guard-vsix/shintoghi-1.0.1-$target.vsix"
+                vsix_path="$PWD/tmp/agent-guard-vsix/agent-guardians-2.0.1-$target.vsix"
                 (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target "$target" --out "$vsix_path")
                 node scripts/verify-agent-guard-vsix.mjs "$vsix_path" "$target"
                 if output=$(cd extensions/shintoghi && ../../node_modules/.bin/vsce publish --no-dependencies --skip-license --packagePath "$vsix_path" 2>&1); then
@@ -306,3 +305,18 @@ jobs:
               fi
             fi
           done
+      - name: Unpublish retired standalone Kagi extension
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if output=$(node_modules/.bin/vsce unpublish ShunsukeF.kagi-secret-guard --force --pat "$VSCE_PAT" 2>&1); then
+            printf '%s\n' "$output"
+          else
+            printf '%s\n' "$output"
+            if [[ "$output" == *"not found"* || "$output" == *"does not exist"* ]]; then
+              echo "Standalone Kagi is already removed from the Marketplace."
+            else
+              exit 1
+            fi
+          fi

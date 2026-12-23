@@ -2,7 +2,7 @@
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.
 
-Tsugi, Eien, Ne, Makaseru, Shintoghi, Yubisashi, Kagi, Shitatame, Chizu, JA Biz Lint, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, Makaseru, Agent Guardians, Yubisashi, Shitatame, Chizu, JA Biz Lint, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -12,10 +12,9 @@ Japanese: [README.ja.md](README.ja.md)
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at your nightly budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
-| [AGENT GUARD - Shintoghi](extensions/shintoghi/README.md) | Install one extension for structural guard, ContextTrim, THINK-X-RAY, and Hyogi; the existing `ShunsukeF.shintoghi` ID is preserved |
+| [Agent Guardians](extensions/shintoghi/README.md) | Install one extension for Secret, Code, Context, Reasoning, and Decision Guards; the existing `ShunsukeF.shintoghi` Marketplace ID is preserved |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | [ZOD-X-RAY](extensions/zod-xray/README.md) | Scan TypeScript Zod schemas for AI-in-the-loop guardrails, repair candidates, fuzz cases, provider compilation, and dependency slices |
-| [Kagi](extensions/kagi/README.md) | An AI agent must inspect files containing credentials or PII without receiving the raw values |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
 | [RepoMap MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, token-saving estimates, and guarded impact-aware changes |
 | [JA Biz Lint](extensions/ja-biz-lint/README.md) | Show local Japanese business-writing diagnostics and return repair guidance to VS Code or an MCP client |

@@ -36826,11 +36826,11 @@ function trimTrailingSlash(value) {
 }
 
 // src/mcp-server.ts
-var server = new McpServer({ name: "hyogi", version: "0.1.0" });
+var server = new McpServer({ name: "agent-guardians-decision", version: "2.0.0" });
 server.registerTool(
-  "convene_ai_council",
+  "decision_review",
   {
-    title: "Hyogi: Convene AI Council",
+    title: "Decision Guard: Convene AI Council",
     description: "Call instead of a third fix after two consecutive failed attempts, or when a significant architecture or specification decision blocks implementation.",
     inputSchema: {
       stuckReason: external_exports.string().describe("Root symptom, trade-off, or reason two fix attempts failed."),
@@ -36844,11 +36844,11 @@ server.registerTool(
       { stuckReason, attemptedOrOptions, relevantCode },
       provider,
       (event) => {
-        if (event.type === "turnStart") console.error(`[Hyogi] ${event.speaker}: ${event.role}`);
+        if (event.type === "turnStart") console.error(`[Decision Guard] ${event.speaker}: ${event.role}`);
       }
     );
     const text = [
-      "# Hyogi Council Decision",
+      "# Decision Guard Council Decision",
       `**Decision:** ${result.decision}`,
       `**Rationale:** ${result.rationale}`,
       result.constraints.length ? `**Constraints:**
@@ -36861,7 +36861,7 @@ ${result.nextSteps.map((item, index) => `${index + 1}. ${item}`).join("\n")}` : 
 );
 async function main() {
   await server.connect(new StdioServerTransport());
-  console.error("Hyogi stdio MCP server ready.");
+  console.error("Decision Guard stdio MCP server ready.");
 }
 main().catch((error62) => {
   console.error(error62);

@@ -87,7 +87,7 @@ ${entry.content}`).join("\n\n");
 }
 function adrFileName(date = /* @__PURE__ */ new Date()) {
   const stamp = date.toISOString().replace(/[-:]/g, "").slice(0, 15).replace("T", "-");
-  return `${stamp}-hyogi-adr.md`;
+  return `${stamp}-decisionGuard-adr.md`;
 }
 function sanitizeHeading(value) {
   return value.replace(/[\r\n]+/g, " ").trim().slice(0, 120);
@@ -323,17 +323,17 @@ function modelLabel(model) {
 }
 
 // src/rules.ts
-var RULE_BLOCK_START = "<!-- hyogi:rules:start -->";
-var RULE_BLOCK_END = "<!-- hyogi:rules:end -->";
+var RULE_BLOCK_START = "<!-- decisionGuard:rules:start -->";
+var RULE_BLOCK_END = "<!-- decisionGuard:rules:end -->";
 var COPILOT_RULE_BLOCK = `${RULE_BLOCK_START}
-# Hyogi Autonomous Deliberation Protocol
+# Decision Guard Autonomous Deliberation Protocol
 
-You have access to the \`#convene_ai_council\` tool.
+You have access to the \`#decision_review\` tool.
 
 ## Mandatory triggers
 
 - Stop before a third edit when two consecutive fix attempts fail to resolve the same build, test, lint, or runtime symptom.
-- Call \`#convene_ai_council\` before implementation when comparing materially different architecture, dependency, security, compatibility, or migration choices.
+- Call \`#decision_review\` before implementation when comparing materially different architecture, dependency, security, compatibility, or migration choices.
 - Call it when requirements conflict and the workspace does not resolve the ambiguity.
 
 ## Required input
@@ -345,10 +345,10 @@ Pass the exact symptom, the two attempted changes or candidate options, relevant
 Treat the returned decision and constraints as binding for the next work cycle. Run the first proposed check before another edit.
 ${RULE_BLOCK_END}`;
 var AGENT_RULE_BLOCK = `${RULE_BLOCK_START}
-# Hyogi Problem-Solving Escalation
+# Decision Guard Problem-Solving Escalation
 
 - Do not attempt a third consecutive edit for the same failing build, test, lint, or runtime symptom.
-- After two failed attempts, stop editing and call \`convene_ai_council\` with the exact symptom, both attempts, constraints, relevant code, and the complete error trace.
+- After two failed attempts, stop editing and call \`decision_review\` with the exact symptom, both attempts, constraints, relevant code, and the complete error trace.
 - Call the council before selecting among competing architecture, dependency, security, migration, or compatibility options.
 - Apply the returned decision, constraints, and ordered next steps for the next work cycle.
 ${RULE_BLOCK_END}`;
@@ -374,9 +374,9 @@ function getMonitorHtml(nonce) {
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hyogi Council Monitor</title>
+  <title>Decision Guard Council Monitor</title>
   <style>
-    :root { color-scheme: light dark; --hyogi-amber:#f2c14e; --hyogi-cyan:#4ed6d0; --hyogi-red:#e56b6f; --hyogi-green:#67c587; }
+    :root { color-scheme: light dark; --decisionGuard-amber:#f2c14e; --decisionGuard-cyan:#4ed6d0; --decisionGuard-red:#e56b6f; --decisionGuard-green:#67c587; }
     * { box-sizing: border-box; }
     body { margin:0; padding:16px; background:var(--vscode-editor-background); color:var(--vscode-foreground); font:13px/1.5 var(--vscode-font-family); }
     header { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--vscode-panel-border); padding-bottom:12px; margin-bottom:14px; }
@@ -386,20 +386,20 @@ function getMonitorHtml(nonce) {
     button { border:1px solid var(--vscode-button-border,transparent); background:var(--vscode-button-background); color:var(--vscode-button-foreground); padding:5px 9px; min-height:28px; cursor:pointer; }
     button.secondary { background:var(--vscode-button-secondaryBackground); color:var(--vscode-button-secondaryForeground); }
     button:disabled { opacity:.45; cursor:default; }
-    #status { border-left:3px solid var(--hyogi-amber); background:color-mix(in srgb,var(--vscode-editorWidget-background) 88%,var(--hyogi-amber)); padding:8px 10px; margin-bottom:12px; }
+    #status { border-left:3px solid var(--decisionGuard-amber); background:color-mix(in srgb,var(--vscode-editorWidget-background) 88%,var(--decisionGuard-amber)); padding:8px 10px; margin-bottom:12px; }
     #models { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
     .model { border-top:2px solid var(--vscode-focusBorder); padding-top:6px; min-width:0; }
     .model strong,.model span { display:block; overflow-wrap:anywhere; }
     .model span { color:var(--vscode-descriptionForeground); font-size:11px; }
     #log { display:flex; flex-direction:column; gap:10px; }
     .turn { border-left:3px solid var(--vscode-focusBorder); background:var(--vscode-editorWidget-background); padding:9px 11px; }
-    .turn[data-speaker="Architect"] { border-left-color:var(--hyogi-cyan); }
-    .turn[data-speaker="Critic"] { border-left-color:var(--hyogi-red); }
-    .turn[data-speaker="Facilitator"] { border-left-color:var(--hyogi-green); }
+    .turn[data-speaker="Architect"] { border-left-color:var(--decisionGuard-cyan); }
+    .turn[data-speaker="Critic"] { border-left-color:var(--decisionGuard-red); }
+    .turn[data-speaker="Facilitator"] { border-left-color:var(--decisionGuard-green); }
     .turn h2 { margin:0 0 5px; font-size:13px; letter-spacing:0; }
     .turn .role { color:var(--vscode-descriptionForeground); font-weight:400; margin-left:5px; }
     .turn p { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; }
-    #decision { border:1px solid var(--vscode-panel-border); border-left:3px solid var(--hyogi-green); padding:10px 11px; margin-top:4px; }
+    #decision { border:1px solid var(--vscode-panel-border); border-left:3px solid var(--decisionGuard-green); padding:10px 11px; margin-top:4px; }
     #decision h2 { margin:0 0 6px; font-size:13px; }
     #decision p { margin:0 0 8px; }
     #decision ol,#decision ul { margin:4px 0 0; padding-left:22px; }
@@ -410,7 +410,7 @@ function getMonitorHtml(nonce) {
 </head>
 <body>
   <header>
-    <div><h1>Hyogi Council</h1><p class="subtitle">Autonomous deliberation monitor</p></div>
+    <div><h1>Decision Guard Council</h1><p class="subtitle">Autonomous deliberation monitor</p></div>
     <div class="actions">
       <button id="rules" class="secondary" type="button">Initialize rules</button>
       <button id="export" class="secondary" type="button" disabled>Export ADR</button>
@@ -505,15 +505,15 @@ var councilRunning = false;
 function activate(context) {
   const provider = new VscodeLmProvider();
   context.subscriptions.push(
-    vscode2.commands.registerCommand("hyogi.openMonitor", () => getOrCreateMonitor()),
-    vscode2.commands.registerCommand("hyogi.initRules", initializeRules),
-    vscode2.lm.registerTool("convene_ai_council", {
+    vscode2.commands.registerCommand("agentGuardians.decision.openMonitor", () => getOrCreateMonitor()),
+    vscode2.commands.registerCommand("agentGuardians.decision.initRules", initializeRules),
+    vscode2.lm.registerTool("decision_review", {
       prepareInvocation(options) {
-        return { invocationMessage: `Hyogi is deliberating: ${options.input.stuckReason.slice(0, 72)}` };
+        return { invocationMessage: `Decision Guard is deliberating: ${options.input.stuckReason.slice(0, 72)}` };
       },
       async invoke(options, token) {
         if (councilRunning) {
-          throw new Error("Hyogi is already deliberating. Reuse the current council result or retry after it completes.");
+          throw new Error("Decision Guard is already deliberating. Reuse the current council result or retry after it completes.");
         }
         councilRunning = true;
         let cancellation;
@@ -534,7 +534,7 @@ function activate(context) {
             controller.signal
           );
           lastDeliberation = { input: options.input, result, assignment };
-          const config = vscode2.workspace.getConfiguration("hyogi");
+          const config = vscode2.workspace.getConfiguration("agentGuardians.decision");
           if (config.get("autoExportAdr", false)) {
             const savedPath = await exportAdr(options.input, result, assignment);
             if (savedPath) postToMonitor({ type: "info", text: `ADR saved: ${savedPath}` });
@@ -564,8 +564,8 @@ function getOrCreateMonitor() {
     return monitorPanel;
   }
   const panel = vscode2.window.createWebviewPanel(
-    "hyogiCouncilMonitor",
-    "Hyogi - Autonomous AI Council",
+    "decisionGuardCouncilMonitor",
+    "Decision Guard - Autonomous AI Council",
     { viewColumn: vscode2.ViewColumn.Beside, preserveFocus: true },
     { enableScripts: true, retainContextWhenHidden: true }
   );
@@ -586,7 +586,7 @@ function getOrCreateMonitor() {
     } catch (error) {
       const messageText = error instanceof Error ? error.message : String(error);
       postToMonitor({ type: "error", text: messageText });
-      void vscode2.window.showErrorMessage(`Hyogi: ${messageText}`);
+      void vscode2.window.showErrorMessage(`Decision Guard: ${messageText}`);
     }
   });
   panel.onDidDispose(() => {
@@ -610,7 +610,7 @@ function postToMonitor(event) {
 async function initializeRules() {
   const folder = vscode2.workspace.workspaceFolders?.[0];
   if (!folder) {
-    void vscode2.window.showErrorMessage("Hyogi: open a workspace before initializing agent rules.");
+    void vscode2.window.showErrorMessage("Decision Guard: open a workspace before initializing agent rules.");
     return;
   }
   const targets = [
@@ -620,9 +620,9 @@ async function initializeRules() {
   ];
   const selected = await vscode2.window.showQuickPick(targets.map((target) => ({
     label: target.label,
-    description: "Insert or update Hyogi's managed circuit-breaker block",
+    description: "Insert or update Decision Guard's managed circuit-breaker block",
     target
-  })), { canPickMany: true, title: "Hyogi: choose instruction files" });
+  })), { canPickMany: true, title: "Decision Guard: choose instruction files" });
   if (!selected?.length) return;
   const encoder = new TextEncoder();
   const completed = [];
@@ -642,7 +642,7 @@ async function initializeRules() {
   if (failed.length > 0) {
     throw new Error(`Updated: ${completed.join(", ") || "none"}. Failed: ${failed.map((item) => `${item.label} (${item.message})`).join("; ")}`);
   }
-  void vscode2.window.showInformationMessage(`Hyogi rules updated: ${completed.join(", ")}`);
+  void vscode2.window.showInformationMessage(`Decision Guard rules updated: ${completed.join(", ")}`);
 }
 async function writeManagedBlock(uri, block, encoder) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -662,15 +662,15 @@ async function writeManagedBlock(uri, block, encoder) {
     await vscode2.workspace.fs.writeFile(uri, encoder.encode(updated));
     return;
   }
-  throw new Error(`File changed repeatedly while Hyogi was updating ${uri.fsPath}. Retry after other edits finish.`);
+  throw new Error(`File changed repeatedly while Decision Guard was updating ${uri.fsPath}. Retry after other edits finish.`);
 }
 async function exportAdr(input, result, assignment, openAfterSave = false) {
   const folder = vscode2.workspace.workspaceFolders?.[0];
   if (!folder) return void 0;
-  const configured = vscode2.workspace.getConfiguration("hyogi").get("adrDirectory", "docs/adr");
+  const configured = vscode2.workspace.getConfiguration("agentGuardians.decision").get("adrDirectory", "docs/adr");
   const segments = configured.replaceAll("\\", "/").split("/").filter(Boolean);
   if (configured.startsWith("/") || /^[A-Za-z]:/.test(configured) || segments.some((segment) => segment === "..")) {
-    throw new Error("hyogi.adrDirectory must be a workspace-relative path without '..'.");
+    throw new Error("agentGuardians.decision.adrDirectory must be a workspace-relative path without '..'.");
   }
   const directory = vscode2.Uri.joinPath(folder.uri, ...segments);
   await vscode2.workspace.fs.createDirectory(directory);
@@ -686,7 +686,7 @@ async function exportAdr(input, result, assignment, openAfterSave = false) {
 }
 function formatAgentResult(assignment, result) {
   return [
-    "## Hyogi Council Decision",
+    "## Decision Guard Council Decision",
     `- Models: Architect=${assignment.Architect}; Critic=${assignment.Critic}; Facilitator=${assignment.Facilitator}`,
     `- Decision: ${result.decision}`,
     `- Rationale: ${result.rationale}`,
