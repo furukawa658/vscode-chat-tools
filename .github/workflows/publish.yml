@@ -188,11 +188,11 @@ jobs:
         if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun install --frozen-lockfile
       - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ (inputs.extension == 'shintoghi' || inputs.extension == 'all') }}
       - run: cargo test --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ (inputs.extension == 'ja-biz-lint' || inputs.extension == 'all') }}
       - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ (inputs.extension == 'fastmd' || inputs.extension == 'all') }}
       - run: bun run build
         if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun test
