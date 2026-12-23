@@ -11,14 +11,14 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 ## Quick start
 
 1. `ext install ShunsukeF.vscode-chat-tools-pack`でインストールし、必要ならVS Codeを再読み込みする。
-2. 信頼済みワークスペースを開き、同梱10拡張が有効になったことを確認する。
-3. 各拡張のコマンドまたはビューを使い、設定・無効化を個別に行う。
+2. 信頼済みワークスペースを開き、ステータスバーの`CHAT LIFECYCLE`または`Copilot Tools: Open Chat Lifecycle`を実行する。
+3. 引き継ぐ場合はTsugi、停止した処理を再開する場合はEien、繰り返した指示をルール化する場合はNeを選ぶ。
 
 ## 要件、プライバシー、サポート
 
 - VS Code 1.105.0以降が必要である。
-- Pack自体はコマンドと設定を提供しない。要件と設定は同梱各拡張に従う。
-- Packは実行コードとデータ処理を持たない。プライバシーは各同梱拡張のREADMEに記載する。
+- PackはTsugi、Eien、Neへ処理を委譲するランチャーを提供する。要件と設定は同梱各拡張に従う。
+- Packランチャー自体はチャットやファイルを読まず、入力を外部へ送らない。プライバシーは各同梱拡張のREADMEに記載する。
 - [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 | 拡張機能 | こんな場面で使う |
