@@ -215,7 +215,13 @@ jobs:
           node_modules/.bin/esbuild src/shintoghi/extension-rust.ts --bundle --platform=node --format=cjs --external:vscode --outfile=extensions/shintoghi/dist/extension.js --minify
           node_modules/.bin/esbuild src/kagi/mcp-server.ts --bundle --platform=node --format=cjs --outfile=extensions/shintoghi/dist/secret-guard-mcp-server.js --minify
       - run: bun test
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ inputs.extension != 'retired-standalone' && inputs.extension != 'publish-prebuilt' }}
+      - name: Test Agent Guardians package
+        if: ${{ inputs.extension == 'publish-prebuilt' }}
+        run: |
+          bun test tests/shintoghi-agent-guard-package.test.ts
+          bun test tests/shintoghi-agent-guard-activation.test.ts
+          bun test tests/shintoghi-runtime.test.ts
       - name: Verify native package contents
         if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' || inputs.extension == 'publish-prebuilt' }}
         run: |
