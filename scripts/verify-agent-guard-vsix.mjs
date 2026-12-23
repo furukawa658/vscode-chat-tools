@@ -53,9 +53,11 @@ for (const expected of required) {
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "shintoghi");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "2.0.0");
+assert.equal(manifest.version, "2.0.1");
 assert.equal(manifest.extensionPack, undefined);
 assert.equal(manifest.displayName, "Agent Guardians");
+const contextTrimManifest = JSON.parse(strFromU8(files["extension/vendor/contexttrim/package.json"]));
+assert.equal(contextTrimManifest.version, "2.0.3");
 
 const toolNames = new Set(manifest.contributes.languageModelTools.map((tool) => tool.name));
 for (const toolName of ["reasoning_anchor", "reasoning_scan", "decision_review"]) {

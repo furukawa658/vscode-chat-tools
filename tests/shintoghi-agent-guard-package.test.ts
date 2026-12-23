@@ -5,6 +5,7 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 const extensionRoot = join(root, "extensions", "shintoghi");
 const manifest = JSON.parse(readFileSync(join(root, "extensions", "shintoghi", "package.json"), "utf8"));
+const contextTrimManifest = JSON.parse(readFileSync(join(extensionRoot, "vendor", "contexttrim", "package.json"), "utf8"));
 const extensionSource = readFileSync(join(root, "src", "shintoghi", "extension-rust.ts"), "utf8");
 const agentGuardSource = readFileSync(join(root, "src", "shintoghi", "agent-guard.ts"), "utf8");
 
@@ -33,6 +34,7 @@ describe("Agent Guardians package contract", () => {
     expect(manifest.publisher).toBe("ShunsukeF");
     expect(manifest.main).toBe("./dist/extension.js");
     expect(manifest.displayName).toBe("Agent Guardians");
+    expect(contextTrimManifest.version).toBe("2.0.3");
     for (const command of guardianCommands) {
       expect(manifest.contributes.commands.map((item: { command: string }) => item.command)).toContain(command);
     }
@@ -82,8 +84,8 @@ describe("Agent Guardians package contract", () => {
     const build = readFileSync(join(root, "build.ts"), "utf8");
     expect(build).toContain("secret-guard-mcp-server.js");
     expect(ignore).toContain("extensions/shintoghi/server");
-    expect(staging).toContain("contexttrim-2.0.2-win32-x64.vsix");
-    expect(staging).toContain("contexttrim-2.0.2-linux-x64.vsix");
+    expect(staging).toContain("contexttrim-2.0.3-win32-x64.vsix");
+    expect(staging).toContain("contexttrim-2.0.3-linux-x64.vsix");
   });
 
   test("documents one install and builds target-specific packages", () => {

@@ -1,9 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+- Update the integrated Context Guard runtime from 2.0.2 to 2.0.3.
+
 ## 2.0.0
 
 - Rebrand the extension as Agent Guardians while preserving the `ShunsukeF.shintoghi` Marketplace identifier for existing installations.
-- Integrate Secret Guard, Code Guard, Context Guard, Reasoning Guard, and Decision Guard into one extension host.
+- Absorb Kagi Secret Guard into Agent Guardians and coordinate all five guards through one status UI.
 - Replace the previous command, setting, MCP provider, and Language Model Tool names with the `agentGuardians.*`, `agent-guardians.*`, `reasoning_*`, `secret_*`, and `decision_review` surfaces.
 - Replace separate Guard status items with one shared Agent Guardians status bar and action menu.
 - Move the standalone Secret Guard out of the Marketplace publishing flow.

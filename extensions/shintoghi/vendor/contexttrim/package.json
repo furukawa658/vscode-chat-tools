@@ -2,7 +2,7 @@
   "name": "inazuma-pwsh",
   "displayName": "Context Guard runtime",
   "description": "Bundled Context Guard runtime for Agent Guardians.",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "publisher": "ShunsukeF",
   "icon": "media/icon.png",
   "license": "MIT",
