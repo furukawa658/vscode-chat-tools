@@ -305,18 +305,24 @@ jobs:
               fi
             fi
           done
-      - name: Unpublish retired standalone Kagi extension
+      - name: Unpublish retired standalone Agent Guard extensions
         if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
-          if output=$(node_modules/.bin/vsce unpublish ShunsukeF.kagi-secret-guard --force --pat "$VSCE_PAT" 2>&1); then
-            printf '%s\n' "$output"
-          else
-            printf '%s\n' "$output"
-            if [[ "$output" == *"not found"* || "$output" == *"does not exist"* ]]; then
-              echo "Standalone Kagi is already removed from the Marketplace."
+          for extension_id in \
+            ShunsukeF.kagi-secret-guard \
+            ShunsukeF.inazuma-pwsh \
+            ShunsukeF.think-xray \
+            ShunsukeF.hyogi; do
+            if output=$(node_modules/.bin/vsce unpublish "$extension_id" --force --pat "$VSCE_PAT" 2>&1); then
+              printf '%s\n' "$output"
             else
-              exit 1
+              printf '%s\n' "$output"
+              if [[ "$output" == *"not found"* || "$output" == *"does not exist"* ]]; then
+                echo "$extension_id is already removed from the Marketplace."
+              else
+                exit 1
+              fi
             fi
-          fi
+          done
