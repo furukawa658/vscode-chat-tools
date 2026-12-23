@@ -208,7 +208,12 @@ jobs:
       - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
         if: ${{ (inputs.extension == 'fastmd' || inputs.extension == 'all') }}
       - run: bun run build
-        if: ${{ inputs.extension != 'retired-standalone' }}
+        if: ${{ inputs.extension != 'retired-standalone' && inputs.extension != 'publish-prebuilt' }}
+      - name: Build Agent Guardians TypeScript bundle
+        if: ${{ inputs.extension == 'publish-prebuilt' }}
+        run: |
+          node_modules/.bin/esbuild src/shintoghi/extension-rust.ts --bundle --platform=node --format=cjs --external:vscode --outfile=extensions/shintoghi/dist/extension.js --minify
+          node_modules/.bin/esbuild src/kagi/mcp-server.ts --bundle --platform=node --format=cjs --outfile=extensions/shintoghi/dist/secret-guard-mcp-server.js --minify
       - run: bun test
         if: ${{ inputs.extension != 'retired-standalone' }}
       - name: Verify native package contents

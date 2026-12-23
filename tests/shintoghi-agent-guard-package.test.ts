@@ -112,6 +112,8 @@ describe("Agent Guardians package contract", () => {
     expect(publish).toContain("publish-prebuilt");
     expect(publish).toContain("artifact_run_id");
     expect(publish).toContain("run-id: ${{ inputs.artifact_run_id }}");
+    expect(publish).toContain("Build Agent Guardians TypeScript bundle");
+    expect(publish).toContain("inputs.extension != 'publish-prebuilt'");
     const retirementSkips = publish.match(/if: \$\{\{ inputs\.extension != 'retired-standalone' \}\}/g) ?? [];
     expect(retirementSkips.length).toBeGreaterThanOrEqual(4);
     expect(publish).toContain("if: ${{ (inputs.extension == 'shintoghi' || inputs.extension == 'publish-prebuilt' || inputs.extension == 'all') }}");
