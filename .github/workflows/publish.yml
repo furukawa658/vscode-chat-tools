@@ -26,6 +26,7 @@ on:
           - teraterm-mcp
           - editor-pack
           - pack
+          - retired-standalone
 jobs:
   build-shintoghi:
     if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
@@ -180,15 +181,22 @@ jobs:
         if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
       - uses: oven-sh/setup-bun@v2
       - uses: mlugg/setup-zig@v2
+        if: ${{ inputs.extension != 'retired-standalone' }}
         with:
           version: 0.15.2
       - run: rustup target add wasm32-unknown-unknown
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun install --frozen-lockfile
       - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: cargo test --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun run build
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun test
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - name: Verify native package contents
         if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
         run: |
@@ -217,6 +225,7 @@ jobs:
           grep -q '^bin/mem-presser-win32-arm64.exe$' <<< "$files"
       # pack は依存先の公開後でないと失敗するため最後に公開する
       - name: Publish
+        if: ${{ inputs.extension != 'retired-standalone' }}
         env:
           GH_TOKEN: ${{ github.token }}
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
@@ -305,18 +314,24 @@ jobs:
               fi
             fi
           done
-      - name: Unpublish retired standalone Kagi extension
-        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
+      - name: Unpublish retired standalone Agent Guard extensions
+        if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' || inputs.extension == 'retired-standalone' }}
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
-          if output=$(node_modules/.bin/vsce unpublish ShunsukeF.kagi-secret-guard --force --pat "$VSCE_PAT" 2>&1); then
-            printf '%s\n' "$output"
-          else
-            printf '%s\n' "$output"
-            if [[ "$output" == *"not found"* || "$output" == *"does not exist"* ]]; then
-              echo "Standalone Kagi is already removed from the Marketplace."
+          for extension_id in \
+            ShunsukeF.kagi-secret-guard \
+            ShunsukeF.inazuma-pwsh \
+            ShunsukeF.think-xray \
+            ShunsukeF.hyogi; do
+            if output=$(node_modules/.bin/vsce unpublish "$extension_id" --force --pat "$VSCE_PAT" 2>&1); then
+              printf '%s\n' "$output"
             else
-              exit 1
+              printf '%s\n' "$output"
+              if [[ "$output" == *"not found"* || "$output" == *"does not exist"* ]]; then
+                echo "$extension_id is already removed from the Marketplace."
+              else
+                exit 1
+              fi
             fi
-          fi
+          done
