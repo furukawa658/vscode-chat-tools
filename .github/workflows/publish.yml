@@ -181,15 +181,22 @@ jobs:
         if: ${{ inputs.extension == 'ja-biz-lint' || inputs.extension == 'all' }}
       - uses: oven-sh/setup-bun@v2
       - uses: mlugg/setup-zig@v2
+        if: ${{ inputs.extension != 'retired-standalone' }}
         with:
           version: 0.15.2
       - run: rustup target add wasm32-unknown-unknown
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun install --frozen-lockfile
       - run: cargo test --manifest-path extensions/shintoghi/rust-core/Cargo.toml
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: cargo test --manifest-path extensions/ja-biz-lint/rust-core/Cargo.toml
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: cargo test --manifest-path extensions/fastmd/rust-core/Cargo.toml
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun run build
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - run: bun test
+        if: ${{ inputs.extension != 'retired-standalone' }}
       - name: Verify native package contents
         if: ${{ inputs.extension == 'shintoghi' || inputs.extension == 'all' }}
         run: |

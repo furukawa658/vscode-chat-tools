@@ -109,7 +109,8 @@ describe("Agent Guardians package contract", () => {
     expect(publish).toContain("for target in win32-x64 linux-x64 linux-arm64 darwin-x64 darwin-arm64");
     expect(publish).toContain("verify-agent-guard-vsix.mjs");
     expect(publish).toContain("retired-standalone");
-    expect(publish).toContain("if: ${{ inputs.extension != 'retired-standalone' }}");
+    const retirementSkips = publish.match(/if: \$\{\{ inputs\.extension != 'retired-standalone' \}\}/g) ?? [];
+    expect(retirementSkips.length).toBeGreaterThanOrEqual(8);
     for (const extensionId of [
       "ShunsukeF.kagi-secret-guard",
       "ShunsukeF.inazuma-pwsh",
