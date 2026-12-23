@@ -14,14 +14,14 @@ For Copilot Chat users who want the coordinated workflow extensions installed to
 ## Quick start
 
 1. Install with `ext install ShunsukeF.vscode-chat-tools-pack` and reload VS Code if prompted.
-2. Open a trusted workspace and confirm the included extensions are installed and enabled.
-3. Open each extension's documented command or view; configure or disable the extensions independently.
+2. Open a trusted workspace and select `CHAT LIFECYCLE` in the status bar or run `Copilot Tools: Open Chat Lifecycle`.
+3. Choose Tsugi to hand off a chat, Eien to continue unattended work, or Ne to turn repeated guidance into reusable rules.
 
 ## Requirements, privacy, and support
 
 - Requires VS Code 1.105.0 or later.
-- This extension pack contributes no commands or settings of its own. Each bundled extension has its own requirements and configuration.
-- The pack itself contains no code or data processing. Privacy behavior belongs to each included extension and is documented on its Marketplace page.
+- The pack provides one launcher that delegates to Tsugi, Eien, and Ne. Each bundled extension keeps its own requirements and configuration.
+- The launcher itself does not read chats or files and does not send input externally. Privacy behavior belongs to each included extension and is documented on its Marketplace page.
 - [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Keep Copilot work moving: preserve context, resume stalled tasks, automate workflows, validate code, test boundaries, and turn repeatable work into reusable agent skills.

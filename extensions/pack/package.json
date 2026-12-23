@@ -2,12 +2,16 @@
   "name": "vscode-chat-tools-pack",
   "displayName": "Copilot Chat Power Pack",
   "description": "Keep Copilot work moving: preserve context, resume stalled tasks, automate workflows, validate code, test boundaries, and turn repeatable work into reusable agent skills.",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "engines": {
     "vscode": "^1.105.0"
   },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "categories": [
     "Extension Packs",
     "Chat"
@@ -28,6 +32,14 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/furukawa658/vscode-chat-tools"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "copilotChatTools.openChatLifecycle",
+        "title": "Copilot Tools: Open Chat Lifecycle"
+      }
+    ]
   },
   "extensionPack": [
     "ShunsukeF.tsugi",

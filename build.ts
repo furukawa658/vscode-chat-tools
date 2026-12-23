@@ -20,6 +20,7 @@ for (const [dir, entry] of [
   ["shitatame", "src/shitatame/extension.ts"],
   ["chizu", "src/chizu/extension.ts"],
   ["waza", "src/waza/extension.ts"],
+  ["pack", "src/pack/extension.ts"],
   ["ja-biz-lint", "src/ja-biz-lint/extension.ts"],
   ["fastmd", "src/fastmd/extension.ts"],
   ["block-move", "src/block-move/extension.ts"],
