@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildTtl, findDangerousCommand, redact, sessionStatus, ttlString, assertHost, assertCredentialName } from "../src/teraterm-mcp/ttl";
+import { buildTtl, findDangerousCommand, preflightSession, redact, sessionStatus, ttlString, assertHost, assertCredentialName } from "../src/teraterm-mcp/ttl";
 import { parseCredentialList, parseCredentialOutput } from "../src/teraterm-mcp/credentials";
 import { parseSerialComm } from "../src/teraterm-mcp/ports";
 
@@ -45,6 +45,67 @@ describe("dangerous command guard", () => {
   test.each(["show version", "ls -l", "ip addr", "cat /etc/hosts"])("allows %s", (command) => expect(findDangerousCommand(command)).toBeUndefined());
 });
 
+describe("session preflight", () => {
+  test("returns endpoint, warnings and blocked commands without credentials", () => {
+    const result = preflightSession({
+      protocol: "telnet",
+      host: "192.0.2.10",
+      commands: ["show version", "reload"],
+      prompts: ["> "],
+      timeoutSeconds: 10,
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.endpoint).toBe("telnet://192.0.2.10:23");
+    expect(result.findings).toContainEqual(expect.objectContaining({ ruleId: "TTX-001", severity: "error" }));
+    expect(result.findings).toContainEqual(expect.objectContaining({ ruleId: "TTX-002", severity: "warning" }));
+    expect(JSON.stringify(result)).not.toContain("password");
+  });
+
+  test("warns when SSH has no saved credential", () => {
+    const result = preflightSession({
+      protocol: "ssh",
+      host: "switch1.example.test",
+      commands: ["show version"],
+      prompts: ["# "],
+      timeoutSeconds: 10,
+    });
+
+    expect(result.status).toBe("ready-with-warnings");
+    expect(result.endpoint).toBe("ssh://switch1.example.test:22");
+    expect(result.findings).toContainEqual(expect.objectContaining({ ruleId: "TTX-003", severity: "warning" }));
+  });
+
+  test("accepts a safe SSH session with a credential", () => {
+    const result = preflightSession({
+      protocol: "ssh",
+      host: "switch1.example.test",
+      credentialName: "router1",
+      commands: ["show version"],
+      prompts: ["# "],
+      timeoutSeconds: 10,
+    });
+
+    expect(result).toEqual({ status: "ready", endpoint: "ssh://switch1.example.test:22", findings: [] });
+  });
+
+  test.each([
+    { protocol: "ssh" as const, host: "bad host", commands: ["show version"] },
+    { protocol: "serial" as const, comPort: 0, commands: ["show version"] },
+    { protocol: "serial" as const, comPort: 3, baudRate: 200, commands: ["show version"] },
+    { protocol: "ssh" as const, host: "switch1", credentialName: "router1", commands: ["show\nversion"] },
+  ])("blocks invalid preflight input: %o", (input) => {
+    const result = preflightSession({
+      ...input,
+      prompts: ["# "],
+      timeoutSeconds: 10,
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.findings).toContainEqual(expect.objectContaining({ severity: "error" }));
+  });
+});
+
 describe("redaction and status", () => {
   test("masks secrets and strips ANSI", () => {
     expect(redact("\x1b[31mpass hunter2 hunter2\x1b[0m", ["hunter2"])).toBe("pass ******** ********");
@@ -74,6 +135,9 @@ describe("package contract", () => {
   const dir = join(import.meta.dir, "..", "extensions");
   const manifest = JSON.parse(readFileSync(join(dir, "teraterm-mcp", "package.json"), "utf8"));
   test("manifest", () => {
+    expect(manifest.name).toBe("teraterm-mcp");
+    expect(manifest.displayName).toContain("TERATERM-X-RAY");
+    expect(manifest.version).toBe("0.2.0");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.teraterm-mcp");
     expect(manifest.os).toEqual(["win32"]);
   });

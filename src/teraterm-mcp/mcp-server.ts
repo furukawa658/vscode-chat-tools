@@ -4,9 +4,9 @@ import { z } from "zod";
 import { listCredentials, readCredential } from "./credentials";
 import { listSerialPorts } from "./ports";
 import { runSession } from "./session";
-import { assertCredentialName, assertSafeCommands } from "./ttl";
+import { assertCredentialName, assertSafeCommands, preflightSession } from "./ttl";
 
-const server = new McpServer({ name: "teraterm-mcp", version: "0.1.0" });
+const server = new McpServer({ name: "teraterm-xray", version: "0.2.0" });
 const text = (value: unknown, isError = false) => ({ isError, content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
 server.registerTool("list_serial_ports", {
@@ -23,6 +23,24 @@ server.registerTool("list_saved_credentials", {
   inputSchema: {},
 }, async () => {
   try { return text({ credentials: await listCredentials() }); } catch (error) { return text({ error: (error as Error).message }, true); }
+});
+
+server.registerTool("preflight_teraterm_session", {
+  title: "Preflight a Tera Term session",
+  description: "Validate the endpoint, command safety, encryption and SSH credential selection without connecting to the target.",
+  inputSchema: {
+    protocol: z.enum(["ssh", "telnet", "serial"]),
+    host: z.string().max(253).optional().describe("Host name or IP address (ssh/telnet)"),
+    port: z.number().int().min(1).max(65535).optional(),
+    comPort: z.number().int().min(1).max(256).optional().describe("COM port number (serial), e.g. 3 for COM3"),
+    baudRate: z.number().int().min(300).max(4000000).default(9600),
+    credentialName: z.string().max(64).optional().describe("Credential Manager entry name to use for SSH password login"),
+    commands: z.array(z.string().max(1000)).min(1).max(50),
+    prompts: z.array(z.string().min(1).max(64)).min(1).max(10).default(["# ", "$ ", "> "]),
+    timeoutSeconds: z.number().int().min(1).max(300).default(30),
+  },
+}, async (input) => {
+  try { return text(preflightSession(input)); } catch (error) { return text({ error: (error as Error).message }, true); }
 });
 
 server.registerTool("run_teraterm_session", {
