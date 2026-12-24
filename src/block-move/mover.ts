@@ -11,6 +11,23 @@ export interface MoveResult {
   reason?: string;
 }
 
+export interface StructureItem {
+  id: string;
+  path: string;
+  arrayPath: string;
+  label: string;
+  start: number;
+  end: number;
+  index: number;
+  count: number;
+  depth: number;
+}
+
+export interface StructureModel {
+  items: StructureItem[];
+  error?: string;
+}
+
 interface BlockRange {
   start: number;
   end: number;
@@ -260,6 +277,116 @@ function moveJsonc(source: string, offset: number, direction: MoveDirection, all
   const nextErrors = jsonErrors(moved.text);
   if (nextErrors.length > 0) return { changed: false, text: source, reason: "JSON validation error after move" };
   return { changed: moved.text !== source, text: moved.text, cursorOffset: moved.cursorOffset };
+}
+
+function pathSegment(source: string, node: JsonNode): string {
+  const key = node.children?.[0];
+  if (!key) return "?";
+  const value = source.slice(key.offset, key.offset + key.length);
+  try {
+    const parsed = JSON.parse(value);
+    return typeof parsed === "string" && /^[A-Za-z_$][\w$]*$/.test(parsed) ? `.${parsed}` : `[${value}]`;
+  } catch {
+    return `[${JSON.stringify(value)}]`;
+  }
+}
+
+function itemLabel(source: string, start: number, end: number): string {
+  const compact = source.slice(start, end).replace(/\/\/.*$/gm, "").replace(/\s+/g, " ").trim();
+  const named = compact.match(/(?:\"(?:name|title|label|id)\"|(?:^|[\s{,])(?:name|title|label|id))\s*:\s*[\"']?([^\"',}\]]+)/i);
+  const value = named?.[1]?.trim() || compact;
+  return value.length > 72 ? `${value.slice(0, 69)}...` : value;
+}
+
+function jsonStructure(source: string, language: "json" | "jsonc"): StructureModel {
+  const parseErrors: JsonParseError[] = [];
+  const root = parseTree(source, parseErrors, {
+    allowTrailingComma: true,
+    disallowComments: language !== "jsonc",
+    allowEmptyContent: false,
+  });
+  if (!root || parseErrors.length > 0) {
+    return { items: [], error: `JSON syntax error at offset ${parseErrors[0]?.offset ?? 0}` };
+  }
+
+  const items: StructureItem[] = [];
+  const visit = (node: JsonNode, path: string, depth: number) => {
+    if (node.type === "array" && node.children) {
+      node.children.forEach((child, index) => {
+        const childPath = `${path}[${index}]`;
+        items.push({
+          id: `${childPath}:${child.offset}`,
+          path: childPath,
+          arrayPath: path,
+          label: itemLabel(source, child.offset, child.offset + child.length),
+          start: child.offset,
+          end: child.offset + child.length,
+          index,
+          count: node.children!.length,
+          depth,
+        });
+        visit(child, childPath, depth + 1);
+      });
+      return;
+    }
+    if (node.type === "object" && node.children) {
+      for (const property of node.children) {
+        const value = property.children?.[1];
+        if (value) visit(value, `${path}${pathSegment(source, property)}`, depth);
+      }
+      return;
+    }
+    node.children?.forEach((child) => visit(child, path, depth));
+  };
+  visit(root, "$", 0);
+  return { items };
+}
+
+function yamlStructure(source: string): StructureModel {
+  const document = parseDocument(source, { keepSourceTokens: true, prettyErrors: true });
+  if (document.errors.length > 0 || !document.contents) {
+    return { items: [], error: document.errors[0]?.message ?? "YAML document is empty" };
+  }
+
+  const items: StructureItem[] = [];
+  const visit = (node: YamlNode, path: string, depth: number) => {
+    if (isSeq(node)) {
+      const children = node.items.filter(isNode);
+      children.forEach((child, index) => {
+        const range = child.range;
+        if (!range) return;
+        const childPath = `${path}[${index}]`;
+        items.push({
+          id: `${childPath}:${range[0]}`,
+          path: childPath,
+          arrayPath: path,
+          label: itemLabel(source, range[0], range[1]),
+          start: range[0],
+          end: range[1],
+          index,
+          count: children.length,
+          depth,
+        });
+        visit(child, childPath, depth + 1);
+      });
+      return;
+    }
+    if (isMap(node)) {
+      for (const pair of node.items) {
+        if (!pair.value || !isNode(pair.value)) continue;
+        const keyRange = pair.key && isNode(pair.key) ? pair.key.range : undefined;
+        const rawKey = keyRange ? source.slice(keyRange[0], keyRange[1]).trim() : "?";
+        const childSegment = /^[A-Za-z_$][\w$]*$/.test(rawKey) ? `.${rawKey}` : `[${JSON.stringify(rawKey)}]`;
+        visit(pair.value, `${path}${childSegment}`, depth);
+      }
+    }
+  };
+  visit(document.contents, "$", 0);
+  return { items };
+}
+
+export function buildStructureModel(source: string, language: StructuredLanguage): StructureModel {
+  return language === "yaml" ? yamlStructure(source) : jsonStructure(source, language);
 }
 
 export function moveStructuralBlock(

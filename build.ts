@@ -3,12 +3,14 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { buildZig } from "./scripts/build-zig";
 import { buildFastmd } from "./scripts/build-fastmd";
+import { buildBlockMove } from "./scripts/build-block-move";
 import "./scripts/build-shintoghi";
 import "./scripts/build-mem-presser";
 import "./scripts/build-ja-biz-lint";
 
 buildZig();
 await buildFastmd();
+await buildBlockMove();
 for (const [dir, entry] of [
   ["tsugi", "src/tsugi/extension.ts"],
   ["eien", "src/eien/extension.ts"],

@@ -1,5 +1,29 @@
 import { expect, test } from "bun:test";
-import { moveStructuralBlock } from "../src/block-move/mover";
+import { buildStructureModel, moveStructuralBlock } from "../src/block-move/mover";
+
+test("builds a movable JSON outline with stable offsets", () => {
+  const source = '{\n  "items": [\n    { "name": "alpha" },\n    { "name": "beta" }\n  ]\n}\n';
+
+  const model = buildStructureModel(source, "json");
+
+  expect(model.error).toBeUndefined();
+  expect(model.items.map((item) => item.path)).toEqual(["$.items[0]", "$.items[1]"]);
+  expect(model.items.map((item) => item.label)).toEqual(["alpha", "beta"]);
+  expect(model.items.map((item) => source.slice(item.start, item.end))).toEqual([
+    "{ \"name\": \"alpha\" }",
+    "{ \"name\": \"beta\" }",
+  ]);
+});
+
+test("builds a movable YAML outline with source ranges", () => {
+  const source = "items:\n  - name: alpha\n  - name: beta\n";
+
+  const model = buildStructureModel(source, "yaml");
+
+  expect(model.error).toBeUndefined();
+  expect(model.items.map((item) => item.path)).toEqual(["$.items[0]", "$.items[1]"]);
+  expect(model.items.map((item) => item.label)).toEqual(["alpha", "beta"]);
+});
 
 test("moves a YAML sequence item with attached comments and preserves slot whitespace", () => {
   const source = [
