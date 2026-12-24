@@ -2,7 +2,7 @@
   "name": "block-move",
   "displayName": "Block Move - YAML/JSONC Structural Mover",
   "description": "Move YAML sequence items and JSON/JSONC array blocks in the text editor while preserving comments, blank lines, and document style.",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",
@@ -34,7 +34,9 @@
   "activationEvents": [
     "onLanguage:yaml",
     "onLanguage:json",
-    "onLanguage:jsonc"
+    "onLanguage:jsonc",
+    "onCustomEditor:blockMove.editor",
+    "onCommand:block-move.open"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -44,7 +46,8 @@
     "dist/**",
     "icon.png",
     "banner.png",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -52,7 +55,30 @@
     }
   },
   "contributes": {
+    "customEditors": [
+      {
+        "viewType": "blockMove.editor",
+        "displayName": "Block Move",
+        "selector": [
+          { "filenamePattern": "*.json" },
+          { "filenamePattern": "*.jsonc" },
+          { "filenamePattern": "*.yaml" },
+          { "filenamePattern": "*.yml" }
+        ],
+        "priority": "option"
+      }
+    ],
     "commands": [
+      {
+        "command": "block-move.open",
+        "title": "Block Move: Open Structural Editor",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "block-move.openSource",
+        "title": "Block Move: Open Source",
+        "icon": "$(code)"
+      },
       {
         "command": "block-move.moveUp",
         "title": "Block Move: Move Structural Block Up"
@@ -77,6 +103,25 @@
       }
     ],
     "menus": {
+      "explorer/context": [
+        {
+          "command": "block-move.open",
+          "when": "resourceExtname == .json || resourceExtname == .jsonc || resourceExtname == .yaml || resourceExtname == .yml",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "block-move.open",
+          "when": "activeCustomEditorId != blockMove.editor && (resourceExtname == .json || resourceExtname == .jsonc || resourceExtname == .yaml || resourceExtname == .yml)",
+          "group": "navigation"
+        },
+        {
+          "command": "block-move.openSource",
+          "when": "activeCustomEditorId == blockMove.editor",
+          "group": "navigation"
+        }
+      ],
       "editor/context": [
         {
           "command": "block-move.moveUp",

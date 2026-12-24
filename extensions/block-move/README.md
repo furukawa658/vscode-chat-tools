@@ -14,8 +14,12 @@ For developers who reorder YAML sequence items or JSON/JSONC array elements whil
 ## Quick start
 
 1. Install with `ext install ShunsukeF.block-move` and reload VS Code if prompted.
-2. Open a YAML, JSON, or JSONC file in a trusted workspace and place the cursor inside a supported block.
-3. Press `Alt+Up` or `Alt+Down`, or run **Block Move: Move Structural Block Up/Down**.
+2. Open JSON, JSONC, YAML, or YML in the normal text editor or structural editor.
+3. To use the structural editor, choose the Block Move editor action, the Explorer context menu, or **Reopen Editor With... > Block Move**.
+4. Select an item and press `Alt+Up` or `Alt+Down`. The structural editor also supports direct source editing.
+5. Choose **Open Source** to return to VS Code's normal text editor.
+
+The structural editor provides a movable outline on the left and an editable source pane on the right. It supports document save, syntax feedback, Undo/Redo, and external document updates. Invalid intermediate text remains editable while structural operations pause until parsing succeeds.
 
 ## Requirements, privacy, and support
 

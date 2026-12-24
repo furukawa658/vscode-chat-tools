@@ -74,7 +74,7 @@ async function run() {
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
-    "block-move": { id: "ShunsukeF.block-move", commands: ["block-move.moveUp", "block-move.moveDown"] },
+    "block-move": { id: "ShunsukeF.block-move", commands: ["block-move.open", "block-move.openSource", "block-move.moveUp", "block-move.moveDown"] },
     shintoghi: { id: "ShunsukeF.shintoghi", commands: ["agentGuardians.showStatus", "agentGuardians.code.scanDocument", "agentGuardians.secret.auditWorkspace", "agentGuardians.reasoning.scan", "agentGuardians.decision.openMonitor"] },
     "mem-presser": { id: "ShunsukeF.mem-presser", commands: ["mempressor.compress", "mempressor.refresh", "mempressor.showStatus"] },
   };
@@ -107,6 +107,22 @@ async function run() {
     return;
   }
   if (target === "block-move") {
+    const extensionRoot = extension.extensionUri.fsPath;
+    for (const file of ["extension.js", "webview.js", "webview.css"]) {
+      assert.ok(existsSync(join(extensionRoot, "dist", file)), `Block Move is missing ${file}`);
+    }
+    const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri;
+    assert.ok(workspacePath, "Block Move smoke workspace was not opened");
+    const jsonUri = vscode.Uri.joinPath(workspacePath, "block-move-smoke.json");
+    await vscode.workspace.fs.writeFile(jsonUri, Buffer.from('{\n  "items": [\n    { "name": "alpha" },\n    { "name": "beta" }\n  ]\n}\n', "utf8"));
+    await vscode.commands.executeCommand("block-move.open", jsonUri);
+    await delay(750);
+    let tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
+    assert.ok(tabs.some((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.viewType === "blockMove.editor"), "Block Move custom editor did not open");
+    await vscode.commands.executeCommand("block-move.openSource", jsonUri);
+    await delay(300);
+    assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), jsonUri.toString());
+
     const document = await vscode.workspace.openTextDocument({
       language: "yaml",
       content: "items:\n  - name: alpha\n  # beta docs\n  - name: beta\n",

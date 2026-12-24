@@ -11,8 +11,17 @@ YAMLの配列要素やJSON/JSONCの配列要素を、付随コメントと書式
 ## Quick start
 
 1. `ext install ShunsukeF.block-move`でインストールし、必要ならVS Codeを再読み込みする。
-2. 信頼済みワークスペースでYAML、JSON、JSONCを開き、対象要素内へカーソルを置く。
-3. `Alt+Up`または`Alt+Down`を押す。`Block Move: Move Structural Block Up`と`Block Move: Move Structural Block Down`も使える。
+2. JSON、JSONC、YAML、YMLを通常のテキストエディターまたは構造エディターで開く。
+3. 構造エディターを使う場合、エディター右上のBlock Moveアイコン、Explorerの右クリックメニュー、または`Open With...`から`Block Move`を選ぶ。
+4. 対象要素を選び、`Alt+Up`または`Alt+Down`で移動する。原文の直接編集も構造エディターで行える。
+5. 通常のテキストエディターへ戻るには、`Open Source`を選ぶ。
+
+## 構造エディター
+
+- 左側の構造一覧からJSON配列要素またはYAMLシーケンス要素を選べる。
+- 右側のSource欄で、通常のテキストと同様に文書を直接編集できる。
+- 文書の保存、構文エラー表示、VS CodeのUndo/Redo、外部変更の同期に対応する。
+- 無効な入力中は原文を保持し、構造一覧だけを停止する。構文を戻すと再解析する。
 
 ## 保持する内容
 
