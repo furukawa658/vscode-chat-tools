@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { matchesImageSignature, supportedImageExtension } from "./clipboard";
-import { exportHtml, exportPdf, readExportImageAssets, saveMermaidImage } from "./document-export";
+import { exportHtml, exportPdf, exportPng, readExportImageAssets, saveMermaidImage } from "./document-export";
 import { computeLineHunks, externalBlockChanges, ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
 import { minimalTextReplacement, parseLocalCodeReference, sanitizeMermaidOutput } from "./output";
@@ -178,7 +178,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       requestId?: string;
       markdown?: string;
       relativePaths?: string[];
-      format?: "html" | "pdf";
+      format?: "html" | "pdf" | "png";
       html?: string;
       data?: string;
     };
@@ -219,7 +219,9 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
         }
       } else if (message.format === "pdf" && !await exportPdf(message.html, document.uri)) {
         await state.panel.webview.postMessage({ type: "exportPdfFallback" });
-      } else if (message.format !== "pdf") {
+      } else if (message.format === "png" && !await exportPng(message.html, document.uri)) {
+        await state.panel.webview.postMessage({ type: "exportFailed", detail: "Fastmd could not find a system browser for PNG export." });
+      } else if (message.format !== "pdf" && message.format !== "png") {
         await state.panel.webview.postMessage({ type: "exportFailed", detail: "Unsupported export format." });
       }
       return;
@@ -233,6 +235,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
           type: "clipboardWriteResult",
           requestId: message.requestId,
           action: message.type === "cutSelectedBlocks" ? "cut" : "copy",
+          markdown,
           success: true,
         });
       } catch (error) {

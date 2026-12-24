@@ -7,7 +7,7 @@ import { findTextMatches, TextMatch } from "./search";
 import { deleteSelectedBlocks, duplicateSelectedBlocks, insertBlocksAfter, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "./selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
-import { buildExportSnapshot, serializeSvg, svgToPngBlob } from "./webview-export";
+import { buildExportSnapshot, buildSelectionClipboardHtml, serializeSvg, svgToPngBlob } from "./webview-export";
 import type { SessionBlockDiff } from "./wasm";
 
 type Alignment = "none" | "left" | "center" | "right";
@@ -74,11 +74,12 @@ interface FastmdIncomingMessage {
   hasAutoSave?: boolean;
   requestId?: string;
   action?: "copy" | "cut";
+  markdown?: string;
   success?: boolean;
   patched?: boolean;
   assets?: Record<string, string>;
   styles?: string;
-  format?: "html" | "pdf";
+  format?: "html" | "pdf" | "png";
   result?: string;
 }
 
@@ -736,11 +737,40 @@ function writeSelectedBlocksToClipboard(action: "copy" | "cut"): void {
   if (action === "cut" && indexes.some((index) => blocks[index]?.type === "frontMatter")) return;
   const requestId = `clipboard-${++clipboardRequestSequence}`;
   pendingClipboardWrites.set(requestId, { action, indexes, editGeneration });
+  showClipboardNotice("Copying selected blocks...");
   vscode.postMessage({
     type: action === "cut" ? "cutSelectedBlocks" : "copySelectedBlocks",
     requestId,
     blocks: indexes.map((index) => blocks[index]),
   });
+}
+
+async function writeRichClipboard(markdown: string, indexes: readonly number[], expectedEditGeneration: number): Promise<boolean> {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") return false;
+  const documentRoot = app.querySelector<HTMLElement>(".document-canvas");
+  if (!documentRoot) return false;
+  const selected = indexes
+    .map((index) => documentRoot.querySelector<HTMLElement>(`.document-block[data-index="${index}"]`))
+    .filter((block): block is HTMLElement => Boolean(block));
+  await renderMermaidPreviews(selected.flatMap((block) => [...block.querySelectorAll<HTMLElement>("[data-mermaid-index]")]));
+  if (expectedEditGeneration !== editGeneration) return false;
+  const clipboardRoot = document.createElement("div");
+  for (const block of selected) clipboardRoot.append(block.cloneNode(true));
+  const relativePaths = [...clipboardRoot.querySelectorAll<HTMLImageElement>("img[data-image-src]")]
+    .map((image) => image.dataset.imageSrc ?? "")
+    .filter(Boolean);
+  const assets = relativePaths.length > 0 ? (await requestExportAssets(relativePaths)).assets : {};
+  const html = buildSelectionClipboardHtml(
+    clipboardRoot,
+    indexes,
+    document.documentElement.getAttribute("style") ?? "",
+    assets,
+  );
+  await navigator.clipboard.write([new ClipboardItem({
+    "text/plain": new Blob([markdown], { type: "text/plain" }),
+    "text/html": new Blob([html], { type: "text/html" }),
+  })]);
+  return true;
 }
 
 function pasteClipboardBlocks(markdown?: string): void {
@@ -886,6 +916,7 @@ function render(): void {
         <div class="export-menu-popover">
           <button class="small-button" data-export="html">Self-contained HTML</button>
           <button class="small-button" data-export="pdf">PDF</button>
+          ${slideMode ? `<button class="small-button" data-export="png">Current slide PNG</button>` : ""}
         </div>
       </details>
       <button class="primary-button" data-host-action="add">+ Add block</button>
@@ -923,26 +954,32 @@ function requestExportAssets(relativePaths: string[]): Promise<{ assets: Record<
   });
 }
 
-async function exportDocument(format: "html" | "pdf"): Promise<void> {
+async function exportDocument(format: "html" | "pdf" | "png"): Promise<void> {
   const documentRoot = app.querySelector<HTMLElement>(".document-canvas");
   if (!documentRoot) return;
   const buttons = [...app.querySelectorAll<HTMLButtonElement>("[data-export]")];
   buttons.forEach((button) => { button.disabled = true; });
   try {
     await renderMermaidPreviews(app.querySelectorAll<HTMLElement>("[data-mermaid-index]"));
-    const relativePaths = [...app.querySelectorAll<HTMLImageElement>("img[data-image-src]")]
+    const exportRoot = documentRoot.cloneNode(true) as HTMLElement;
+    const exportSlideIndexes = [...slideIndexes];
+    const exportSlideMode = slideMode;
+    const exportActiveSlide = activeSlide;
+    const exportRootStyle = document.documentElement.getAttribute("style") ?? "";
+    const exportTitle = blocks.find((block) => block.type === "heading")?.text?.trim() || "Fastmd document";
+    const relativePaths = [...exportRoot.querySelectorAll<HTMLImageElement>("img[data-image-src]")]
       .map((image) => image.dataset.imageSrc ?? "")
       .filter(Boolean);
     const prepared = await requestExportAssets(relativePaths);
-    const title = blocks.find((block) => block.type === "heading")?.text?.trim() || "Fastmd document";
-    const html = buildExportSnapshot(documentRoot, {
-      title,
-      rootStyle: document.documentElement.getAttribute("style") ?? "",
+    const html = buildExportSnapshot(exportRoot, {
+      title: exportTitle,
+      rootStyle: exportRootStyle,
       styles: prepared.styles,
-      slideIndexes,
-      slideMode,
+      slideIndexes: exportSlideIndexes,
+      slideMode: exportSlideMode,
       imageAssets: prepared.assets,
       includeViewerScript: format === "html",
+      activeSlide: exportActiveSlide,
     });
     vscode.postMessage({ type: "exportDocument", format, html });
   } catch (error) {
@@ -1839,16 +1876,27 @@ window.addEventListener("message", (event) => {
       showClipboardNotice(message.detail ?? "Clipboard operation failed");
       return;
     }
-    if (request.action === "cut"
-      && request.editGeneration === editGeneration
-      && sameSelection(request.indexes, [...normalizeBlockSelection(selectedBlockIndexes, blocks.length)])) {
-      applySelectionResult(deleteSelectedBlocks(blocks, selectedBlockIndexes), true);
-      showClipboardNotice(`Cut ${request.indexes.length} ${request.indexes.length === 1 ? "block" : "blocks"}`);
-    } else if (request.action === "cut") {
-      showClipboardNotice("Copied; selection changed before cut");
-    } else {
-      showClipboardNotice(`Copied ${request.indexes.length} ${request.indexes.length === 1 ? "block" : "blocks"}`);
-    }
+    void (async () => {
+      let richCopy = false;
+      if (message.markdown && request.editGeneration === editGeneration
+        && sameSelection(request.indexes, [...normalizeBlockSelection(selectedBlockIndexes, blocks.length)])) {
+        try {
+          richCopy = await writeRichClipboard(message.markdown, request.indexes, request.editGeneration);
+        } catch {
+          richCopy = false;
+        }
+      }
+      if (request.action === "cut"
+        && request.editGeneration === editGeneration
+        && sameSelection(request.indexes, [...normalizeBlockSelection(selectedBlockIndexes, blocks.length)])) {
+        applySelectionResult(deleteSelectedBlocks(blocks, selectedBlockIndexes), true);
+        showClipboardNotice(`Cut ${request.indexes.length} ${request.indexes.length === 1 ? "block" : "blocks"}${richCopy ? " with formatting" : ""}`);
+      } else if (request.action === "cut") {
+        showClipboardNotice("Copied; selection changed before cut");
+      } else {
+        showClipboardNotice(`Copied ${request.indexes.length} ${request.indexes.length === 1 ? "block" : "blocks"}${richCopy ? " with formatting" : " as Markdown"}`);
+      }
+    })();
     return;
   }
   if (message.type === "clipboardBlocksParsed" && message.requestId) {

@@ -19,7 +19,7 @@ Work on selected blocks from one command bar at the bottom. Select one block nor
 1. Install with `ext install ShunsukeF.fastmd` and reload VS Code if prompted.
 2. Open a `.md` file in a trusted workspace.
 3. Run **Fastmd: Open Markdown Visually**; use **Fastmd: Open Markdown Source** to return to source editing.
-4. Use **Export** for a self-contained HTML file or a direct PDF, and open a Mermaid diagram viewer to copy or save PNG/SVG images.
+4. Use **Export** for a self-contained HTML file, direct PDF, or current-slide PNG, and open a Mermaid diagram viewer to copy or save PNG/SVG images.
 
 ## Requirements, privacy, and support
 
@@ -47,7 +47,7 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 ### Visual editing that stays fast
 
 - **Operate on blocks together**: transform, move, duplicate, and delete selections from one persistent command bar
-- **Move Markdown blocks through the clipboard**: copy, cut, and paste one or many selected blocks as normal Markdown with `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, and `Ctrl/Cmd+V`
+- **Move Markdown blocks through the clipboard**: copy, cut, and paste one or many selected blocks as normal Markdown with `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, and `Ctrl/Cmd+V`; selected-block copy also includes formatted HTML for compatible rich-text destinations
 - **Select while you write**: use normal click, `Shift+click`, and `Ctrl/Cmd+click` for different selection patterns
 - **Change structure from the keyboard**: move with `Alt+Up/Down`, duplicate with `Ctrl/Cmd+Shift+D`, and clear with `Escape`
 - **Block editing**: work with headings, paragraphs, lists, quotes, dividers, and YAML front matter
@@ -68,7 +68,7 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Block-level Git review**: inspect a changed-block gutter and revert its current HEAD diff range without running a Git command
 - **Inline local code peek**: Alt+click a relative code link, including `#L10-L25`, to preview the lines and diagnostics beside the paragraph
 - **Slide presentation**: use `---` and H2 headings as slide boundaries, then navigate with arrow keys or the on-screen controls
-- **Portable document export**: save a self-contained HTML file with embedded local images and Mermaid SVG, or generate an A4 PDF or 16:9 slide PDF without browser headers and footers
+- **Portable document export**: save a self-contained HTML file with embedded local images and Mermaid SVG, or generate an A4 PDF, 16:9 slide PDF, or current-slide PNG without browser headers and footers
 - **Mermaid image export**: copy a 2x PNG to the clipboard or save PNG/SVG files from the diagram viewer
 - **Live Mermaid diagrams**: edit source and preview together, then use Auto-Fit for long labels and wide diagrams
 - **Optional image-to-Mermaid conversion**: when a multimodal VS Code language model is available, explicitly convert a pasted diagram image
@@ -122,9 +122,9 @@ Fastmd applies the document background to code, table, front matter, search, and
 
 ## Export
 
-Open the **Export** menu in the Fastmd toolbar. **Self-contained HTML** embeds local images and rendered Mermaid diagrams so the output opens without Fastmd. **PDF** uses the same rendered document and preserves document styling. In slide mode, horizontal 16:9 page boundaries are used.
+Open the **Export** menu in the Fastmd toolbar. **Self-contained HTML** embeds local images and rendered Mermaid diagrams so the output opens without Fastmd. **PDF** uses the same rendered document and preserves document styling. In slide mode, horizontal 16:9 page boundaries are used, and **Current slide PNG** saves the active slide as a 1600x900 image.
 
-Open a Mermaid diagram viewer to **Copy PNG**, **Save PNG**, or **Save SVG**. PNG output is rendered at 2x resolution when the canvas size permits. Direct PDF export uses an installed system Edge or Chrome binary. Fastmd does not bundle a browser.
+Selected-block copy writes both Markdown and formatted HTML to the clipboard, with local images inlined for compatible destinations. Open a Mermaid diagram viewer to **Copy PNG**, **Save PNG**, or **Save SVG**. PNG output is rendered at 2x resolution when the canvas size permits. Direct PDF and slide PNG export use an installed system Edge or Chrome binary. Fastmd does not bundle a browser.
 
 ## Performance example
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Added multi-format clipboard copy for selected blocks, preserving Markdown and formatted HTML with embedded local images.
+- Added direct PNG export for the current 16:9 slide through the system Edge or Chrome browser.
+
 ## 1.3.0
 
 - Added self-contained HTML and direct PDF export for documents and slide presentations.
