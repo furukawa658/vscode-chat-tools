@@ -17,11 +17,12 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
   const state = new Map<string, unknown>();
   let statusItems = 0;
   let noticeCount = 0;
+  const activationErrors: string[] = [];
   const disposables = { dispose() {} };
   const vscode = {
     extensions: {
       getExtension(id: string) {
-        return extensionInstalled && ["ShunsukeF.inazuma-pwsh", "ShunsukeF.think-xray", "ShunsukeF.hyogi", "ShunsukeF.kagi-secret-guard"].includes(id)
+        return extensionInstalled && ["ShunsukeF.inazuma-pwsh", "ShunsukeF.think-xray", "ShunsukeF.hyogi", "ShunsukeF.kagi-secret-guard", "ShunsukeF.yubisashi"].includes(id)
           ? { id }
           : undefined;
       },
@@ -46,6 +47,9 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
       createDiagnosticCollection() {
         return disposables;
       },
+      registerHoverProvider() { return disposables; },
+      registerCodeActionsProvider() { return disposables; },
+      registerCodeLensProvider() { return disposables; },
     },
     window: {
       activeTextEditor: undefined,
@@ -57,18 +61,33 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
         return { dispose() {} };
       },
       onDidChangeActiveTextEditor() { return disposables; },
-      showErrorMessage() {},
+      showErrorMessage(message: string) { activationErrors.push(message); },
       showInformationMessage() {
         noticeCount += 1;
         return Promise.resolve(undefined);
       },
     },
     StatusBarAlignment: { Right: 1 },
+    CodeActionKind: { QuickFix: "quickfix" },
     ThemeColor: class {},
     Uri: { file(value: string) { return { fsPath: value }; } },
     workspace: {
       workspaceFolders: undefined,
+      textDocuments: [],
+      getConfiguration() { return { get(_key: string, fallback: unknown) { return fallback; } }; },
+      getWorkspaceFolder() { return undefined; },
+      createFileSystemWatcher() {
+        return {
+          onDidCreate() { return disposables; },
+          onDidChange() { return disposables; },
+          onDidDelete() { return disposables; },
+          dispose() {},
+        };
+      },
+      onDidOpenTextDocument() { return disposables; },
+      onDidCloseTextDocument() { return disposables; },
       onDidChangeTextDocument() { return disposables; },
+      onDidChangeConfiguration() { return disposables; },
     },
     commands: {
       registerCommand(id: string) { commands.push(id); return disposables; },
@@ -93,6 +112,7 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
     return require(id);
   };
   const module = { exports: {} as { activate(context: unknown): void; deactivate(): void } };
+  const bundlePath = join(extensionRoot, "dist", "extension.js");
   runInNewContext(bundle, {
     module,
     exports: module.exports,
@@ -102,7 +122,9 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
     Buffer,
     setTimeout,
     clearTimeout,
-  }, { filename: join(extensionRoot, "dist", "extension.js") });
+    __filename: bundlePath,
+    __dirname: join(extensionRoot, "dist"),
+  }, { filename: bundlePath });
 
   const context = {
     extensionPath: extensionRoot,
@@ -118,7 +140,7 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
     asAbsolutePath(relativePath: string) { return join(extensionRoot, relativePath); },
   };
   for (let index = 0; index < activationCount; index += 1) module.exports.activate(context);
-  return { activated, deactivated, providers, commands, statusItems, noticeCount, deactivate: () => module.exports.deactivate() };
+  return { activated, deactivated, providers, commands, statusItems, noticeCount, activationErrors, deactivate: () => module.exports.deactivate() };
 }
 
 describe("Agent Guardians activation", () => {
@@ -127,6 +149,8 @@ describe("Agent Guardians activation", () => {
     expect(result.activated).toEqual(["Context Guard", "Reasoning Guard", "Decision Guard"]);
     expect(result.providers).toContain("agent-guardians.decision");
     expect(result.commands).toContain("agentGuardians.showStatus");
+    expect(result.activationErrors.filter((message) => message.includes("integrated Guard"))).toEqual([]);
+    expect(result.commands).toContain("agentGuardians.boundary.scanDocument");
     expect(result.statusItems).toBe(1);
     result.deactivate();
     expect(result.deactivated).toEqual(["Decision Guard", "Reasoning Guard", "Context Guard"]);
@@ -136,6 +160,7 @@ describe("Agent Guardians activation", () => {
     const result = sandbox(true, 2);
     expect(result.activated).toEqual([]);
     expect(result.providers).not.toContain("agent-guardians.decision");
+    expect(result.commands).not.toContain("agentGuardians.boundary.scanDocument");
     expect(result.noticeCount).toBe(1);
   });
 });

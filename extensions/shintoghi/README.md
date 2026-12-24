@@ -2,7 +2,7 @@
 
 # Agent Guardians
 
-For AI coding agents that need one local guardrail across secrets, code structure, context, reasoning, and decisions. One installation provides five focused Guardians and one unified status bar.
+For AI coding agents that need one local guardrail across secrets, code structure, boundary coverage, context, reasoning, and decisions. One installation provides six focused Guardians and one unified status bar.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
@@ -14,19 +14,20 @@ For AI coding agents that need one local guardrail across secrets, code structur
 
 > The Marketplace identifier remains `ShunsukeF.shintoghi` so existing installations receive this rebrand as an update. Version 2 removes the previous product names and public configuration, command, provider, and tool identifiers.
 
-## Five Guardians
+## Six Guardians
 
 | Guardian | Responsibility | Main user-facing operations |
 | --- | --- | --- |
 | **Secret Guard** | Seals credentials and PII before agent-readable output, restores registered placeholders for guarded writes, and audits unsealed values | `secret_read_file`, `secret_write_file`, `secret_exec_command`, `secret_audit_workspace` |
 | **Code Guard** | Compares a source file with sibling implementations and reports a deterministic structural outlier with a reference file | `agentGuardians.code.scanDocument`, `agentGuardians.code.scanFolder` |
+| **Boundary Guard** | Finds exact uncovered TypeScript/Zod/C# edge cases, cross-layer contract drift, and redundant tests | `agentGuardians.boundary.scanDocument`, `agentGuardians.boundary.verifyFourTier` |
 | **Context Guard** | Trims large logs and reads, records bounded evidence, and stops repeated unchanged failures | `agentGuardians.context.setupAgentInstructions`, `agentGuardians.context.selectExecutionGateMode` |
 | **Reasoning Guard** | Records hypotheses, edits, executions, drift, and checkpoints in a local cognitive trace | `reasoning_anchor`, `reasoning_hypothesize`, `reasoning_scan`, `reasoning_checkpoint` |
 | **Decision Guard** | Runs a bounded Architect-Critic-Facilitator review for a blocked fix or major design fork | `decision_review` |
 
 ## Unified status bar
 
-Agent Guardians installs one `$(shield-check) Guardians 5/5` item. It changes to a warning or error state when a Guard reports an issue, and clicking it opens actions for all five Guardians.
+Agent Guardians installs one `$(shield-check) Guardians 6/6` item. It changes to a warning or error state when a Guard reports an issue, and clicking it opens actions for all six Guardians.
 
 The integrated module status indicators remain hidden, so multiple installed Guard extensions do not add competing status-bar items.
 
@@ -60,6 +61,12 @@ Code Guard uses a staged local pipeline:
 
 A structural outlier is comparison evidence, not proof of incorrect runtime behavior. Confirm it against requirements and tests.
 
+## Boundary Guard
+
+Boundary Guard turns implementation constraints into exact $N-1$, $N$, and $N+1$ candidates. It compares them with existing Vitest/Jest or xUnit coverage, checks normalized TypeScript, OpenAPI, C#, and database contracts, and reports duplicate or tautological tests without deleting them.
+
+If the standalone `ShunsukeF.yubisashi` extension is installed, Agent Guardians uses that installation for Boundary Guard actions instead of registering a second analysis loop. New users can install Agent Guardians alone; the existing Marketplace identifier and repository name remain unchanged.
+
 ## Configuration
 
 All settings now use the `agentGuardians.*` namespace:
@@ -67,6 +74,7 @@ All settings now use the `agentGuardians.*` namespace:
 | Area | Settings |
 | --- | --- |
 | Code Guard | `agentGuardians.code.enabled`, `targetExtensions`, `minReferenceFiles`, `alpha`, `rankK`, `enableSubagentExplanation` |
+| Boundary Guard | `agentGuardians.boundary.enabled`, `maxTestFiles` |
 | Context Guard | `agentGuardians.context.executionGuard.*`, `handoff.enabled`, `pwshPath` |
 | Secret Guard | `agentGuardians.secret.commandExecution.*`, `audit.maxFiles` |
 | Reasoning Guard | `agentGuardians.reasoning.enabled`, `autoCapture` |
@@ -74,17 +82,18 @@ All settings now use the `agentGuardians.*` namespace:
 
 ## MCP providers
 
-The extension contributes five MCP providers:
+The extension contributes six MCP providers:
 
 - `agent-guardians.secret`
 - `agent-guardians.code`
+- `agent-guardians.boundary`
 - `agent-guardians.context`
 - `agent-guardians.reasoning`
 - `agent-guardians.decision`
 
 ## Privacy and limits
 
-- The deterministic Code Guard scan and Secret Guard redaction run locally.
+- The deterministic Code Guard scan, Boundary Guard analysis, and Secret Guard redaction run locally.
 - Secret Guard supports UTF-8 workspace files up to 2 MB and rejects workspace or symlink escapes.
 - Multi-root windows currently use the first workspace folder for Secret Guard storage and operations; virtual workspaces are unsupported.
 - The encrypted vault is not a password manager or backup. Purging it makes existing placeholders unrecoverable.

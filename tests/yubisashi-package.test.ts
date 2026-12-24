@@ -10,7 +10,8 @@ const pack = JSON.parse(readFileSync(join(import.meta.dir, "..", "extensions", "
 describe("Yubisashi package contract", () => {
   test("MCP・C#・限定実行を公開マニフェストへ登録する", () => {
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(extensionSource).toContain(`}, "${manifest.version}")`);
+    expect(manifest.displayName).toContain("Boundary Guard");
+    expect(extensionSource).toContain("String(context.extension.packageJSON.version)");
     expect(serverSource).toContain(`version: "${manifest.version}"`);
     expect(manifest.activationEvents).toContain("onLanguage:csharp");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.yubisashi-mcp");

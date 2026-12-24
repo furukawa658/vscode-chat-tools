@@ -63,6 +63,7 @@ mkdirSync(yubisashiDist, { recursive: true });
 await build({ entryPoints: ["src/yubisashi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join(yubisashiDist, "mcp-server.js"), minify: true });
 console.log("built yubisashi server");
 
+await build({ entryPoints: ["src/yubisashi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "boundary-guard-mcp-server.js"), minify: true });
 await build({ entryPoints: ["src/kagi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "secret-guard-mcp-server.js"), minify: true });
 console.log("built Secret Guard server");
 

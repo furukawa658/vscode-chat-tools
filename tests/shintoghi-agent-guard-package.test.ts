@@ -14,6 +14,10 @@ const guardianCommands = [
   "agentGuardians.code.scanFolder",
   "agentGuardians.code.copyLastResult",
   "agentGuardians.code.toggleEnabled",
+  "agentGuardians.boundary.scanDocument",
+  "agentGuardians.boundary.scanWorkspace",
+  "agentGuardians.boundary.verifyFourTier",
+  "agentGuardians.boundary.runFocusedTest",
   "agentGuardians.secret.toggleGhostMask",
   "agentGuardians.secret.auditWorkspace",
   "agentGuardians.secret.purgeVault",
@@ -44,13 +48,13 @@ describe("Agent Guardians package contract", () => {
     expect(manifest.contributes.configuration.properties["agentGuardians.secret.commandExecution.enabled"].default).toBe(false);
   });
 
-  test("provides one install entry for all five Guardians", () => {
+  test("provides one install entry for all six Guardians", () => {
     const commands = manifest.contributes.commands.map((item: { command: string }) => item.command);
     const tools = manifest.contributes.languageModelTools.map((tool: { name: string }) => tool.name);
     const providers = manifest.contributes.mcpServerDefinitionProviders.map((provider: { id: string }) => provider.id);
     for (const command of guardianCommands) expect(commands).toContain(command);
     for (const tool of guardianTools) expect(tools).toContain(tool);
-    for (const provider of ["agent-guardians.code", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
+    for (const provider of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
       expect(providers).toContain(provider);
     }
   });
@@ -61,6 +65,7 @@ describe("Agent Guardians package contract", () => {
     expect(agentGuardSource).toContain("activateReasoningGuard");
     expect(agentGuardSource).toContain("activateDecisionGuard");
     expect(agentGuardSource).toContain("activateSecretGuardModule");
+    expect(agentGuardSource).toContain("activateBoundaryGuardModule");
     expect(agentGuardSource).toContain("legacy extensions");
   });
 
@@ -82,6 +87,7 @@ describe("Agent Guardians package contract", () => {
     const ignore = readFileSync(join(root, ".gitignore"), "utf8");
     const staging = readFileSync(join(root, "scripts", "stage-agent-guard-runtime.mjs"), "utf8");
     const build = readFileSync(join(root, "build.ts"), "utf8");
+    expect(build).toContain("boundary-guard-mcp-server.js");
     expect(build).toContain("secret-guard-mcp-server.js");
     expect(ignore).toContain("extensions/shintoghi/server");
     expect(staging).toContain("contexttrim-2.0.3-win32-x64.vsix");
@@ -98,6 +104,7 @@ describe("Agent Guardians package contract", () => {
       expect(text).toContain("ShunsukeF.shintoghi");
       expect(text).toContain("Secret Guard");
       expect(text).toContain("Code Guard");
+      expect(text).toContain("Boundary Guard");
       expect(text).toContain("Context Guard");
       expect(text).toContain("Reasoning Guard");
       expect(text).toContain("Decision Guard");

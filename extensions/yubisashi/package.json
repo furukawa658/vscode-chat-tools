@@ -1,7 +1,7 @@
 {
   "name": "yubisashi",
-  "displayName": "Yubisashi - Deterministic Boundary & 4-Tier Contract Sniper",
-  "description": "Point to exact TypeScript/Zod boundaries, verify Vitest coverage, inspect OpenAPI/C#/DB drift, diagnose test bloat, run focused tests, and expose read-only MCP tools.",
+  "displayName": "Boundary Guard - Edge Case Coverage & Contract Checks",
+  "description": "Find exact TypeScript/Zod edge cases, verify Vitest/xUnit coverage, check OpenAPI/C#/DB drift, prune redundant tests, and run focused boundary tests.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -20,6 +20,9 @@
   "keywords": [
     "testing",
     "boundary-value",
+    "boundary-testing",
+    "edge-cases",
+    "test-gaps",
     "typescript",
     "zod",
     "vitest",

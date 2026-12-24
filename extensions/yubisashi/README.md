@@ -1,10 +1,10 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.yubisashi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.yubisashi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-![Yubisashi - Deterministic Boundary & 4-Tier Contract Sniper feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/yubisashi/media/readme/yubisashi-demo.gif)
+![Boundary Guard - Edge Case Coverage & Contract Checks feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/yubisashi/media/readme/yubisashi-demo.gif)
 
-Yubisashi connects boundary values, contract drift, and focused tests in one evidence view.
+Boundary Guard (Yubisashi) connects edge cases, boundary coverage, contract drift, and focused tests in one evidence view. It is also included as the sixth Guard in [Agent Guardians](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi).
 
-# Yubisashi: exact boundary coverage and drift checks
+# Boundary Guard (Yubisashi): exact edge-case coverage and contract checks
 
 For teams testing TypeScript, Zod, OpenAPI, C#, and database constraints. Yubisashi extracts exact boundary candidates, compares existing coverage, checks normalized cross-layer drift, and reports redundant tests without deleting them.
 
