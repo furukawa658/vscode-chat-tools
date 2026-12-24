@@ -60,7 +60,7 @@ async function wasmPath(parserRoot: string, fileName: string): Promise<string> {
       // Try the next supported package layout.
     }
   }
-  throw new Error(`Shitatame parser WASM not found: ${fileName}`);
+  throw new Error(`CodeSpec Sync parser WASM not found: ${fileName}`);
 }
 
 async function ensureParsers(parserRoot: string): Promise<void> {

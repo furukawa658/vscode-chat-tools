@@ -4,7 +4,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { extractSourcesWithAst } from "./ast";
-import { detectDrift, driftSummary, emptyDocument, mergeDrift, narrativeFromMarkdown, renderIndexMarkdown, renderUnitMarkdown, resolveWorkspaceOutputPath } from "./core";
+import { detectDrift, driftSummary, emptyDocument, mergeDrift, narrativeFromMarkdown, renderDriftReport, renderIndexMarkdown, renderUnitMarkdown, resolveWorkspaceOutputPath } from "./core";
 import type { DriftItem, SpecIrDocument } from "./types";
 
 function argument(name: string): string | undefined {
@@ -95,12 +95,13 @@ async function exportDocuments(document: SpecIrDocument, onlyDrifts?: DriftItem[
   await writeFile(join(docsDirectory, "shitatame-delivery-bundle.json"), `${JSON.stringify(document, null, 2)}\n`, "utf8");
 }
 
-const server = new Server({ name: "shitatame", version: "0.2.0" }, { capabilities: { tools: {} } });
+const server = new Server({ name: "codespec-sync", version: "0.2.0" }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
-    { name: "check_design_drift", description: "Check source code against the Shitatame basic-design baseline.", inputSchema: { type: "object", properties: {} } },
+    { name: "check_design_drift", description: "Check source code against the CodeSpec Sync basic-design baseline.", inputSchema: { type: "object", properties: {} } },
     { name: "sync_design_drift", description: "Synchronize all detected design drift or one specified unit into Markdown.", inputSchema: { type: "object", properties: { unitId: { type: "string" } } } },
     { name: "export_full_design", description: "Resolve all drift and export the complete basic-design bundle.", inputSchema: { type: "object", properties: {} } },
+    { name: "render_design_drift_report", description: "Render detected design drift as PR-ready Markdown for sharing.", inputSchema: { type: "object", properties: {} } },
   ],
 }));
 
@@ -109,6 +110,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const drifts = detectDrift(baseline, await scan(), { fullScan: true });
   if (request.params.name === "check_design_drift") {
     return { content: [{ type: "text", text: JSON.stringify(drifts, null, 2) }] };
+  }
+  if (request.params.name === "render_design_drift_report") {
+    return { content: [{ type: "text", text: renderDriftReport(drifts) }] };
   }
   if (request.params.name === "sync_design_drift") {
     const unitId = typeof request.params.arguments?.unitId === "string" ? request.params.arguments.unitId : undefined;
@@ -130,6 +134,6 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error) => {
-  console.error("Shitatame MCP failed to start", error);
+  console.error("CodeSpec Sync MCP failed to start", error);
   process.exitCode = 1;
 });

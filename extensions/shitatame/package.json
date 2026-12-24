@@ -1,7 +1,7 @@
 {
   "name": "shitatame",
-  "displayName": "Shitatame - Drift-Driven Basic Design Sync",
-  "description": "AST-based C#, TypeScript Zod, and SQL DDL extraction for basic-design drift detection, surgical synchronization, diagrams, and on-demand full export.",
+  "displayName": "CodeSpec Sync - Keep Design Docs in Sync",
+  "description": "Detect design drift from C#, TypeScript Zod, and SQL, sync affected Markdown specs, and copy PR-ready evidence for review.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -21,15 +21,22 @@
     "Other"
   ],
   "keywords": [
+    "codespec-sync",
+    "design-drift",
+    "documentation-sync",
     "basic-design",
     "specification",
-    "drift-detection",
-    "documentation",
+    "code-to-docs",
+    "pull-request",
     "csharp",
     "typescript",
     "zod",
     "sql",
-    "mcp"
+    "ddl",
+    "ast",
+    "mcp",
+    "markdown",
+    "vscode-extension"
   ],
   "version": "0.2.8",
   "activationEvents": [
@@ -44,35 +51,40 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "shunsukef.shitatame",
-        "label": "Shitatame Basic Design Sync MCP"
+        "label": "CodeSpec Sync MCP"
       }
     ],
     "commands": [
       {
         "command": "shitatame.bootstrap",
-        "title": "Shitatame: Bootstrap Basic Design"
+        "title": "CodeSpec Sync: Bootstrap Basic Design"
       },
       {
         "command": "shitatame.checkDrift",
-        "title": "Shitatame: Check Design Drift"
+        "title": "CodeSpec Sync: Check Design Drift"
       },
       {
         "command": "shitatame.syncDrift",
-        "title": "Shitatame: Sync Detected Design Drift",
+        "title": "CodeSpec Sync: Sync Detected Design Drift",
         "icon": "$(sync)"
       },
       {
+        "command": "shitatame.copyDriftReport",
+        "title": "CodeSpec Sync: Copy PR Design Drift Report",
+        "icon": "$(clippy)"
+      },
+      {
         "command": "shitatame.exportFull",
-        "title": "Shitatame: Export Full Basic Design",
+        "title": "CodeSpec Sync: Export Full Basic Design",
         "icon": "$(export)"
       },
       {
         "command": "shitatame.showMenu",
-        "title": "Shitatame: Open Design Sync Menu"
+        "title": "CodeSpec Sync: Open Design Sync Menu"
       }
     ],
     "configuration": {
-      "title": "Shitatame",
+      "title": "CodeSpec Sync",
       "properties": {
         "shitatame.docsDirectory": {
           "type": "string",

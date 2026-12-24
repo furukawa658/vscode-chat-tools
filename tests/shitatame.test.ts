@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { extractSourcesWithAst } from "../src/shitatame/ast";
-import { detectDrift, emptyDocument, extractFile, mergeDrift, mergeObservedDrifts, narrativeFromMarkdown, renderUnitMarkdown, resolveWorkspaceOutputPath } from "../src/shitatame/core";
+import { detectDrift, emptyDocument, extractFile, mergeDrift, mergeObservedDrifts, narrativeFromMarkdown, renderDriftReport, renderUnitMarkdown, resolveWorkspaceOutputPath } from "../src/shitatame/core";
 
 const parserRoot = join(import.meta.dir, "..", "node_modules");
 
@@ -212,8 +212,27 @@ describe("Shitatame drift", () => {
     expect(drift.ruleDiffs.map((item) => item.type)).toContain("modified");
   });
 
+  test("renders a shareable PR report for detected drift", () => {
+    const report = renderDriftReport([
+      {
+        unitId: "SCREEN-OrderDto",
+        title: "OrderDto",
+        category: "screen",
+        sourceFiles: ["src/OrderDto.cs"],
+        driftType: "spec_changed",
+        fieldDiffs: [{ type: "added", physicalName: "Quantity", details: "Added int (required)" }],
+        ruleDiffs: [],
+      },
+    ]);
+
+    expect(report).toContain("## CodeSpec Sync: Design Drift");
+    expect(report).toContain("| Spec changed | `SCREEN-OrderDto` | OrderDto | `src/OrderDto.cs` |");
+    expect(report).toContain("- `Quantity`: Added int (required)");
+    expect(report).toContain("https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shitatame");
+  });
+
   test("rejects malformed protected narrative markers", () => {
-    expect(() => narrativeFromMarkdown("<!-- shitatame:purpose:start -->lost", { businessPurpose: "", operationalNotes: "" })).toThrow("Malformed Shitatame marker pair");
+    expect(() => narrativeFromMarkdown("<!-- shitatame:purpose:start -->lost", { businessPurpose: "", operationalNotes: "" })).toThrow("Malformed CodeSpec Sync marker pair");
   });
 
   test("renders API types, entity diagrams, and state transitions", () => {
