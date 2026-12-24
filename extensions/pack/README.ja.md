@@ -2,7 +2,7 @@
 
 # Copilot Chat Power Pack
 
-Copilot Chatの補助拡張をまとめて導入したい利用者向けである。文脈引継ぎ、夜間監視、ルール化、委譲、レビュー、テスト、Zodスキーマ診断、コードナビゲーション、日本語ビジネス文書の診断、Skill生成の10拡張を入れる。
+Copilot Chatの補助拡張をまとめて導入したい利用者向けである。文脈引継ぎ、夜間監視、ルール化、委譲、テスト、コードナビゲーション、日本語ビジネス文書の診断、Skill生成の9拡張を入れる。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.md)
 
@@ -29,7 +29,6 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 | TaskGate | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
 | Agent Guardians | 秘密情報、コード構造、コンテキスト、推論、意思決定を5つのGuardで保護する |
 | Yubisashi | TypeScriptとZodの境界値を式から算出し、対象テストのひな形を作る |
-| ZOD-X-RAY | Zodスキーマを診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |
 | RepoMap MCP | コードベース全体を読む前に地図・節約推定を返し、影響を確認して安全な変更を支援する |
 | JA Biz Lint | 日本語ビジネス文書の読みづらさをローカル診断し、MCPへ修正候補を返す |
 | Waza | 選んだ作業記録とGit差分から、検証済みのAgent Skillを作る |

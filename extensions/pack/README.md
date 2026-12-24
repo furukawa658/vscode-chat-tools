@@ -6,7 +6,7 @@ Copilot Chat Power Pack installs the workflow extensions as one coordinated tool
 
 # Copilot Chat Power Pack
 
-For Copilot Chat users who want the coordinated workflow extensions installed together. The pack installs ten extensions for context handoff, overnight monitoring, reusable rules, delegation, review, testing, Zod schema guardrails, navigation, Japanese business-writing diagnostics, and skill compilation.
+For Copilot Chat users who want the coordinated workflow extensions installed together. The pack installs nine extensions for context handoff, overnight monitoring, reusable rules, delegation, testing, navigation, Japanese business-writing diagnostics, and skill compilation.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.ja.md)
 
@@ -36,7 +36,6 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | **TaskGate** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |
 | **Agent Guardians** | Five-Guard safety layer | Protects secrets, code structure, context, reasoning, and decisions. | One unified status bar; destructive command execution remains opt-in. |
 | **Yubisashi** | Boundary testing | Extracts exact TypeScript and Zod boundaries and focused Vitest scaffolds. | Skips unsupported values instead of guessing. |
-| **ZOD-X-RAY** | Schema guardrails | Scans TypeScript Zod schemas, returns safe repair previews, fuzz cases, strict provider schemas, and dependency slices. | MCP preview never edits files; VS Code edits remain explicit. |
 | **RepoMap MCP** | Codebase navigation | Returns maps, symbol ranges, dependencies, types, callers, token-saving estimates, and guarded change previews. | Edits are disabled by default and roll back on new errors. |
 | **JA Biz Lint** | Japanese business writing | Shows local readability diagnostics and provides an MCP repair report for agents. | Treats scores as guidance, not proof of authorship. |
 | **Waza** | Workflow reuse | Compiles selected evidence and Git changes into a validated Agent Skill. | Shows a preview and validates scripts before saving. |
