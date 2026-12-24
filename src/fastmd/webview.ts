@@ -7,6 +7,7 @@ import { findTextMatches, TextMatch } from "./search";
 import { deleteSelectedBlocks, duplicateSelectedBlocks, insertBlocksAfter, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "./selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair, TableLayoutState } from "./table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "./theme";
+import { buildExportSnapshot, serializeSvg, svgToPngBlob } from "./webview-export";
 import type { SessionBlockDiff } from "./wasm";
 
 type Alignment = "none" | "left" | "center" | "right";
@@ -74,6 +75,11 @@ interface FastmdIncomingMessage {
   requestId?: string;
   action?: "copy" | "cut";
   success?: boolean;
+  patched?: boolean;
+  assets?: Record<string, string>;
+  styles?: string;
+  format?: "html" | "pdf";
+  result?: string;
 }
 
 type FastmdBootstrap = typeof globalThis & {
@@ -94,11 +100,15 @@ let editGeneration = 0;
 let lastAppliedEditGeneration = 0;
 let pendingExternalDocument: FastmdIncomingMessage | undefined;
 let updateTimer: number | undefined;
+let pendingUpdateMode: "none" | "full" | "patches" = "none";
+const pendingBlockPatches = new Map<number, Block>();
 let dragIndex: number | undefined;
 let cancelTableResize: (() => void) | undefined;
 let diagramCounter = 0;
 let mermaidRenderVersion = 0;
 let mermaidPromise: Promise<MermaidApi> | undefined;
+let mermaidObserver: IntersectionObserver | undefined;
+const renderedMermaidBlocks = new Set<number>();
 let searchOpen = false;
 let searchQuery = "";
 let activeSearchIndex = -1;
@@ -133,6 +143,12 @@ let clipboardRequestSequence = 0;
 let clipboardNoticeTimer: number | undefined;
 const pendingClipboardWrites = new Map<string, { action: "copy" | "cut"; indexes: number[]; editGeneration: number }>();
 const pendingClipboardPastes = new Map<string, { blockIndex: number; editGeneration: number }>();
+const pendingExportAssets = new Map<string, {
+  resolve: (value: { assets: Record<string, string>; styles: string }) => void;
+  reject: (error: Error) => void;
+  timer: number;
+}>();
+let exportRequestSequence = 0;
 const slashMenu = document.createElement("div");
 slashMenu.className = "slash-menu";
 slashMenu.hidden = true;
@@ -158,7 +174,9 @@ mermaidViewerElement.innerHTML = `<div class="mermaid-viewer-shell">
     <span class="mermaid-viewer-zoom" data-mermaid-viewer-zoom>100%</span>
     <button class="icon-button" data-mermaid-viewer-action="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
     <button class="small-button" data-mermaid-viewer-action="fit" type="button" title="Fit diagram to window">Fit</button>
-    <button class="primary-button" data-mermaid-viewer-action="save" type="button">Save SVG</button>
+    <button class="small-button" data-mermaid-viewer-action="copy-png" type="button">Copy PNG</button>
+    <button class="small-button" data-mermaid-viewer-action="save-png" type="button">Save PNG</button>
+    <button class="primary-button" data-mermaid-viewer-action="save-svg" type="button">Save SVG</button>
     <button class="icon-button" data-mermaid-viewer-action="close" type="button" title="Close viewer" aria-label="Close viewer">×</button>
   </div>
   <div class="mermaid-viewer-stage" tabindex="0" data-mermaid-viewer-stage>
@@ -532,7 +550,7 @@ function saveMermaidViewerSvg(): void {
   if (!svg || mermaidViewerBlockIndex < 0) return;
   const exported = svg.cloneNode(true) as SVGSVGElement;
   exported.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  const saveButton = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save']");
+  const saveButton = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save-svg']");
   if (saveButton) {
     saveButton.disabled = true;
     saveButton.textContent = "Saving...";
@@ -541,8 +559,43 @@ function saveMermaidViewerSvg(): void {
   vscode.postMessage({
     type: "saveMermaidSvg",
     blockIndex: mermaidViewerBlockIndex,
-    svg: new XMLSerializer().serializeToString(exported),
+    svg: serializeSvg(svg),
   });
+}
+
+async function copyMermaidViewerPng(): Promise<void> {
+  const svg = mermaidViewerSvg();
+  if (!svg) return;
+  setMermaidViewerStatus("Copying PNG...");
+  try {
+    const png = await svgToPngBlob(svg);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    setMermaidViewerStatus("PNG copied");
+  } catch (error) {
+    setMermaidViewerStatus(error instanceof Error ? error.message : "PNG copy failed");
+  }
+}
+
+async function saveMermaidViewerPng(): Promise<void> {
+  const svg = mermaidViewerSvg();
+  if (!svg || mermaidViewerBlockIndex < 0) return;
+  setMermaidViewerStatus("Preparing PNG...");
+  try {
+    const png = await svgToPngBlob(svg);
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("PNG encoding failed."));
+      reader.readAsDataURL(png);
+    });
+    vscode.postMessage({
+      type: "saveMermaidPng",
+      blockIndex: mermaidViewerBlockIndex,
+      data: dataUrl.slice(dataUrl.indexOf(",") + 1),
+    });
+  } catch (error) {
+    setMermaidViewerStatus(error instanceof Error ? error.message : "PNG save failed");
+  }
 }
 
 function resolveLocalImages(): void {
@@ -625,7 +678,8 @@ function blockHtml(block: Block, index: number): string {
   const gitChanged = gitHunks.some((hunk) => hunkOverlapsBlock(hunk, block));
   const sessionDiff = sessionDiffs.get(index);
   const selected = selectedBlockIndexes.has(index);
-  return `<section class="document-block${selected ? " is-selected" : ""}${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}${sessionDiff ? ` has-session-change is-${sessionDiff.status}` : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
+  const hasActiveOverlay = activeSessionDiffIndex === index || changedExternally || codePeeks.has(index);
+  return `<section class="document-block${selected ? " is-selected" : ""}${outsideFocus ? " is-outside-focus" : ""}${changedExternally ? " has-external-change" : ""}${gitChanged ? " has-git-change" : ""}${sessionDiff ? ` has-session-change is-${sessionDiff.status}` : ""}${hasActiveOverlay ? " has-active-overlay" : ""}" data-index="${index}" ${hidden ? "hidden" : ""}>
     ${gitChanged ? `<button class="git-gutter" data-action="revert-git" title="Revert Git changes in this block" aria-label="Revert Git changes in this block"></button>` : ""}
     ${sessionDiff ? `<button class="session-gutter" data-action="inspect-session-diff" title="Show edit history for this block" aria-label="Show edit history for this block"></button>` : ""}
     ${sessionDiffPopover(sessionDiff, index)}
@@ -722,8 +776,8 @@ function setMermaidFocusEnabled(preview: HTMLElement, enabled: boolean): void {
   if (button) button.disabled = !enabled;
 }
 
-async function renderMermaidPreviews(): Promise<void> {
-  const previews = app.querySelectorAll<HTMLElement>("[data-mermaid-index]");
+async function renderMermaidPreviews(previewTargets?: Iterable<HTMLElement>): Promise<void> {
+  const previews = Array.from(previewTargets ?? app.querySelectorAll<HTMLElement>("[data-mermaid-index]"));
   if (!previews.length) return;
   const renderVersion = ++mermaidRenderVersion;
   const settings = parseDocumentSettings(frontMatterText());
@@ -734,6 +788,7 @@ async function renderMermaidPreviews(): Promise<void> {
       startOnLoad: false,
       securityLevel: "strict",
       suppressErrorRendering: true,
+      flowchart: { htmlLabels: false },
       theme: resolveMermaidTheme(settings),
       themeVariables: buildMermaidThemeVariables(settings),
     });
@@ -752,6 +807,7 @@ async function renderMermaidPreviews(): Promise<void> {
         if (renderVersion !== mermaidRenderVersion) return;
         clearSearchHighlights();
         preview.innerHTML = `<span class="preview-label">Mermaid preview</span>${result.svg}`;
+        renderedMermaidBlocks.add(index);
         setMermaidFocusEnabled(preview, true);
       } catch (error) {
         if (renderVersion !== mermaidRenderVersion) return;
@@ -777,6 +833,21 @@ async function renderMermaidPreviews(): Promise<void> {
       preview.append(message);
     }
     refreshSearch();
+  }
+}
+
+function observeMermaidPreviews(): void {
+  mermaidObserver?.disconnect();
+  renderedMermaidBlocks.clear();
+  mermaidObserver = new IntersectionObserver((entries) => {
+    const visible = entries
+      .filter((entry) => entry.isIntersecting)
+      .map((entry) => entry.target as HTMLElement)
+      .filter((preview) => !renderedMermaidBlocks.has(Number(preview.dataset.mermaidIndex)));
+    if (visible.length) void renderMermaidPreviews(visible);
+  }, { rootMargin: "240px 0px" });
+  for (const preview of app.querySelectorAll<HTMLElement>("[data-mermaid-index]")) {
+    mermaidObserver.observe(preview);
   }
 }
 
@@ -810,6 +881,13 @@ function render(): void {
       </span>
       <button class="small-button${focusMode ? " is-active" : ""}" data-view-action="focus" title="Toggle focus mode">Focus</button>
       <button class="small-button${slideMode ? " is-active" : ""}" data-view-action="present" title="Present document">Present</button>
+      <details class="export-menu">
+        <summary class="small-button">Export</summary>
+        <div class="export-menu-popover">
+          <button class="small-button" data-export="html">Self-contained HTML</button>
+          <button class="small-button" data-export="pdf">PDF</button>
+        </div>
+      </details>
       <button class="primary-button" data-host-action="add">+ Add block</button>
     </div>
     <button class="zoom-toast" data-zoom-toast data-zoom-action="reset" title="Reset zoom" aria-label="Reset zoom"></button>
@@ -830,7 +908,49 @@ function render(): void {
   ${outlineItems.length >= 2 && !slideMode ? `<nav class="outline-minimap" aria-label="Document outline">${outlineItems.map(({ block, index }) => `<button class="outline-item level-${block.level ?? 1}" data-outline-index="${index}" title="${escapeHtml(block.text ?? "")}"><span></span><strong>${escapeHtml(block.text ?? "")}</strong></button>`).join("")}</nav>` : ""}`;
   refreshSearch();
   resolveLocalImages();
-  void renderMermaidPreviews();
+  observeMermaidPreviews();
+}
+
+function requestExportAssets(relativePaths: string[]): Promise<{ assets: Record<string, string>; styles: string }> {
+  const requestId = `export-${++exportRequestSequence}`;
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      pendingExportAssets.delete(requestId);
+      reject(new Error("Fastmd could not prepare export assets."));
+    }, 15_000);
+    pendingExportAssets.set(requestId, { resolve, reject, timer });
+    vscode.postMessage({ type: "prepareExport", requestId, relativePaths });
+  });
+}
+
+async function exportDocument(format: "html" | "pdf"): Promise<void> {
+  const documentRoot = app.querySelector<HTMLElement>(".document-canvas");
+  if (!documentRoot) return;
+  const buttons = [...app.querySelectorAll<HTMLButtonElement>("[data-export]")];
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    await renderMermaidPreviews(app.querySelectorAll<HTMLElement>("[data-mermaid-index]"));
+    const relativePaths = [...app.querySelectorAll<HTMLImageElement>("img[data-image-src]")]
+      .map((image) => image.dataset.imageSrc ?? "")
+      .filter(Boolean);
+    const prepared = await requestExportAssets(relativePaths);
+    const title = blocks.find((block) => block.type === "heading")?.text?.trim() || "Fastmd document";
+    const html = buildExportSnapshot(documentRoot, {
+      title,
+      rootStyle: document.documentElement.getAttribute("style") ?? "",
+      styles: prepared.styles,
+      slideIndexes,
+      slideMode,
+      imageAssets: prepared.assets,
+      includeViewerScript: format === "html",
+    });
+    vscode.postMessage({ type: "exportDocument", format, html });
+  } catch (error) {
+    const status = app.querySelector<HTMLElement>(".clipboard-status");
+    if (status) status.textContent = error instanceof Error ? error.message : "Export failed.";
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
 }
 
 function scheduleUpdate(): void {
@@ -843,13 +963,28 @@ function scheduleUpdate(): void {
   if (updateTimer !== undefined) window.clearTimeout(updateTimer);
   updateTimer = window.setTimeout(() => {
     updateTimer = undefined;
-    vscode.postMessage({ type: "update", revision, blocks, editGeneration });
+    const mode = pendingUpdateMode;
+    const blockPatches = [...pendingBlockPatches].map(([index, block]) => ({ index, block }));
+    pendingUpdateMode = "none";
+    pendingBlockPatches.clear();
+    if (mode === "patches") {
+      vscode.postMessage({ type: "update", revision, blockPatches, editGeneration });
+    } else {
+      vscode.postMessage({ type: "update", revision, blocks, editGeneration });
+    }
   }, 160);
   vscode.setState({ blocks, revision });
 }
 
-function queueUpdate(): void {
+function queueUpdate(blockIndex?: number): void {
   editGeneration += 1;
+  if (blockIndex !== undefined && blocks[blockIndex] && pendingUpdateMode !== "full") {
+    pendingUpdateMode = "patches";
+    pendingBlockPatches.set(blockIndex, structuredClone(blocks[blockIndex]));
+  } else {
+    pendingUpdateMode = "full";
+    pendingBlockPatches.clear();
+  }
   scheduleUpdate();
 }
 
@@ -1030,12 +1165,13 @@ app.addEventListener("input", (event) => {
   }
   if (block.type === "frontMatter") {
     applyDocumentSettings();
-    window.setTimeout(() => void renderMermaidPreviews(), 180);
+    window.setTimeout(() => observeMermaidPreviews(), 180);
   }
-  queueUpdate();
+  queueUpdate(owner.index);
   if (searchOpen) refreshSearch();
   if (target.matches("[data-code-input]") && block.language?.toLowerCase() === "mermaid") {
-    window.setTimeout(() => void renderMermaidPreviews(), 180);
+    const preview = target.closest<HTMLElement>(".document-block")?.querySelector<HTMLElement>("[data-mermaid-index]");
+    if (preview) window.setTimeout(() => void renderMermaidPreviews([preview]), 180);
   }
 });
 
@@ -1351,6 +1487,10 @@ app.addEventListener("click", (event) => {
     render();
     return;
   }
+  if (target.dataset.export === "html" || target.dataset.export === "pdf") {
+    void exportDocument(target.dataset.export);
+    return;
+  }
   if (target.dataset.viewAction === "focus") {
     focusMode = !focusMode;
     if (focusMode && focusAnchorIndex < 0) focusAnchorIndex = 0;
@@ -1584,7 +1724,9 @@ mermaidViewerElement.addEventListener("click", (event) => {
   if (action === "fit") fitMermaidViewer();
   if (action === "zoom-out") zoomMermaidViewer(1 / 1.2);
   if (action === "zoom-in") zoomMermaidViewer(1.2);
-  if (action === "save") saveMermaidViewerSvg();
+  if (action === "copy-png") void copyMermaidViewerPng();
+  if (action === "save-png") void saveMermaidViewerPng();
+  if (action === "save-svg") saveMermaidViewerSvg();
 });
 
 mermaidViewerElement.addEventListener("close", () => {
@@ -1731,8 +1873,42 @@ window.addEventListener("message", (event) => {
     showClipboardNotice(message.detail ?? "Clipboard paste failed");
     return;
   }
+  if (message.type === "exportAssetsReady" && message.requestId) {
+    const request = pendingExportAssets.get(message.requestId);
+    if (!request) return;
+    window.clearTimeout(request.timer);
+    pendingExportAssets.delete(message.requestId);
+    request.resolve({ assets: message.assets ?? {}, styles: message.styles ?? "" });
+    return;
+  }
+  if (message.type === "exportAssetsFailed" && message.requestId) {
+    const request = pendingExportAssets.get(message.requestId);
+    if (!request) return;
+    window.clearTimeout(request.timer);
+    pendingExportAssets.delete(message.requestId);
+    request.reject(new Error(message.detail ?? "Export preparation failed."));
+    return;
+  }
+  if (message.type === "exportFailed") {
+    showClipboardNotice(message.detail ?? "Export failed.");
+    return;
+  }
+  if (message.type === "imagePasteFailed") {
+    showClipboardNotice(message.detail ?? "Could not paste the image.");
+    return;
+  }
+  if (message.type === "exportPdfFallback") {
+    document.body.classList.add("fastmd-print-fallback");
+    window.print();
+    window.setTimeout(() => document.body.classList.remove("fastmd-print-fallback"), 0);
+    return;
+  }
+  if (message.type === "mermaidPngSaveResult") {
+    setMermaidViewerStatus(message.result === "saved" ? "Saved PNG" : message.result === "cancelled" ? "" : "Could not save PNG");
+    return;
+  }
   if (message.type === "mermaidSvgSaveResult") {
-    const button = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save']");
+    const button = mermaidViewerElement.querySelector<HTMLButtonElement>("[data-mermaid-viewer-action='save-svg']");
     if (button) {
       button.disabled = false;
       button.textContent = "Save SVG";
@@ -1789,6 +1965,7 @@ window.addEventListener("message", (event) => {
   }
   if (message.type === "sessionDiffUpdated") {
     revision = message.revision ?? revision;
+    if (Array.isArray(message.blocks)) blocks = message.blocks;
     sessionDiffMode = message.mode ?? sessionDiffMode;
     sessionDiffs = new Map((message.sessionDiffs ?? message.diffs ?? []).map((diff) => [diff.blockIndex, diff]));
     hasAutoSave = Boolean(message.hasAutoSave);
@@ -1850,7 +2027,7 @@ window.addEventListener("message", (event) => {
     if (Array.isArray(message.blocks) && !hasTransientDraft()) blocks = message.blocks;
     externalChanges.clear();
     codePeeks.clear();
-    render();
+    if (!message.patched) render();
     const state = app.querySelector<HTMLElement>("#save-state");
     if (state) {
       const draft = hasTransientDraft();

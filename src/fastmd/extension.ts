@@ -2,9 +2,10 @@ import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { matchesImageSignature, supportedImageExtension } from "./clipboard";
+import { exportHtml, exportPdf, readExportImageAssets, saveMermaidImage } from "./document-export";
 import { computeLineHunks, externalBlockChanges, ExternalBlockChange, hunkOverlapsBlock, LineHunk } from "./git-diff";
 import { normalizeTableLayout, TableLayoutState } from "./table-layout";
-import { parseLocalCodeReference, sanitizeMermaidOutput } from "./output";
+import { minimalTextReplacement, parseLocalCodeReference, sanitizeMermaidOutput } from "./output";
 import { normalizeZoom } from "./theme";
 import { FastmdBlock, FastmdCore, SessionBlockDiff } from "./wasm";
 
@@ -160,6 +161,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
     const message = raw as {
       type?: string;
       blocks?: FastmdBlock[];
+      blockPatches?: Array<{ index: number; block: FastmdBlock }>;
       revision?: number;
       editGeneration?: number;
       renderMilliseconds?: number;
@@ -175,9 +177,51 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       mode?: SessionBaselineMode;
       requestId?: string;
       markdown?: string;
+      relativePaths?: string[];
+      format?: "html" | "pdf";
+      html?: string;
+      data?: string;
     };
     if (message.type === "reload") {
       await this.refreshDocumentFromDisk(document, state, "documentReloaded", true);
+      return;
+    }
+    if (message.type === "prepareExport" && typeof message.requestId === "string") {
+      const relativePaths = Array.isArray(message.relativePaths)
+        ? message.relativePaths.filter((value): value is string => typeof value === "string").slice(0, 500)
+        : [];
+      try {
+        const assets = await readExportImageAssets(document.uri, relativePaths);
+        const styles = Buffer.from(await vscode.workspace.fs.readFile(
+          vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview.css"),
+        )).toString("utf8");
+        await state.panel.webview.postMessage({ type: "exportAssetsReady", requestId: message.requestId, assets, styles });
+      } catch (error) {
+        await state.panel.webview.postMessage({
+          type: "exportAssetsFailed",
+          requestId: message.requestId,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return;
+    }
+    if (message.type === "exportDocument") {
+      if (typeof message.html !== "string" || message.html.length > 50_000_000) {
+        await state.panel.webview.postMessage({
+          type: "exportFailed",
+          detail: "The generated document is too large to export.",
+        });
+        return;
+      }
+      if (message.format === "html") {
+        if (!await exportHtml(message.html, document.uri)) {
+          await state.panel.webview.postMessage({ type: "exportFailed", detail: "Fastmd could not save the HTML file." });
+        }
+      } else if (message.format === "pdf" && !await exportPdf(message.html, document.uri)) {
+        await state.panel.webview.postMessage({ type: "exportPdfFallback" });
+      } else if (message.format !== "pdf") {
+        await state.panel.webview.postMessage({ type: "exportFailed", detail: "Unsupported export format." });
+      }
       return;
     }
     if ((message.type === "copySelectedBlocks" || message.type === "cutSelectedBlocks") && Array.isArray(message.blocks)) {
@@ -228,6 +272,15 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       await this.openLocalLink(document, message.relativePath);
       return;
     }
+    if (message.type === "saveMermaidPng") {
+      if (typeof message.data !== "string" || message.data.length > 30_000_000) {
+        await state.panel.webview.postMessage({ type: "mermaidPngSaveResult", result: "failed" });
+        return;
+      }
+      const result = await saveMermaidImage(document.uri, "png", message.data, message.blockIndex);
+      await state.panel.webview.postMessage({ type: "mermaidPngSaveResult", result });
+      return;
+    }
     if (message.type === "saveMermaidSvg") {
       if (document.uri.scheme !== "file" || typeof message.svg !== "string"
         || message.svg.length === 0 || message.svg.length > 10_000_000
@@ -262,28 +315,40 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       return;
     }
     if (message.type === "pasteImage") {
-      if (document.uri.scheme !== "file" || !Array.isArray(message.bytes)) return;
       const extension = supportedImageExtension(message.mimeType ?? "");
-      if (!extension
+      if (document.uri.scheme !== "file" || !Array.isArray(message.bytes) || !extension
         || message.bytes.length === 0
         || message.bytes.length > 20_000_000
         || message.bytes.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 255)
-        || !matchesImageSignature(message.mimeType ?? "", message.bytes)) return;
-      const documentDirectory = dirname(document.uri.fsPath);
-      const assetsUri = vscode.Uri.file(resolve(documentDirectory, "assets"));
-      const stamp = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
-      const fileName = `img-${stamp}-${randomBytes(3).toString("hex")}.${extension}`;
-      const targetUri = vscode.Uri.joinPath(assetsUri, fileName);
-      await vscode.workspace.fs.createDirectory(assetsUri);
-      await vscode.workspace.fs.writeFile(targetUri, new Uint8Array(message.bytes));
-      const relativePath = `./assets/${fileName}`;
-      await state.panel.webview.postMessage({
-        type: "imageSaved",
-        blockIndex: message.blockIndex,
-        relativePath,
-        webviewUri: state.panel.webview.asWebviewUri(targetUri).toString(),
-        canConvertMermaid: await this.canConvertImage(),
-      });
+        || !matchesImageSignature(message.mimeType ?? "", message.bytes)) {
+        await state.panel.webview.postMessage({
+          type: "imagePasteFailed",
+          detail: "The pasted image is invalid, unsupported, or larger than 20 MB.",
+        });
+        return;
+      }
+      try {
+        const documentDirectory = dirname(document.uri.fsPath);
+        const assetsUri = vscode.Uri.file(resolve(documentDirectory, "assets"));
+        const stamp = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+        const fileName = `img-${stamp}-${randomBytes(3).toString("hex")}.${extension}`;
+        const targetUri = vscode.Uri.joinPath(assetsUri, fileName);
+        await vscode.workspace.fs.createDirectory(assetsUri);
+        await vscode.workspace.fs.writeFile(targetUri, new Uint8Array(message.bytes));
+        const relativePath = `./assets/${fileName}`;
+        await state.panel.webview.postMessage({
+          type: "imageSaved",
+          blockIndex: message.blockIndex,
+          relativePath,
+          webviewUri: state.panel.webview.asWebviewUri(targetUri).toString(),
+          canConvertMermaid: await this.canConvertImage(),
+        });
+      } catch (error) {
+        await state.panel.webview.postMessage({
+          type: "imagePasteFailed",
+          detail: error instanceof Error ? error.message : "Could not save the pasted image.",
+        });
+      }
       return;
     }
     if (message.type === "convertImageToMermaid") {
@@ -436,7 +501,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       await vscode.commands.executeCommand(message.type);
       return;
     }
-    if (message.type !== "update" || !Array.isArray(message.blocks)) return;
+    if (message.type !== "update" || (!Array.isArray(message.blocks) && !Array.isArray(message.blockPatches))) return;
     if (state.applying) {
       await state.panel.webview.postMessage({
         type: "revisionRejected",
@@ -457,13 +522,27 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
 
     state.applying = true;
     try {
-      const markdown = this.core.blocksToMarkdown(message.blocks);
-      if (markdown !== document.getText()) {
+      let nextBlocks = message.blocks;
+      if (!nextBlocks && message.blockPatches) {
+        nextBlocks = structuredClone(state.lastBlocks);
+        for (const patch of message.blockPatches) {
+          if (!Number.isInteger(patch.index) || patch.index < 0 || patch.index >= nextBlocks.length || !patch.block) {
+            throw new Error("Fastmd received an invalid block patch.");
+          }
+          nextBlocks[patch.index] = patch.block;
+        }
+      }
+      if (!nextBlocks) throw new Error("Fastmd received an empty update.");
+      const before = document.getText();
+      const markdown = this.core.blocksToMarkdown(nextBlocks);
+      const replacement = minimalTextReplacement(before, markdown);
+      if (replacement) {
         const edit = new vscode.WorkspaceEdit();
-        const end = document.lineCount === 0
-          ? new vscode.Position(0, 0)
-          : document.lineAt(document.lineCount - 1).rangeIncludingLineBreak.end;
-        edit.replace(document.uri, new vscode.Range(new vscode.Position(0, 0), end), markdown);
+        edit.replace(
+          document.uri,
+          new vscode.Range(document.positionAt(replacement.startOffset), document.positionAt(replacement.endOffset)),
+          replacement.text,
+        );
         if (!await vscode.workspace.applyEdit(edit)) {
           throw new Error("VS Code rejected the document update.");
         }
@@ -476,7 +555,8 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
         type: "applied",
         revision: document.version,
         editGeneration: message.editGeneration,
-        blocks: state.lastBlocks,
+        blocks: message.blockPatches ? undefined : state.lastBlocks,
+        patched: Boolean(message.blockPatches),
         gitHunks: await this.gitHunks(document),
       });
       this.scheduleSessionDiff(document, state);
@@ -687,6 +767,7 @@ class FastmdEditorProvider implements vscode.CustomTextEditorProvider {
       type: "sessionDiffUpdated",
       revision: document.version,
       mode: state.sessionDiffMode,
+      blocks: this.getBlocks(document, state),
       diffs,
       hasAutoSave: this.hasAutoSave(),
     });

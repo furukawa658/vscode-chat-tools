@@ -3,7 +3,10 @@
   --fastmd-foreground: #1f2328;
   --fastmd-line-height: 1.4;
   --fastmd-zoom: 1;
-  --fastmd-accent: var(--vscode-focusBorder, #007acc);
+  --fastmd-accent: #c2410c;
+  --fastmd-accent-hover: #9a3412;
+  --fastmd-accent-soft: #ffedd5;
+  --fastmd-accent-foreground: #ffffff;
   --fastmd-muted-foreground: color-mix(in srgb, var(--fastmd-foreground) 72%, var(--fastmd-background));
   --fastmd-danger-foreground: color-mix(in srgb, var(--fastmd-foreground) 78%, #d1242f);
   --fastmd-warning-foreground: color-mix(in srgb, var(--fastmd-foreground) 78%, #b78103);
@@ -88,8 +91,8 @@ select {
   width: 24px;
   height: 24px;
   border-radius: 4px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--fastmd-accent-foreground);
+  background: var(--fastmd-accent);
   font-weight: 800;
 }
 
@@ -106,6 +109,39 @@ select {
   gap: 4px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.export-menu {
+  position: relative;
+}
+
+.export-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.export-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.export-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 4px;
+  min-width: 172px;
+  padding: 6px;
+  border: 1px solid var(--fastmd-content-border);
+  border-radius: 5px;
+  background: var(--fastmd-background);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 20%);
+}
+
+.export-menu-popover button {
+  width: 100%;
+  justify-content: flex-start;
 }
 
 .session-mode-control {
@@ -130,8 +166,8 @@ select {
   margin-left: 3px;
   place-items: center;
   border-radius: 3px;
-  color: var(--vscode-badge-foreground);
-  background: var(--vscode-badge-background);
+  color: var(--fastmd-accent-foreground);
+  background: var(--fastmd-accent);
   font-size: 10px;
 }
 
@@ -210,8 +246,8 @@ select {
 
 .slash-item.is-selected,
 .slash-item:hover {
-  color: var(--vscode-list-activeSelectionForeground);
-  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--fastmd-accent);
+  background: var(--fastmd-accent-soft);
 }
 
 .slash-item.is-selected span,
@@ -246,7 +282,7 @@ select {
 }
 
 .find-widget input:focus {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--fastmd-accent);
 }
 
 .find-count {
@@ -280,7 +316,8 @@ select {
 .small-button:hover,
 .small-button.is-active,
 .add-inline:hover {
-  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--fastmd-accent);
+  background: var(--fastmd-accent-soft);
 }
 
 .icon-button:disabled,
@@ -308,12 +345,13 @@ select {
 .primary-button {
   min-height: 28px;
   padding: 3px 10px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--fastmd-accent-foreground);
+  background: var(--fastmd-accent);
 }
 
 .primary-button:hover {
-  background: var(--vscode-button-hoverBackground);
+  color: var(--fastmd-accent-foreground);
+  background: var(--fastmd-accent-hover);
 }
 
 .sync-conflict-bar {
@@ -351,19 +389,29 @@ select {
   padding: 7px 8px 8px;
   border: 1px solid transparent;
   border-radius: 5px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+  contain: layout style;
   transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.document-block.is-selected,
+.document-block.has-active-overlay,
+.document-block:focus-within {
+  content-visibility: visible;
+  contain: none;
 }
 
 .document-block:hover,
 .document-block:focus-within {
-  border-color: color-mix(in srgb, var(--vscode-focusBorder) 38%, transparent);
+  border-color: color-mix(in srgb, var(--fastmd-accent) 38%, transparent);
   background: color-mix(in srgb, var(--fastmd-foreground) 4%, transparent);
 }
 
 .document-block.is-selected {
-  border-color: color-mix(in srgb, var(--vscode-focusBorder) 82%, transparent);
-  background: color-mix(in srgb, var(--vscode-focusBorder) 9%, var(--fastmd-background));
-  box-shadow: inset 3px 0 0 var(--vscode-focusBorder);
+  border-color: color-mix(in srgb, var(--fastmd-accent) 82%, transparent);
+  background: color-mix(in srgb, var(--fastmd-accent) 9%, var(--fastmd-background));
+  box-shadow: inset 3px 0 0 var(--fastmd-accent);
 }
 
 .document-block.is-outside-focus {
@@ -557,7 +605,7 @@ select {
   padding: 0;
   border: 1px solid var(--fastmd-content-border);
   border-radius: 4px;
-  color: var(--vscode-button-foreground);
+  color: var(--fastmd-accent-foreground);
   background: var(--fastmd-background);
   cursor: grab;
   opacity: 0.5;
@@ -572,8 +620,8 @@ select {
 }
 
 .document-block.is-selected .block-select {
-  border-color: var(--vscode-focusBorder);
-  background: var(--vscode-button-background);
+  border-color: var(--fastmd-accent);
+  background: var(--fastmd-accent);
 }
 
 .block-select:active {
@@ -603,7 +651,7 @@ select {
   align-items: center;
   gap: 5px;
   padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--vscode-focusBorder) 65%, var(--fastmd-content-border));
+  border: 1px solid color-mix(in srgb, var(--fastmd-accent) 65%, var(--fastmd-content-border));
   border-radius: 6px;
   color: var(--fastmd-foreground);
   background: color-mix(in srgb, var(--fastmd-background) 97%, transparent);
@@ -661,7 +709,7 @@ select {
 .editable:focus,
 .editable-list li:focus,
 .table-shell [contenteditable]:focus {
-  box-shadow: 0 1px 0 var(--vscode-focusBorder);
+  box-shadow: 0 1px 0 var(--fastmd-accent);
 }
 
 h1,
@@ -873,7 +921,7 @@ blockquote {
 }
 
 .mermaid-preview:focus-visible {
-  outline: 2px solid var(--vscode-focusBorder);
+  outline: 2px solid var(--fastmd-accent);
   outline-offset: -2px;
 }
 
@@ -956,7 +1004,7 @@ blockquote {
 }
 
 .mermaid-viewer-stage:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--vscode-focusBorder);
+  box-shadow: inset 0 0 0 2px var(--fastmd-accent);
 }
 
 .mermaid-viewer-stage.is-dragging {
@@ -1123,7 +1171,7 @@ blockquote {
 
 .column-resizer:hover,
 .column-resizer.is-dragging {
-  background: color-mix(in srgb, var(--vscode-focusBorder) 40%, transparent);
+  background: color-mix(in srgb, var(--fastmd-accent) 40%, transparent);
 }
 
 .table-shell .align-left { text-align: left; }
@@ -1187,6 +1235,30 @@ blockquote {
   opacity: 1;
 }
 
+@media print {
+  @page { size: A4 portrait; margin: 15mm 14mm; }
+  body.fastmd-print-fallback .editor-toolbar,
+  body.fastmd-print-fallback .selection-bar,
+  body.fastmd-print-fallback .slide-hud,
+  body.fastmd-print-fallback .outline-minimap,
+  body.fastmd-print-fallback .sync-conflict-bar,
+  body.fastmd-print-fallback .block-select,
+  body.fastmd-print-fallback .add-inline,
+  body.fastmd-print-fallback .table-actions,
+  body.fastmd-print-fallback .alignment-row,
+  body.fastmd-print-fallback .mermaid-actions,
+  body.fastmd-print-fallback .git-gutter,
+  body.fastmd-print-fallback .session-gutter,
+  body.fastmd-print-fallback .session-diff-popover,
+  body.fastmd-print-fallback .external-review-bar,
+  body.fastmd-print-fallback .image-convert,
+  body.fastmd-print-fallback .code-header { display: none !important; }
+  body.fastmd-print-fallback .document-canvas { width: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; }
+  body.fastmd-print-fallback .document-block { content-visibility: visible !important; contain: none !important; border: 0 !important; }
+  body.fastmd-print-fallback .document-block[hidden] { display: block !important; }
+  body.fastmd-print-fallback pre, body.fastmd-print-fallback table, body.fastmd-print-fallback .mermaid-preview, body.fastmd-print-fallback img { break-inside: avoid; }
+}
+
 .empty-document {
   display: block;
   margin: 12vh auto 0;
@@ -1213,13 +1285,13 @@ blockquote {
 }
 
 ::highlight(fastmd-search) {
-  color: #1f2328;
-  background: #ffe8a3;
+  color: #431407;
+  background: #fed7aa;
 }
 
 ::highlight(fastmd-search-current) {
-  color: #161b22;
-  background: #ffc857;
+  color: #ffffff;
+  background: #ea580c;
 }
 
 @media (max-width: 680px) {

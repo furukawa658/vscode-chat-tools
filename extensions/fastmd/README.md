@@ -19,13 +19,15 @@ Work on selected blocks from one command bar at the bottom. Select one block nor
 1. Install with `ext install ShunsukeF.fastmd` and reload VS Code if prompted.
 2. Open a `.md` file in a trusted workspace.
 3. Run **Fastmd: Open Markdown Visually**; use **Fastmd: Open Markdown Source** to return to source editing.
+4. Use **Export** for a self-contained HTML file or a direct PDF, and open a Mermaid diagram viewer to copy or save PNG/SVG images.
 
 ## Requirements, privacy, and support
 
 - Requires VS Code 1.105.0 or later. The extension is UI-hosted and does not support untrusted workspaces.
 - Commands: **Fastmd: Open Markdown Visually** and **Fastmd: Open Markdown Source**. It contributes no settings.
 - Markdown is parsed and serialized locally through the bundled WebAssembly core. Fastmd does not call a remote service by default. The optional **Convert to Mermaid** action sends the selected image to the language model already configured in VS Code, only after the user explicitly requests conversion.
-- Mermaid runs in a restricted Webview. The first visual edit may normalize equivalent Markdown, and unsupported syntax may not have a dedicated visual control.
+- HTML, PDF, and Mermaid image export run locally. Direct PDF export uses an installed Edge or Chrome binary; when none is available, Fastmd falls back to the print dialog.
+- Mermaid runs in a restricted Webview. The first visual edit may normalize equivalent Markdown, and unsupported syntax may not have a dedicated visual control. The Custom Webview also has a higher first-open cost than VS Code's built-in text editor.
 - [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
 Edit Markdown visually with blocks, tables, code, and live Mermaid while keeping a normal `.md` file.
@@ -66,6 +68,8 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Block-level Git review**: inspect a changed-block gutter and revert its current HEAD diff range without running a Git command
 - **Inline local code peek**: Alt+click a relative code link, including `#L10-L25`, to preview the lines and diagnostics beside the paragraph
 - **Slide presentation**: use `---` and H2 headings as slide boundaries, then navigate with arrow keys or the on-screen controls
+- **Portable document export**: save a self-contained HTML file with embedded local images and Mermaid SVG, or generate an A4 PDF or 16:9 slide PDF without browser headers and footers
+- **Mermaid image export**: copy a 2x PNG to the clipboard or save PNG/SVG files from the diagram viewer
 - **Live Mermaid diagrams**: edit source and preview together, then use Auto-Fit for long labels and wide diagrams
 - **Optional image-to-Mermaid conversion**: when a multimodal VS Code language model is available, explicitly convert a pasted diagram image
 - **Fast reordering**: select several blocks and move the group with one action
@@ -75,7 +79,9 @@ Need exact source control? Run `Fastmd: Open Markdown Source` to return to the n
 - **Always Markdown**: VS Code's `TextDocument` remains the source of truth
 - **Native VS Code integration**: save, Undo, Redo, and dirty-state tracking stay connected
 - **Rust + WebAssembly core**: parse and serialize Markdown locally in a compact runtime
-- **Local-first by default**: document editing stays on the machine; the optional image conversion action uses the VS Code language model only when requested
+- **Local-first by default**: document editing and export stay on the machine; the optional image conversion action uses the VS Code language model only when requested
+- **Large-document rendering**: off-screen blocks defer painting and off-screen Mermaid previews render only near the viewport
+- **Targeted updates**: ordinary typing sends only the changed blocks and replaces the smallest changed text range
 
 Use Fastmd for READMEs, technical documentation, design notes, release notes, meeting records, and developer guides.
 
@@ -114,6 +120,12 @@ Fastmd applies the document background to code, table, front matter, search, and
 
 `fastmd.zoom` accepts values from `0.5` to `2.5`. When it is omitted, Fastmd remembers the last zoom level in VS Code workspace state. Table Fit/Scroll mode and column ratios are also stored in workspace state and never modify the Markdown file. Adding or removing table columns resets saved ratios to equal widths.
 
+## Export
+
+Open the **Export** menu in the Fastmd toolbar. **Self-contained HTML** embeds local images and rendered Mermaid diagrams so the output opens without Fastmd. **PDF** uses the same rendered document and preserves document styling. In slide mode, horizontal 16:9 page boundaries are used.
+
+Open a Mermaid diagram viewer to **Copy PNG**, **Save PNG**, or **Save SVG**. PNG output is rendered at 2x resolution when the canvas size permits. Direct PDF export uses an installed system Edge or Chrome binary. Fastmd does not bundle a browser.
+
 ## Performance example
 
 Measured on 2026-12-02 with VS Code 1.148.0 on Windows 11 and an Intel Core Ultra 5 235U. Each sample starts a fresh VS Code profile and opens the same 12,289-byte Markdown document with 200 paragraph blocks. After the editor is ready, the benchmark replaces paragraph 101 and waits until the identical resulting Markdown bytes are saved to disk. Three interleaved samples were measured for each editor.
@@ -140,8 +152,9 @@ python scripts/generate-fastmd-benchmark-gif.py --default-ready 99.7825 --fastmd
 
 ## Privacy and security
 
-- **Local document processing by default**: Fastmd keeps editing local; only an explicitly requested image-to-Mermaid action uses the selected VS Code language model
+- **Local document processing by default**: editing, HTML/PDF generation, and PNG/SVG export stay local; only an explicitly requested image-to-Mermaid action uses the selected VS Code language model
 - **Strict Mermaid sandboxing**: Mermaid runs in `strict` mode inside a Webview governed by a restrictive Content Security Policy
+- **Temporary PDF files are removed**: direct PDF export uses a temporary HTML/profile directory and removes it after the browser exits
 
 ## Build from source
 

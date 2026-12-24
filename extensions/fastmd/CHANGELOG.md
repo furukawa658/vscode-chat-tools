@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Added self-contained HTML and direct PDF export for documents and slide presentations.
+- Added Mermaid PNG clipboard copy and PNG/SVG file export from the diagram viewer.
+- Added local image inlining and temporary browser cleanup for PDF generation.
+- Improved large-document responsiveness with block rendering isolation, lazy Mermaid rendering, targeted block updates, and prefix/suffix-trimmed session diffs.
+- Updated the interactive UI to an orange accent while preserving semantic status colors.
+
 ## 1.2.0
 
 - Added copy, cut, and paste for selected Markdown blocks through the command bar and standard keyboard shortcuts.
