@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-export type GuardianId = "secret" | "code" | "context" | "reasoning" | "decision";
+export type GuardianId = "secret" | "code" | "boundary" | "context" | "reasoning" | "decision";
 export type GuardianLevel = "ready" | "warning" | "error" | "disabled";
 
 interface GuardianState {
@@ -20,6 +20,7 @@ interface GuardianAction {
 const states: GuardianState[] = [
   { id: "secret", label: "Secret Guard", level: "ready", detail: "Ready" },
   { id: "code", label: "Code Guard", level: "ready", detail: "Ready" },
+  { id: "boundary", label: "Boundary Guard", level: "ready", detail: "Ready" },
   { id: "context", label: "Context Guard", level: "ready", detail: "Ready" },
   { id: "reasoning", label: "Reasoning Guard", level: "ready", detail: "Ready" },
   { id: "decision", label: "Decision Guard", level: "ready", detail: "Ready" },
@@ -28,6 +29,7 @@ const states: GuardianState[] = [
 const actions: GuardianAction[] = [
   { label: "$(lock) Secret Guard", description: "Audit the workspace for unsealed secrets", guardian: "secret", command: "agentGuardians.secret.auditWorkspace" },
   { label: "$(search) Code Guard", description: "Scan the active source file", guardian: "code", command: "agentGuardians.code.scanDocument" },
+  { label: "$(target) Boundary Guard", description: "Scan boundary coverage in the active file", guardian: "boundary", command: "agentGuardians.boundary.scanDocument" },
   { label: "$(dashboard) Context Guard", description: "Choose the execution gate mode", guardian: "context", command: "agentGuardians.context.selectExecutionGateMode" },
   { label: "$(telescope) Reasoning Guard", description: "Scan the current reasoning trace", guardian: "reasoning", command: "agentGuardians.reasoning.scan" },
   { label: "$(comment-discussion) Decision Guard", description: "Open the AI review monitor", guardian: "decision", command: "agentGuardians.decision.openMonitor" },
@@ -47,7 +49,7 @@ function render(): void {
     item.text = `$(shield) Guardians ${warnings}`;
     item.backgroundColor = new vscode.ThemeColor("statusBarItem.warningBackground");
   } else {
-    item.text = `$(shield-check) Guardians ${active}/5`;
+    item.text = `$(shield-check) Guardians ${active}/6`;
     item.backgroundColor = undefined;
   }
   item.tooltip = states.map((state) => `${state.label}: ${state.detail}`).join("\n");
@@ -79,7 +81,10 @@ export function activateGuardianStatus(context: vscode.ExtensionContext): void {
         title: "Agent Guardians",
         placeHolder: "Choose a Guardian action",
       });
-      if (selected?.command) await vscode.commands.executeCommand(selected.command);
+      const command = selected?.guardian === "boundary" && vscode.extensions.getExtension("ShunsukeF.yubisashi")
+        ? "yubisashi.scanDocument"
+        : selected?.command;
+      if (command) await vscode.commands.executeCommand(command);
     }),
   );
   render();

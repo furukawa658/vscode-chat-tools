@@ -2,7 +2,7 @@
 
 # Agent Guardians
 
-AIコーディングエージェントの秘密情報、コード構造、コンテキスト、推論、意思決定を、1つのローカル拡張機能で守る。5つのGuardianと統合ステータスバーを1回のインストールで利用できる。
+AIコーディングエージェントの秘密情報、コード構造、境界カバレッジ、コンテキスト、推論、意思決定を、1つのローカル拡張機能で守る。6つのGuardianと統合ステータスバーを1回のインストールで利用できる。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.md)
 
@@ -14,19 +14,20 @@ AIコーディングエージェントの秘密情報、コード構造、コン
 
 > Marketplace IDは既存インストールへ更新を届けるため `ShunsukeF.shintoghi` のままとする。バージョン2では旧製品名および旧公開設定、コマンド、provider、tool名を廃止した。
 
-## 5つのGuardian
+## 6つのGuardian
 
 | Guardian | 役割 | 主な公開操作 |
 | --- | --- | --- |
 | **Secret Guard** | 認証情報・PIIをplaceholderへ封印し、保護付き書込みで復元し、未封印の値を監査する | `secret_read_file`, `secret_write_file`, `secret_exec_command`, `secret_audit_workspace` |
 | **Code Guard** | 対象ファイルを兄弟実装と比較し、構造的な外れ値と参照ファイルを返す | `agentGuardians.code.scanDocument`, `agentGuardians.code.scanFolder` |
+| **Boundary Guard** | TypeScript・Zod・C#の未検証境界、層間契約差分、重複テストを抽出する | `agentGuardians.boundary.scanDocument`, `agentGuardians.boundary.verifyFourTier` |
 | **Context Guard** | 大きなログ・読取りを縮小し、証跡を保持し、同じ失敗の反復を止める | `agentGuardians.context.setupAgentInstructions`, `agentGuardians.context.selectExecutionGateMode` |
 | **Reasoning Guard** | 仮説、編集、実行、範囲逸脱、チェックポイントをローカルへ記録する | `reasoning_anchor`, `reasoning_hypothesize`, `reasoning_scan`, `reasoning_checkpoint` |
 | **Decision Guard** | 修正停滞や重要な設計分岐でArchitect・Critic・Facilitatorのレビューを1回行う | `decision_review` |
 
 ## 統合ステータスバー
 
-Agent Guardiansはステータスバーへ `$(shield-check) Guardians 5/5` を1つだけ表示する。Guardianが警告またはエラーを返した場合は色と件数が変わり、クリックすると5つのGuardianの主要操作を選べる。
+Agent Guardiansはステータスバーへ `$(shield-check) Guardians 6/6` を1つだけ表示する。Guardianが警告またはエラーを返した場合は色と件数が変わり、クリックすると6つのGuardianの主要操作を選べる。
 
 各統合module固有のstatus itemは非表示にし、複数のGuardが似たアイコンを並べない。
 
@@ -60,6 +61,12 @@ Code Guardは次の3段階で検査する。
 
 構造的な外れ値は比較の根拠であり、実行時の誤りを証明するものではない。要件とテストで確認する。
 
+## Boundary Guard
+
+Boundary Guardは実装制約から $N-1$、$N$、$N+1$ の候補を抽出し、Vitest/JestまたはxUnitの既存カバレッジと比較する。TypeScript、OpenAPI、C#、データベースの正規化した契約差分、重複・恒真テストも削除せず報告する。
+
+スタンドアロンの `ShunsukeF.yubisashi` がインストール済みの場合、Agent Guardiansは2つ目の分析を登録せず、その操作を利用する。新規利用者はAgent Guardiansだけで利用でき、既存Marketplace IDとリポジトリ名は維持する。
+
 ## 設定
 
 すべての設定を `agentGuardians.*` namespaceへ統一した。
@@ -67,6 +74,7 @@ Code Guardは次の3段階で検査する。
 | 分類 | 設定 |
 | --- | --- |
 | Code Guard | `agentGuardians.code.enabled`, `targetExtensions`, `minReferenceFiles`, `alpha`, `rankK`, `enableSubagentExplanation` |
+| Boundary Guard | `agentGuardians.boundary.enabled`, `maxTestFiles` |
 | Context Guard | `agentGuardians.context.executionGuard.*`, `handoff.enabled`, `pwshPath` |
 | Secret Guard | `agentGuardians.secret.commandExecution.*`, `audit.maxFiles` |
 | Reasoning Guard | `agentGuardians.reasoning.enabled`, `autoCapture` |
@@ -74,17 +82,18 @@ Code Guardは次の3段階で検査する。
 
 ## MCP provider
 
-拡張機能は次の5 providerを公開する。
+拡張機能は次の6 providerを公開する。
 
 - `agent-guardians.secret`
 - `agent-guardians.code`
+- `agent-guardians.boundary`
 - `agent-guardians.context`
 - `agent-guardians.reasoning`
 - `agent-guardians.decision`
 
 ## プライバシーと制約
 
-- Code Guardの決定論的走査とSecret Guardのredactionはローカルで動作する
+- Code Guardの決定論的走査、Boundary Guardの分析、Secret Guardのredactionはローカルで動作する
 - Secret Guardは2 MB以下のUTF-8 fileを対象とし、workspace外・symlink脱出を拒否する
 - multi-root windowでは第1workspace folderだけをSecret Guardの保存と操作に使う。virtual workspaceは未対応である
 - 暗号化vaultはpassword managerやbackupではない。purgeすると既存placeholderを復元できない

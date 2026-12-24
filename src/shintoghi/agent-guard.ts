@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { activateSecretGuard } from "../kagi/extension";
+import { activateBoundaryGuard } from "../yubisashi/extension";
 import { setGuardianState } from "./guardian-status";
 
 interface ExtensionModule {
@@ -108,12 +109,24 @@ export function activateSecretGuardModule(context: vscode.ExtensionContext): voi
   });
 }
 
+export function activateBoundaryGuardModule(context: vscode.ExtensionContext): void {
+  if (vscode.extensions.getExtension("ShunsukeF.yubisashi")) {
+    setGuardianState("boundary", "ready", "Standalone Yubisashi is active");
+    return;
+  }
+  activateBoundaryGuard(context, {
+    integrated: true,
+    updateStatus: (level, detail) => setGuardianState("boundary", level, detail),
+  });
+}
+
 export function activateAgentGuard(context: vscode.ExtensionContext): void {
   process.env.AGENT_GUARDIANS_UNIFIED_STATUS = "1";
-  const activators = [activateContextGuard, activateReasoningGuard, activateDecisionGuard, activateSecretGuardModule];
+  const activators = [activateContextGuard, activateReasoningGuard, activateDecisionGuard, activateSecretGuardModule, activateBoundaryGuardModule];
   const skipped = [
     ...integratedModules.filter((item) => vscode.extensions.getExtension(item.standaloneId)).map((item) => item.label),
     ...(vscode.extensions.getExtension("ShunsukeF.kagi-secret-guard") ? ["Secret Guard"] : []),
+    ...(vscode.extensions.getExtension("ShunsukeF.yubisashi") ? ["Boundary Guard"] : []),
   ];
 
   setGuardianState("context", "ready", "Ready");

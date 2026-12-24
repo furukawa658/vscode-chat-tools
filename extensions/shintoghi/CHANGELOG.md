@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add Boundary Guard as the sixth integrated Guard, powered by Yubisashi, with standalone-extension coexistence and a unified status action.
+- Add boundary coverage, contract drift, and focused test commands plus the `agent-guardians.boundary` MCP provider.
+
 ## 2.0.1
 
 - Update the integrated Context Guard runtime from 2.0.2 to 2.0.3.

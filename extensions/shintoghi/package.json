@@ -1,7 +1,7 @@
 {
   "name": "shintoghi",
   "displayName": "Agent Guardians",
-  "description": "Five safety guards for AI coding agents: secrets, code, context, reasoning, and decisions.",
+  "description": "Six safety guards for AI coding agents: secrets, code, boundaries, context, reasoning, and decisions.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -22,6 +22,9 @@
     "security",
     "secret-detection",
     "code-review",
+    "boundary-testing",
+    "edge-cases",
+    "test-coverage",
     "context-compression",
     "reasoning",
     "decision-review",
@@ -41,6 +44,7 @@
   "activationEvents": [
     "onStartupFinished",
     "onMcpServerDefinitionProvider:agent-guardians.code",
+    "onMcpServerDefinitionProvider:agent-guardians.boundary",
     "onMcpServerDefinitionProvider:agent-guardians.context",
     "onMcpServerDefinitionProvider:agent-guardians.secret",
     "onMcpServerDefinitionProvider:agent-guardians.reasoning",
@@ -51,6 +55,10 @@
       {
         "id": "agent-guardians.code",
         "label": "Agent Guardians: Code Guard"
+      },
+      {
+        "id": "agent-guardians.boundary",
+        "label": "Agent Guardians: Boundary Guard"
       },
       {
         "id": "agent-guardians.context",
@@ -89,6 +97,22 @@
       {
         "command": "agentGuardians.code.toggleEnabled",
         "title": "Code Guard: Toggle Automatic Scanning"
+      },
+      {
+        "command": "agentGuardians.boundary.scanDocument",
+        "title": "Boundary Guard: Scan Boundary Coverage"
+      },
+      {
+        "command": "agentGuardians.boundary.scanWorkspace",
+        "title": "Boundary Guard: Refresh Workspace Coverage"
+      },
+      {
+        "command": "agentGuardians.boundary.verifyFourTier",
+        "title": "Boundary Guard: Verify Contract Drift"
+      },
+      {
+        "command": "agentGuardians.boundary.runFocusedTest",
+        "title": "Boundary Guard: Run Focused Vitest/xUnit"
       },
       {
         "command": "agentGuardians.secret.toggleGhostMask",
@@ -393,6 +417,18 @@
           "default": 200,
           "minimum": 1,
           "description": "Maximum files checked by the workspace scan command."
+        },
+        "agentGuardians.boundary.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Analyze TypeScript, Zod, and C# boundaries in open editors."
+        },
+        "agentGuardians.boundary.maxTestFiles": {
+          "type": "number",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "Maximum workspace test files scanned for exact boundary coverage."
         },
         "agentGuardians.context.pwshPath": {
           "type": "string",

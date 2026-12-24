@@ -44,6 +44,7 @@ const required = [
   "extension/vendor/hyogi/extension.cjs",
   "extension/vendor/hyogi/mcp-server.cjs",
   "extension/vendor/hyogi/LICENSE.txt",
+  "extension/dist/boundary-guard-mcp-server.js",
   "extension/dist/secret-guard-mcp-server.js",
 ];
 for (const expected of required) {
@@ -64,7 +65,7 @@ for (const toolName of ["reasoning_anchor", "reasoning_scan", "decision_review"]
   assert.ok(toolNames.has(toolName), `Missing integrated tool: ${toolName}`);
 }
 const providerIds = new Set(manifest.contributes.mcpServerDefinitionProviders.map((provider) => provider.id));
-for (const providerId of ["agent-guardians.code", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
+for (const providerId of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
   assert.ok(providerIds.has(providerId), `Missing integrated provider: ${providerId}`);
 }
 
