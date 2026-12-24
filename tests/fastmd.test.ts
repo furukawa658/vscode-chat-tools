@@ -102,6 +102,18 @@ test("Fastmd uses an orange accent for interactive UI", () => {
   expect(css).not.toContain("opacity: 0.32");
 });
 
+test("Fastmd prints Japanese documents with stable pagination and typography", () => {
+  const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(css).toContain("margin: 18mm 16mm 20mm");
+  expect(css).toContain("font-size: 10.5pt");
+  expect(css).toContain("line-break: strict");
+  expect(css).toContain("text-autospace: ideograph-alpha ideograph-numeric");
+  expect(css).toContain("text-wrap: pretty");
+  expect(css).toContain("body:not(.fastmd-slide-mode) thead { display: table-header-group; }");
+  expect(css).toContain("body:not(.fastmd-slide-mode) table {");
+  expect(css).toContain("break-inside: auto");
+});
+
 test("Fastmd allows Mermaid SVG styles in the Webview", () => {
   const source = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
   expect(source).toContain("style-src ${webview.cspSource} 'unsafe-inline'");

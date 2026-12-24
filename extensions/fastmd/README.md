@@ -2,11 +2,13 @@
 
 ![Fastmd - Fast Visual Markdown Editor feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/fastmd/media/readme/fastmd-demo.gif)
 
-Fastmd brings visual editing and live review into the Markdown workflow.
+Edit Markdown visually, review Git changes block by block, and export print-ready Japanese A4 PDFs without leaving VS Code.
 
 # Fastmd: visual Markdown editor in VS Code
 
 A human-first editor for selecting, transforming, moving, and duplicating Markdown structure without replacing normal files. Fastmd edits the active `.md` document and writes Markdown back to the same VS Code document.
+
+PDF export now applies Japanese typography rules, including strict line breaks, Japanese/Latin spacing, balanced headings, page numbers, and repeated table headers. Markdown remains the source of truth.
 
 ![Fastmd selected-block command bar](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/fastmd/media/readme/selection-command-bar.png)
 
@@ -19,7 +21,7 @@ Work on selected blocks from one command bar at the bottom. Select one block nor
 1. Install with `ext install ShunsukeF.fastmd` and reload VS Code if prompted.
 2. Open a `.md` file in a trusted workspace.
 3. Run **Fastmd: Open Markdown Visually**; use **Fastmd: Open Markdown Source** to return to source editing.
-4. Use **Export** for a self-contained HTML file, direct PDF, or current-slide PNG, and open a Mermaid diagram viewer to copy or save PNG/SVG images.
+4. Use **Export** for a self-contained HTML file, Japanese typeset PDF, or current-slide PNG. Open the Mermaid diagram viewer to copy or save PNG/SVG images.
 
 ## Requirements, privacy, and support
 
@@ -122,7 +124,9 @@ Fastmd applies the document background to code, table, front matter, search, and
 
 ## Export
 
-Open the **Export** menu in the Fastmd toolbar. **Self-contained HTML** embeds local images and rendered Mermaid diagrams so the output opens without Fastmd. **PDF** uses the same rendered document and preserves document styling. In slide mode, horizontal 16:9 page boundaries are used, and **Current slide PNG** saves the active slide as a 1600x900 image.
+Open the **Export** menu in the Fastmd toolbar. **Self-contained HTML** embeds local images and rendered Mermaid diagrams so the output opens without Fastmd. **PDF** produces an A4 document with Japanese print typography, readable 10.5pt body text, page numbers, punctuation-aware line breaks, Japanese/Latin spacing, and repeated table headers. Long tables and code can continue across pages while images and Mermaid diagrams remain intact.
+
+In slide mode, Fastmd keeps horizontal 16:9 page boundaries and **Current slide PNG** saves the active slide as a 1600x900 image. Both direct export and the browser print fallback use the same print rules.
 
 Selected-block copy writes both Markdown and formatted HTML to the clipboard, with local images inlined for compatible destinations. Open a Mermaid diagram viewer to **Copy PNG**, **Save PNG**, or **Save SVG**. PNG output is rendered at 2x resolution when the canvas size permits. Direct PDF and slide PNG export use an installed system Edge or Chrome binary. Fastmd does not bundle a browser.
 

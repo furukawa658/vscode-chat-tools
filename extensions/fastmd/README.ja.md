@@ -2,7 +2,9 @@
 
 # Fastmd: VS Code内のビジュアルMarkdownエディタ
 
-通常のMarkdownを保ったまま、文章の構造を素早く選択・変換・移動できる人間向けエディタである。FastmdはVS Codeの同じ`.md`文書を編集し、Markdownとして保存する。
+VS Codeを離れずにMarkdownを視覚編集し、Git変更をブロック単位で確認し、日本語組版のA4 PDFへ出力できる。
+
+Fastmdは通常の`.md`文書を編集し、Markdownを正式な保存形式として維持する。PDF出力には禁則処理、和文・欧文間の空き、見出しの組み方、ページ番号、表見出しの反復を適用する。
 
 ![Fastmdの選択ブロックコマンドバー](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/fastmd/media/readme/selection-command-bar.png)
 
@@ -15,7 +17,7 @@
 1. `ext install ShunsukeF.fastmd`でインストールし、必要ならVS Codeを再読み込みする。
 2. 信頼済みワークスペースで`.md`ファイルを開く。
 3. `Fastmd: Open Markdown Visually`を実行し、ソースへ戻るときは`Fastmd: Open Markdown Source`を使う。
-4. ツールバーの`Export`から自己完結HTML、PDF、表示中スライドのPNGを保存する。MermaidビューアからPNGをコピー、またはPNG/SVGを保存できる。
+4. ツールバーの`Export`から自己完結HTML、日本語組版PDF、表示中スライドのPNGを保存する。MermaidビューアからPNGをコピー、またはPNG/SVGを保存できる。
 
 ## 要件、プライバシー、サポート
 
@@ -94,9 +96,11 @@ fastmd:
 
 ## 出力
 
-ツールバーの`Export`から、**自己完結HTML**、**PDF**、スライド表示時の**Current slide PNG**を選ぶ。HTMLにはローカル画像と描画済みMermaid SVGを埋め込む。PDFは通常文書ではA4、スライド表示では16:9横長になる。現在のスライドは1600×900 PNGへ出力できる。
+ツールバーの`Export`から、**自己完結HTML**、**PDF**、スライド表示時の**Current slide PNG**を選ぶ。HTMLにはローカル画像と描画済みMermaid SVGを埋め込む。
 
-選択ブロックのコピーではMarkdownと書式付きHTMLを同時にクリップボードへ保存し、ローカル画像も対応する貼付先で使える形式へ埋め込む。Mermaidビューアでは**Copy PNG**、**Save PNG**、**Save SVG**を使える。PDFとスライドPNGの直接出力にはシステムのEdgeまたはChromeを使う。Fastmdへブラウザー本体は同梱しないため、PDFはブラウザーがない環境で印刷ダイアログへ切り替える。
+通常文書のPDFはA4とし、10.5pt相当の本文、句読点を考慮した禁則、和文・欧文間の空き、見出し間隔、ページ番号、表見出しの反復を適用する。長い表とコードはページをまたいで読み進められ、画像とMermaidは途中で分断しない。直接出力とブラウザー印刷へのフォールバックで同じ組版ルールを使う。
+
+スライド表示では16:9横長のPDFへ出力し、現在のスライドは1600×900 PNGとして保存できる。選択ブロックのコピーではMarkdownと書式付きHTMLを同時にクリップボードへ保存し、ローカル画像も対応する貼付先で使える形式へ埋め込む。Mermaidビューアでは**Copy PNG**、**Save PNG**、**Save SVG**を使える。PDFとスライドPNGの直接出力にはシステムのEdgeまたはChromeを使う。Fastmdへブラウザー本体は同梱しないため、PDFはブラウザーがない環境で印刷ダイアログへ切り替える。
 
 ## プライバシーとセキュリティ
 
