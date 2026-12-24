@@ -14,6 +14,22 @@ export interface SessionSpec {
   logPath: string;
 }
 
+export interface SessionPreflightSpec extends Omit<SessionSpec, "user" | "password" | "logPath"> {
+  credentialName?: string;
+}
+
+export interface SessionPreflightFinding {
+  ruleId: "TTX-001" | "TTX-002" | "TTX-003" | "TTX-004";
+  severity: "error" | "warning";
+  message: string;
+}
+
+export interface SessionPreflightResult {
+  status: "ready" | "ready-with-warnings" | "blocked";
+  endpoint: string;
+  findings: SessionPreflightFinding[];
+}
+
 export const OK_MARKER = "MCP_STATUS:OK";
 export const CONNECT_FAILED_MARKER = "MCP_STATUS:CONNECT_FAILED";
 export const TIMEOUT_MARKER = "MCP_STATUS:TIMEOUT";
@@ -71,6 +87,59 @@ export function assertSafeCommands(commands: string[]): void {
     const bad = findDangerousCommand(command);
     if (bad) throw new Error(`Blocked dangerous command: ${bad}`);
   }
+}
+
+export function preflightSession(spec: SessionPreflightSpec): SessionPreflightResult {
+  const findings: SessionPreflightFinding[] = [];
+  let endpoint: string;
+
+  try {
+    if (spec.protocol === "serial") {
+      if (!spec.comPort || !Number.isInteger(spec.comPort) || spec.comPort < 1 || spec.comPort > 256) {
+        throw new Error("comPort must be 1-256.");
+      }
+      const baudRate = spec.baudRate ?? 9600;
+      if (!Number.isInteger(baudRate) || baudRate < 300 || baudRate > 4000000) {
+        throw new Error("baudRate must be 300-4000000.");
+      }
+      endpoint = `serial://COM${spec.comPort}@${baudRate}`;
+    } else {
+      const host = assertHost(spec.host ?? "");
+      const port = spec.port ?? (spec.protocol === "ssh" ? 22 : 23);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("port must be 1-65535.");
+      endpoint = `${spec.protocol}://${host}:${port}`;
+    }
+
+    if (spec.protocol === "ssh" && spec.credentialName === undefined) {
+      findings.push({ ruleId: "TTX-003", severity: "warning", message: "No saved SSH credential was selected." });
+    }
+    if (spec.credentialName !== undefined) assertCredentialName(spec.credentialName);
+    if (spec.protocol === "telnet") {
+      findings.push({ ruleId: "TTX-002", severity: "warning", message: "Telnet sends session traffic without transport encryption." });
+    }
+  } catch (error) {
+    endpoint = spec.protocol;
+    findings.push({ ruleId: "TTX-004", severity: "error", message: (error as Error).message });
+  }
+
+  for (const command of spec.commands) {
+    if (/[\r\n\0]/.test(command)) {
+      findings.push({ ruleId: "TTX-001", severity: "error", message: "A command must be a single line without control characters." });
+      continue;
+    }
+    const bad = findDangerousCommand(command);
+    if (bad) findings.push({ ruleId: "TTX-001", severity: "error", message: `Blocked dangerous command: ${bad}` });
+  }
+
+  return {
+    status: findings.some(({ severity }) => severity === "error")
+      ? "blocked"
+      : findings.length > 0
+        ? "ready-with-warnings"
+        : "ready",
+    endpoint,
+    findings,
+  };
 }
 
 /** TTL string literal: printable text stays in quotes, other characters become #<code>. */

@@ -1,8 +1,8 @@
 {
   "name": "teraterm-mcp",
-  "displayName": "Tera Term MCP - SSH, Telnet & Serial for Copilot",
-  "description": "Let Copilot Chat run commands on network gear and servers through Tera Term (SSH, Telnet, serial) with Credential Manager logins, masked logs and a dangerous-command guard.",
-  "version": "0.1.0",
+  "displayName": "TERATERM-X-RAY - Safe Sessions for Copilot",
+  "description": "Preflight and run SSH, Telnet and serial sessions through Tera Term with command blocking, credential isolation, masked logs and deterministic safety findings for Copilot Chat.",
+  "version": "0.2.0",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -30,9 +30,14 @@
     "serial",
     "com port",
     "network automation",
+    "network device",
     "cisco",
     "ttl macro",
     "credential manager",
+    "session safety",
+    "preflight",
+    "x-ray",
+    "teraterm-xray",
     "ai in the loop"
   ],
   "repository": {
@@ -50,17 +55,17 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "shunsukef.teraterm-mcp",
-        "label": "Tera Term MCP"
+        "label": "TERATERM-X-RAY"
       }
     ],
     "commands": [
       {
         "command": "teraterm-mcp.showSetup",
-        "title": "Tera Term MCP: Show Credential Setup"
+        "title": "TERATERM-X-RAY: Show Credential Setup"
       }
     ],
     "configuration": {
-      "title": "Tera Term MCP",
+      "title": "TERATERM-X-RAY",
       "properties": {
         "teraterm-mcp.ttpmacroPath": {
           "type": "string",
