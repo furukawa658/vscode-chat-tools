@@ -9,6 +9,31 @@ export interface SlideBlock {
   level?: number;
 }
 
+export interface TextReplacement {
+  startOffset: number;
+  endOffset: number;
+  text: string;
+}
+
+export function minimalTextReplacement(before: string, after: string): TextReplacement | undefined {
+  if (before === after) return undefined;
+  let startOffset = 0;
+  const sharedLength = Math.min(before.length, after.length);
+  while (startOffset < sharedLength && before[startOffset] === after[startOffset]) startOffset += 1;
+
+  let suffixLength = 0;
+  while (suffixLength < sharedLength - startOffset
+    && before[before.length - suffixLength - 1] === after[after.length - suffixLength - 1]) {
+    suffixLength += 1;
+  }
+
+  return {
+    startOffset,
+    endOffset: before.length - suffixLength,
+    text: after.slice(startOffset, after.length - suffixLength),
+  };
+}
+
 export function parseLocalCodeReference(href: string): LocalCodeReference | undefined {
   if (/^(?:https?:|mailto:|data:)/i.test(href)) return undefined;
   const [rawPath, fragment] = href.split("#", 2);

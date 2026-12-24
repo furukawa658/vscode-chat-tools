@@ -359,23 +359,45 @@ pub fn compute_session_diffs(baseline_markdown: &str, current_markdown: &str) ->
         .collect();
     let baseline_canonical: Vec<String> = baseline_blocks.iter().map(canonical_block).collect();
     let current_canonical: Vec<String> = current_blocks.iter().map(canonical_block).collect();
-    if baseline_blocks.len().saturating_mul(current_blocks.len()) > 4_000_000 {
-        return current_blocks
+    let min_len = baseline_blocks.len().min(current_blocks.len());
+    let mut prefix_len = 0;
+    while prefix_len < min_len && baseline_raw[prefix_len] == current_raw[prefix_len] {
+        prefix_len += 1;
+    }
+    if prefix_len == baseline_blocks.len() && prefix_len == current_blocks.len() {
+        return Vec::new();
+    }
+
+    let mut suffix_len = 0;
+    while suffix_len < min_len.saturating_sub(prefix_len)
+        && baseline_raw[baseline_blocks.len() - 1 - suffix_len]
+            == current_raw[current_blocks.len() - 1 - suffix_len]
+    {
+        suffix_len += 1;
+    }
+    let baseline_mid_end = baseline_blocks.len() - suffix_len;
+    let current_mid_end = current_blocks.len() - suffix_len;
+    let baseline_mid_len = baseline_mid_end - prefix_len;
+    let current_mid_len = current_mid_end - prefix_len;
+
+    if baseline_mid_len.saturating_mul(current_mid_len) > 4_000_000 {
+        return current_blocks[prefix_len..current_mid_end]
             .iter()
             .enumerate()
-            .filter_map(|(index, block)| {
-                let baseline_index = index;
+            .filter_map(|(offset, block)| {
+                let current_index = prefix_len + offset;
+                let baseline_index = prefix_len + offset;
                 let before = baseline_raw.get(baseline_index);
-                let after = &current_raw[index];
+                let after = &current_raw[current_index];
                 if before.is_some_and(|value| value == after) {
                     return None;
                 }
                 let normalized = baseline_canonical
                     .get(baseline_index)
-                    .is_some_and(|value| value == &current_canonical[index]);
+                    .is_some_and(|value| value == &current_canonical[current_index]);
                 let (start_line, end_line) = block_lines(block);
                 Some(SessionBlockDiff {
-                    block_index: index,
+                    block_index: current_index,
                     status: if before.is_none() {
                         SessionDiffStatus::Added
                     } else if normalized {
@@ -393,36 +415,45 @@ pub fn compute_session_diffs(baseline_markdown: &str, current_markdown: &str) ->
             .collect();
     }
 
-    let mut table = vec![vec![0_u32; current_blocks.len() + 1]; baseline_blocks.len() + 1];
+    let table_stride = current_mid_len + 1;
+    let mut table = vec![0_u32; (baseline_mid_len + 1) * table_stride];
 
-    for baseline_index in (0..baseline_blocks.len()).rev() {
-        for current_index in (0..current_blocks.len()).rev() {
-            table[baseline_index][current_index] = if baseline_canonical[baseline_index] == current_canonical[current_index] {
-                table[baseline_index + 1][current_index + 1] + 1
+    for baseline_offset in (0..baseline_mid_len).rev() {
+        for current_offset in (0..current_mid_len).rev() {
+            let cell = baseline_offset * table_stride + current_offset;
+            table[cell] = if baseline_canonical[prefix_len + baseline_offset]
+                == current_canonical[prefix_len + current_offset]
+            {
+                table[(baseline_offset + 1) * table_stride + current_offset + 1] + 1
             } else {
-                table[baseline_index + 1][current_index].max(table[baseline_index][current_index + 1])
+                table[(baseline_offset + 1) * table_stride + current_offset]
+                    .max(table[cell + 1])
             };
         }
     }
 
     let mut anchors = Vec::new();
-    let (mut baseline_index, mut current_index) = (0, 0);
-    while baseline_index < baseline_blocks.len() && current_index < current_blocks.len() {
-        if baseline_canonical[baseline_index] == current_canonical[current_index] {
-            anchors.push((baseline_index, current_index));
-            baseline_index += 1;
-            current_index += 1;
-        } else if table[baseline_index + 1][current_index] >= table[baseline_index][current_index + 1] {
-            baseline_index += 1;
+    let (mut baseline_offset, mut current_offset) = (0, 0);
+    while baseline_offset < baseline_mid_len && current_offset < current_mid_len {
+        if baseline_canonical[prefix_len + baseline_offset]
+            == current_canonical[prefix_len + current_offset]
+        {
+            anchors.push((prefix_len + baseline_offset, prefix_len + current_offset));
+            baseline_offset += 1;
+            current_offset += 1;
+        } else if table[(baseline_offset + 1) * table_stride + current_offset]
+            >= table[baseline_offset * table_stride + current_offset + 1]
+        {
+            baseline_offset += 1;
         } else {
-            current_index += 1;
+            current_offset += 1;
         }
     }
 
     let mut diffs = Vec::new();
-    let mut baseline_cursor = 0;
-    let mut current_cursor = 0;
-    anchors.push((baseline_blocks.len(), current_blocks.len()));
+    let mut baseline_cursor = prefix_len;
+    let mut current_cursor = prefix_len;
+    anchors.push((baseline_mid_end, current_mid_end));
     for (next_baseline, next_current) in anchors {
         let baseline_gap_len = next_baseline - baseline_cursor;
         let current_gap_len = next_current - current_cursor;

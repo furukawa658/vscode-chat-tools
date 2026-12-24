@@ -22,8 +22,11 @@ async function run() {
   const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri;
   assert(workspacePath, "Benchmark workspace was not opened");
 
-  const blockCount = 200;
-  const editBlockIndex = 100;
+  const configuredBlockCount = Number.parseInt(process.env.FASTMD_BENCHMARK_BLOCKS ?? "200", 10);
+  const blockCount = Number.isSafeInteger(configuredBlockCount) && configuredBlockCount > 0
+    ? configuredBlockCount
+    : 200;
+  const editBlockIndex = Math.floor(blockCount / 2);
   const replacement = "Updated paragraph. The result remains plain Markdown.";
   const originalBlocks = Array.from({ length: blockCount }, (_, index) =>
     `Paragraph ${index}. Fastmd keeps this document as plain Markdown.`);
@@ -130,7 +133,10 @@ async function main() {
   const executable = process.env.VSCODE_EXECUTABLE || join(process.env.LOCALAPPDATA, "Programs", "Microsoft VS Code", "Code.exe");
   assert(existsSync(executable), `VS Code executable was not found: ${executable}`);
   const samples = { default: [], fastmd: [] };
-  const rounds = 3;
+  const configuredRounds = Number.parseInt(process.env.FASTMD_BENCHMARK_ROUNDS ?? "3", 10);
+  const rounds = Number.isSafeInteger(configuredRounds) && configuredRounds > 0
+    ? configuredRounds
+    : 3;
 
   for (let round = 0; round < rounds; round += 1) {
     const order = round % 2 === 0 ? ["default", "fastmd"] : ["fastmd", "default"];

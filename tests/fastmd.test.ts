@@ -5,7 +5,7 @@ import { matchesImageSignature, normalizeHtmlTable, parseTsvTable, supportedImag
 import { computeLineHunks, externalBlockChanges, hunkOverlapsBlock } from "../src/fastmd/git-diff";
 import { clampMermaidViewerScale, fitMermaidViewerScale } from "../src/fastmd/mermaid-viewer";
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
-import { buildSlideIndexes, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
+import { buildSlideIndexes, minimalTextReplacement, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
 import { deleteSelectedBlocks, duplicateSelectedBlocks, insertBlocksAfter, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "../src/fastmd/selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
@@ -92,8 +92,11 @@ test("Fastmd derives readable document foreground colors", () => {
   });
 });
 
-test("Fastmd does not dim document text with host theme or opacity", () => {
+test("Fastmd uses an orange accent for interactive UI", () => {
   const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
+  expect(css).toContain("--fastmd-accent: #c2410c");
+  expect(css).toContain("background: var(--fastmd-accent)");
+  expect(css).toContain("border-color: var(--fastmd-accent)");
   expect(css).not.toContain("var(--vscode-descriptionForeground)");
   expect(css).not.toContain("opacity: 0.32");
 });
@@ -104,12 +107,30 @@ test("Fastmd allows Mermaid SVG styles in the Webview", () => {
   expect(source).toContain("script-src 'nonce-${nonce}'");
 });
 
+test("Fastmd exports self-contained documents and Mermaid images locally", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  const exportHost = readFileSync(resolve("src/fastmd/document-export.ts"), "utf8");
+  expect(webview).toContain('data-export="html"');
+  expect(webview).toContain('data-export="pdf"');
+  expect(webview).toContain('data-mermaid-viewer-action="copy-png"');
+  expect(webview).toContain('data-mermaid-viewer-action="save-png"');
+  expect(webview).toContain('type: "prepareExport"');
+  expect(extension).toContain('message.type === "exportDocument"');
+  expect(extension).toContain('message.type === "saveMermaidPng"');
+  expect(extension).toContain('type: "exportFailed"');
+  expect(extension).toContain('type: "imagePasteFailed"');
+  expect(webview).toContain('message.type === "imagePasteFailed"');
+  expect(exportHost).toContain("--no-pdf-header-footer");
+  expect(exportHost).not.toContain("--no-sandbox");
+});
+
 test("Fastmd exposes a complete Mermaid viewer workflow", () => {
   const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
   const css = readFileSync(resolve("src/fastmd/webview.css"), "utf8");
   const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
   expect(webview).toContain("data-mermaid-viewer-action=\"fit\"");
-  expect(webview).toContain("data-mermaid-viewer-action=\"save\"");
+  expect(webview).toContain("data-mermaid-viewer-action=\"save-svg\"");
   expect(webview).toContain("mermaidViewerElement.showModal()");
   expect(css).toContain(".mermaid-viewer-stage.is-dragging");
   expect(extension).toContain('message.type === "saveMermaidSvg"');
@@ -149,6 +170,13 @@ test("Fastmd computes heading sections and safely fits Mermaid labels", () => {
   expect(fitted).toContain('A["承認待ち業務の詳細確認"]');
   expect(autoFitMermaid("flowchart TD\nA[一] --> B[二]\nB --> C[三]\nC --> D[四]\nD --> E[五]\nE --> F[六]\nF --> G[七]"))
     .toContain("flowchart LR");
+});
+
+test("Fastmd computes minimal text replacements for visual updates", () => {
+  expect(minimalTextReplacement("# Title\n\nOld text\n", "# Title\n\nNew text\n"))
+    .toEqual({ startOffset: 9, endOffset: 12, text: "New" });
+  expect(minimalTextReplacement("same", "same")).toBeUndefined();
+  expect(minimalTextReplacement("A\nB", "A\nnew\nB")).toEqual({ startOffset: 2, endOffset: 2, text: "new\n" });
 });
 
 test("Fastmd parses local code references and presentation slides", () => {
@@ -338,6 +366,15 @@ test("Fastmd keeps draft blocks and formatting selection stable until edited", (
   expect(webview).toMatch(/function addBlock[\s\S]*?blocks\.splice[\s\S]*?render\(\);\s*app\.querySelectorAll/);
   expect(webview).toMatch(/owner\.block\.items\?\.splice[\s\S]*?render\(\);\s*app\.querySelectorAll/);
   expect(webview).toContain('state.textContent = draft ? "Draft" : "Synced";');
+});
+
+test("Fastmd sends only changed blocks for ordinary visual input", () => {
+  const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
+  const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
+  expect(webview).toContain("queueUpdate(owner.index)");
+  expect(webview).toContain('type: "update", revision, blockPatches, editGeneration');
+  expect(extension).toContain("message.blockPatches");
+  expect(extension).toContain("minimalTextReplacement(before, markdown)");
 });
 
 test("Fastmd reapplies edits that arrive while an earlier update is saving", () => {
