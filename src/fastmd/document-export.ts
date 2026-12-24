@@ -85,14 +85,19 @@ export async function readExportImageAssets(
   return assets;
 }
 
-async function promptForOutput(sourceUri: vscode.Uri, extension: "html" | "pdf"): Promise<vscode.Uri | undefined> {
+async function promptForOutput(sourceUri: vscode.Uri, extension: "html" | "pdf" | "png"): Promise<vscode.Uri | undefined> {
   if (sourceUri.scheme !== "file") return undefined;
   const sourceExtension = extname(sourceUri.fsPath);
   const sourceBase = basename(sourceUri.fsPath, sourceExtension) || "document";
-  const label = extension === "pdf" ? "PDF" : "HTML";
+  const label = extension.toUpperCase();
+  const filters: Record<string, string[]> = extension === "pdf"
+    ? { PDF: ["pdf"] }
+    : extension === "png"
+      ? { PNG: ["png"] }
+      : { HTML: ["html"] };
   return vscode.window.showSaveDialog({
     defaultUri: vscode.Uri.file(join(dirname(sourceUri.fsPath), `${sourceBase}.${extension}`)),
-    filters: extension === "pdf" ? { PDF: ["pdf"] } : { HTML: ["html"] },
+    filters,
     saveLabel: `Export ${label}`,
   });
 }
@@ -149,6 +154,44 @@ export async function exportPdf(html: string, sourceUri: vscode.Uri): Promise<bo
     return true;
   } catch (error) {
     vscode.window.showErrorMessage(`Fastmd could not export PDF: ${String(error)}`);
+    return false;
+  } finally {
+    await rm(workDirectory, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+export async function exportPng(html: string, sourceUri: vscode.Uri): Promise<boolean> {
+  const browserPath = await findHeadlessBrowser();
+  if (!browserPath) return false;
+  const targetUri = await promptForOutput(sourceUri, "png");
+  if (!targetUri) return true;
+
+  const workDirectory = await mkdtemp(join(tmpdir(), "fastmd-png-"));
+  const htmlPath = join(workDirectory, "slide.html");
+  try {
+    await writeFile(htmlPath, html, "utf8");
+    await vscode.window.withProgress({
+      location: vscode.ProgressLocation.Notification,
+      title: "Fastmd: exporting slide PNG",
+      cancellable: false,
+    }, async () => {
+      await execFileAsync(browserPath, [
+        "--headless=new",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--force-device-scale-factor=1",
+        "--window-size=1600,900",
+        "--no-first-run",
+        "--no-default-browser-check",
+        `--user-data-dir=${join(workDirectory, "browser-profile")}`,
+        `--screenshot=${targetUri.fsPath}`,
+        pathToFileURL(htmlPath).toString(),
+      ], { timeout: 45_000, maxBuffer: 8_000_000 });
+    });
+    await openSavedFile(targetUri, "PNG");
+    return true;
+  } catch (error) {
+    vscode.window.showErrorMessage(`Fastmd could not export PNG: ${String(error)}`);
     return false;
   } finally {
     await rm(workDirectory, { recursive: true, force: true }).catch(() => undefined);

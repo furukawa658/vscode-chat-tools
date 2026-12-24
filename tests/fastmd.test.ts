@@ -7,6 +7,7 @@ import { clampMermaidViewerScale, fitMermaidViewerScale } from "../src/fastmd/me
 import { activeSectionIndexes, autoFitMermaid, sectionHiddenIndexes, sectionRange } from "../src/fastmd/navigation";
 import { buildSlideIndexes, minimalTextReplacement, parseLocalCodeReference, sanitizeMermaidOutput } from "../src/fastmd/output";
 import { findTextMatches } from "../src/fastmd/search";
+import { buildClipboardHtml, resolveActiveSlideIndex } from "../src/fastmd/webview-export";
 import { deleteSelectedBlocks, duplicateSelectedBlocks, insertBlocksAfter, moveSelectedBlocks, normalizeBlockSelection, selectBlockRange } from "../src/fastmd/selection";
 import { equalColumnWidths, normalizeTableLayout, resizeColumnPair } from "../src/fastmd/table-layout";
 import { buildDocumentThemeVariables, buildMermaidThemeVariables, normalizeZoom, parseDocumentSettings, resolveMermaidTheme } from "../src/fastmd/theme";
@@ -107,12 +108,29 @@ test("Fastmd allows Mermaid SVG styles in the Webview", () => {
   expect(source).toContain("script-src 'nonce-${nonce}'");
 });
 
+test("Fastmd builds rich HTML for selected block clipboard content", () => {
+  const html = buildClipboardHtml([
+    '<h2>Release notes</h2>',
+    '<table><tbody><tr><td>Ready</td></tr></tbody></table>',
+  ], "--fastmd-foreground: #111111;");
+  expect(html).toContain('data-fastmd-clipboard="true"');
+  expect(html).toContain("Release notes");
+  expect(html).toContain("Ready");
+  expect(html).toContain("--fastmd-foreground: #111111");
+  expect(html.indexOf("Release notes")).toBeLessThan(html.indexOf("Ready"));
+  expect(resolveActiveSlideIndex([0, 1, 2], 2)).toBe(2);
+  expect(resolveActiveSlideIndex([0, 2], 1)).toBe(0);
+  expect(resolveActiveSlideIndex([], 7)).toBe(0);
+  expect(resolveActiveSlideIndex([-1, Number.NaN], 7)).toBe(0);
+});
+
 test("Fastmd exports self-contained documents and Mermaid images locally", () => {
   const webview = readFileSync(resolve("src/fastmd/webview.ts"), "utf8");
   const extension = readFileSync(resolve("src/fastmd/extension.ts"), "utf8");
   const exportHost = readFileSync(resolve("src/fastmd/document-export.ts"), "utf8");
   expect(webview).toContain('data-export="html"');
   expect(webview).toContain('data-export="pdf"');
+  expect(webview).toContain('data-export="png"');
   expect(webview).toContain('data-mermaid-viewer-action="copy-png"');
   expect(webview).toContain('data-mermaid-viewer-action="save-png"');
   expect(webview).toContain('type: "prepareExport"');
@@ -122,6 +140,8 @@ test("Fastmd exports self-contained documents and Mermaid images locally", () =>
   expect(extension).toContain('type: "imagePasteFailed"');
   expect(webview).toContain('message.type === "imagePasteFailed"');
   expect(exportHost).toContain("--no-pdf-header-footer");
+  expect(exportHost).toContain("--screenshot=");
+  expect(exportHost).toContain("--window-size=1600,900");
   expect(exportHost).not.toContain("--no-sandbox");
 });
 
@@ -353,6 +373,8 @@ test("Fastmd copies, cuts, and pastes selected Markdown blocks", () => {
   expect(webview).toContain('data-selection-action="copy"');
   expect(webview).toContain('data-selection-action="cut"');
   expect(webview).toContain('data-selection-action="paste"');
+  expect(webview).toContain('"text/html": new Blob([html]');
+  expect(webview).toContain("buildSelectionClipboardHtml");
   expect(extension).toContain('vscode.env.clipboard.writeText(markdown)');
   expect(extension).toContain('vscode.env.clipboard.readText()');
   expect(extension).toContain('this.core.markdownToBlocks(markdown)');

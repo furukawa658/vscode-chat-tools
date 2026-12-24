@@ -6,6 +6,7 @@ export interface ExportSnapshotOptions {
   slideMode: boolean;
   imageAssets: Record<string, string>;
   includeViewerScript: boolean;
+  activeSlide?: number;
 }
 
 const EXPORT_CSS = `
@@ -69,6 +70,42 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
+export function buildClipboardHtml(blockHtml: readonly string[], rootStyle: string): string {
+  return `<div data-fastmd-clipboard="true" style="${escapeHtml(rootStyle)};color:#1f2328;font-family:ui-sans-serif,sans-serif;line-height:1.4">
+<style>
+.fastmd-copy-block { margin: 0 0 8px; }
+.fastmd-copy-block h1, .fastmd-copy-block h2, .fastmd-copy-block h3 { margin: 0 0 6px; }
+.fastmd-copy-block table { width: 100%; border-collapse: collapse; }
+.fastmd-copy-block th, .fastmd-copy-block td { border: 1px solid #d0d7de; padding: 5px 8px; }
+.fastmd-copy-block pre, .fastmd-copy-block blockquote { background: #f6f8fa; padding: 8px 10px; }
+.fastmd-copy-block img, .fastmd-copy-block svg { max-width: 100%; height: auto; }
+</style>
+${blockHtml.map((html) => `<section class="fastmd-copy-block">${html}</section>`).join("\n")}
+</div>`;
+}
+
+export function buildSelectionClipboardHtml(
+  root: HTMLElement,
+  indexes: readonly number[],
+  rootStyle: string,
+  imageAssets: Record<string, string>,
+): string {
+  const selection = document.createElement("div");
+  for (const index of indexes) {
+    const block = root.querySelector<HTMLElement>(`.document-block[data-index="${index}"]`);
+    if (block) selection.append(block.cloneNode(true));
+  }
+  prepareCodeBlocks(selection);
+  removeEditingUi(selection);
+  const missingImages = inlineImages(selection, imageAssets);
+  if (missingImages > 0) {
+    throw new Error(`Fastmd could not copy ${missingImages} local ${missingImages === 1 ? "image" : "images"} with formatting.`);
+  }
+  const blockHtml = [...selection.querySelectorAll<HTMLElement>(".document-block .block-body")]
+    .map((body) => body.innerHTML);
+  return buildClipboardHtml(blockHtml, rootStyle);
+}
+
 function prepareCodeBlocks(root: HTMLElement): void {
   for (const shell of root.querySelectorAll<HTMLElement>(".code-shell")) {
     const input = shell.querySelector<HTMLTextAreaElement>(".code-input");
@@ -122,7 +159,8 @@ function removeEditingUi(root: HTMLElement): void {
     element.closest<HTMLElement>(".document-block")?.remove());
 }
 
-function inlineImages(root: HTMLElement, assets: Record<string, string>): void {
+function inlineImages(root: HTMLElement, assets: Record<string, string>): number {
+  let missingCount = 0;
   for (const image of root.querySelectorAll<HTMLImageElement>("img[data-image-src]")) {
     const relativePath = image.dataset.imageSrc ?? "";
     const dataUrl = assets[relativePath];
@@ -131,14 +169,23 @@ function inlineImages(root: HTMLElement, assets: Record<string, string>): void {
     } else if (/^https?:\/\//i.test(relativePath)) {
       image.src = relativePath;
     } else {
+      missingCount += 1;
       image.remove();
     }
   }
+  return missingCount;
 }
 
-function groupSlides(root: HTMLElement, slideIndexes: readonly number[]): void {
+export function resolveActiveSlideIndex(slideIndexes: readonly number[], activeSlide: number): number {
+  const availableSlides = new Set(slideIndexes.filter((index) => Number.isInteger(index) && index >= 0));
+  if (availableSlides.size === 0) return 0;
+  return availableSlides.has(activeSlide) ? activeSlide : Math.min(...availableSlides);
+}
+
+function groupSlides(root: HTMLElement, slideIndexes: readonly number[], activeSlide: number): void {
   const slides = document.createElement("div");
   slides.className = "fastmd-export-slides";
+  const resolvedActiveSlide = resolveActiveSlideIndex(slideIndexes, activeSlide);
   for (const block of Array.from(root.querySelectorAll<HTMLElement>(".document-block"))) {
     const blockIndex = Number(block.dataset.index);
     const slideIndex = slideIndexes[blockIndex];
@@ -146,11 +193,14 @@ function groupSlides(root: HTMLElement, slideIndexes: readonly number[]): void {
     let slide = slides.querySelector<HTMLElement>(`[data-export-slide="${slideIndex}"]`);
     if (!slide) {
       slide = document.createElement("section");
-      slide.className = "fastmd-export-slide";
+      slide.className = `fastmd-export-slide${slideIndex === resolvedActiveSlide ? " is-active" : ""}`;
       slide.dataset.exportSlide = String(slideIndex);
       slides.append(slide);
     }
     slide.append(block);
+  }
+  if (!slides.querySelector(".is-active") && slides.firstElementChild) {
+    slides.firstElementChild.classList.add("is-active");
   }
   root.replaceChildren(slides);
 }
@@ -160,8 +210,11 @@ export function buildExportSnapshot(root: HTMLElement, options: ExportSnapshotOp
   clone.className = `document-canvas fastmd-export-document${options.slideMode ? " fastmd-export-slides-root" : ""}`;
   prepareCodeBlocks(clone);
   removeEditingUi(clone);
-  inlineImages(clone, options.imageAssets);
-  if (options.slideMode) groupSlides(clone, options.slideIndexes);
+  const missingImages = inlineImages(clone, options.imageAssets);
+  if (missingImages > 0) {
+    throw new Error(`Fastmd could not embed ${missingImages} local ${missingImages === 1 ? "image" : "images"}.`);
+  }
+  if (options.slideMode) groupSlides(clone, options.slideIndexes, options.activeSlide ?? 0);
 
   const bodyClass = options.slideMode ? "fastmd-slide-mode" : "";
   const viewerScript = options.includeViewerScript && options.slideMode ? SLIDE_VIEWER_SCRIPT : "";
