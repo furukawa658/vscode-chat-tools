@@ -1,10 +1,10 @@
 {
   "name": "mem-presser",
-  "displayName": "Mempressor - Memory & RAM Optimizer for Windows",
-  "description": "Reduce VS Code RAM pressure in one click on Windows without closing tabs or restarting your editor.",
+  "displayName": "Mempressor - VS Code Memory Trimmer for Windows",
+  "description": "Trim inactive Windows working-set memory for VS Code in one click, keeping tabs and debug sessions open.",
   "publisher": "ShunsukeF",
   "license": "MIT",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "main": "./dist/extension.js",
   "repository": {
     "type": "git",
@@ -24,11 +24,12 @@
     "lag",
     "freeze",
     "windows",
-    "system monitor",
     "resource monitor",
-    "speed up",
     "vscode memory",
-    "working set"
+    "working set",
+    "language server",
+    "extension host",
+    "tsserver"
   ],
   "activationEvents": [
     "onStartupFinished"

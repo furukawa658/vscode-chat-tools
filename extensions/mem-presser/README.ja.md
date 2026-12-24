@@ -1,12 +1,17 @@
-# Mempressor - VS Code向けWindowsメモリ・RAM最適化
-
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.mem-presser.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
 [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.mem-presser.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser)
 [![License](https://img.shields.io/github/license/furukawa658/vscode-chat-tools)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
+![Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4)
 
-タブやワークスペースを閉じず、VS Codeを再起動せずに、Windowsの常駐メモリ圧力をワンクリックで下げる。
+![Mempressorの実測Before、After、再計測](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/mem-presser/media/readme/mem-presser-demo.gif)
 
-言語サーバーがRAMを使い続け、長時間利用後のVS Codeが重くなったときに使う。デバッグ状態、ターミナル、開いているファイルを維持したまま、Windowsへ非アクティブなページの返却を要求する。
+*1回のWindows実測で、現在のVS Codeプロセスツリーの確認、非アクティブページの返却、直後の結果と制約を示す。*
+
+# Mempressor - VS Code向けWindowsメモリトリマー
+
+作業中のVS Codeを閉じたくないWindows開発者向けの拡張機能である。ステータスバーを1回クリックすると、現在のVS CodeプロセスツリーへWindowsのworking set返却を要求し、タブやエディターを再起動せずに非アクティブなページをWindowsへ返す。
+
+[VS Code Marketplaceからインストール](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser) · [ソース](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/mem-presser) · [問題報告](https://github.com/furukawa658/vscode-chat-tools/issues)
 
 ## 10秒で試す
 
@@ -17,7 +22,25 @@
 
 自動圧縮は既定で無効である。まず手動モードで動作を確認する。
 
-## 0.1.4で追加した機能
+## 実測結果
+
+2026年12月24日、Windows 11 Pro、x64、VS Code 1.151.1で計測した。
+
+| 計測項目 | 結果 |
+| --- | ---: |
+| 選択したVS Codeプロセス | 69 |
+| 成功した圧縮 | 63 |
+| アクセス拒否 | 6 |
+| 実行前working set | 6.88 GiB |
+| 実行直後working set | 0.46 GiB |
+| 返却と報告された量 | 6.42 GiB |
+| 直後の再計測 | 0.66 GiB |
+
+これは1セッションの実測値であり、削減量や体感速度の保証ではない。ネイティブhelperは`EmptyWorkingSet`の呼出後に、成功した同一プロセスを直ちに再計測する。後続の状態取得では、VS Codeや子プロセスがページを再利用している場合、値が増える。
+
+[計測証跡（JSON）](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/mem-presser/media/readme/mem-presser-measurement.json)
+
+## 主な機能
 
 - **解放結果の強調表示**: Windowsが実際に返却した量をステータスバーへ表示
 - **プロセス内訳**: working setが大きいプロセスを最大5件表示
@@ -37,9 +60,9 @@
 
 ## 動作
 
-小さなWindowsネイティブヘルパーから、選択したVS Codeプロセスツリーへ `EmptyWorkingSet` を実行する。エディターと子プロセスは停止しない。プロセス名、PID、working set、実行前後、解放量は実測値として返す。
+小さな公開Rust helperから、選択したVS Codeプロセスツリーへ`EmptyWorkingSet`を実行する。エディターと子プロセスは停止しない。プロセス名、PID、working set、実行前後、返却量は実測値として返す。
 
-プロセス終了、Extension Host再起動、タブ終了、JavaScriptヒープ縮小、ウィンドウ再読み込みは行わない。
+helperは[Rustソース](https://github.com/furukawa658/vscode-chat-tools/tree/main/extensions/mem-presser/rust-core)からビルドする。プロセス終了、Extension Host再起動、タブ終了、JavaScriptヒープ縮小、ウィンドウ再読み込みは行わない。
 
 ## コマンド
 
