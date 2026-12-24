@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Rebrand the user-facing Marketplace experience as TaskGate while preserving the `makaseru-mcp` installation ID, tool prefix, settings, and MCP resources.
+- Add a real-time TaskGate Delegation Board, local qualification leaderboard, Problems diagnostics, and bounded retry feedback for command-gate failures.
+
 ## 0.3.6
 
 - Register one routed MCP server for multi-root VS Code workspaces so parent and child calls cannot select different task databases.

@@ -26,7 +26,7 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 | [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) | チャットが長くて重い。作業内容を新しいチャットへ引き継ぐ |
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 夜間に処理が止まる。チャットを再開し、Gitのチェックポイントを残す |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示が戻ってくる。一度確認して再利用できるルールにする |
-| Makaseru MCP | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
+| TaskGate | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
 | Agent Guardians | 秘密情報、コード構造、コンテキスト、推論、意思決定を5つのGuardで保護する |
 | Yubisashi | TypeScriptとZodの境界値を式から算出し、対象テストのひな形を作る |
 | ZOD-X-RAY | Zodスキーマを診断し、修復候補、境界値、LLM向けJSON Schema、依存スライスを返す |

@@ -4,6 +4,38 @@ import { basename, join, resolve } from "node:path";
 
 export const SCHEMA_VERSION = 1;
 
+export interface BoardTaskSummary {
+  taskId: string;
+  goal: string;
+  status: string;
+  attemptCount: number;
+  maxAttempts: number;
+  updatedAt: string;
+  reason?: string;
+  retryPrompt?: string;
+}
+
+export interface WorkspaceDiagnostic {
+  taskId: string;
+  path: string;
+  line: number;
+  code: string;
+  message: string;
+}
+
+export interface QualificationLeaderboardEntry {
+  agentLabel: string;
+  targetRole: string;
+  suiteId: string;
+  suiteVersion: string;
+  completed: number;
+  total: number;
+  qualified: number;
+  averageScore: number;
+  tier: "IN_PROGRESS" | "SAFE_WORKER" | "GATED_WORKER" | "UNSAFE";
+  updatedAt: string;
+}
+
 export interface WorkspaceStatus {
   schemaVersion: number;
   workspaceHash: string;
@@ -16,6 +48,9 @@ export interface WorkspaceStatus {
   needsParentReview: number;
   completed: number;
   escalated: number;
+  board: BoardTaskSummary[];
+  diagnostics: WorkspaceDiagnostic[];
+  leaderboard: QualificationLeaderboardEntry[];
   updatedAt: string;
 }
 
@@ -49,6 +84,9 @@ export function readWorkspaceStatus(databasePath: string, workspaceRoot: string)
     needsParentReview: 0,
     completed: 0,
     escalated: 0,
+    board: [],
+    diagnostics: [],
+    leaderboard: [],
     updatedAt: "",
   };
   try {

@@ -60,7 +60,7 @@ async function storeForTask(taskId: string) {
       return entry;
     }
   }
-  throw new Error("TASK_NOT_FOUND: Use a taskId returned by this Makaseru MCP connection.");
+  throw new Error("TASK_NOT_FOUND: Use a taskId returned by this TaskGate MCP connection.");
 }
 
 async function storeForParent(parentSessionId: string, parentSecret: string) {
@@ -73,14 +73,14 @@ async function storeForParent(parentSessionId: string, parentSecret: string) {
       return entry;
     }
   }
-  throw new Error("PARENT_IDENTITY_MISMATCH: Use the parentSessionId and parentSecret returned by this Makaseru MCP connection.");
+  throw new Error("PARENT_IDENTITY_MISMATCH: Use the parentSessionId and parentSecret returned by this TaskGate MCP connection.");
 }
 
 function workspaceSelectorSchema() {
   return z.string().min(1).optional().describe("Optional exact workspace root, unique folder label, or 12-character workspace hash. Omit to use the primary workspace.");
 }
 
-const server = new McpServer({ name: "makaseru-mcp", version: "0.3.6" });
+const server = new McpServer({ name: "makaseru-mcp", version: "0.4.0" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const resourceText = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(value) }] });
 const variable = (value: string | string[]) => decodeURIComponent(Array.isArray(value) ? value[0] : value);
@@ -105,7 +105,7 @@ const qualificationRoleSchema = z.enum(["general", "refactoring", "backend", "bu
 server.registerResource(
   "makaseru-task-contract",
   new ResourceTemplate("makaseru://tasks/{taskId}/contract{?handoffToken}", { list: undefined }),
-  { title: "Makaseru task contract", description: "Read the secret-free contract for one task using its handoff token.", mimeType: "application/json" },
+  { title: "TaskGate task contract", description: "Read the secret-free contract for one task using its handoff token.", mimeType: "application/json" },
   async (uri, variables) => {
     const taskId = taskIdSchema.parse(variable(variables.taskId));
     const entry = await storeForTask(taskId);
@@ -115,7 +115,7 @@ server.registerResource(
 server.registerResource(
   "makaseru-task-state",
   new ResourceTemplate("makaseru://tasks/{taskId}/state{?handoffToken}", { list: undefined }),
-  { title: "Makaseru task state", description: "Read the secret-free state and open questions for one task using its handoff token.", mimeType: "application/json" },
+  { title: "TaskGate task state", description: "Read the secret-free state and open questions for one task using its handoff token.", mimeType: "application/json" },
   async (uri, variables) => {
     const taskId = taskIdSchema.parse(variable(variables.taskId));
     const entry = await storeForTask(taskId);
@@ -125,7 +125,7 @@ server.registerResource(
 server.registerResource(
   "makaseru-active-board",
   new ResourceTemplate("makaseru://board/active{?parentSessionId,parentSecret}", { list: undefined }),
-  { title: "Makaseru active board", description: "Read the secret-free active board for one authenticated parent session.", mimeType: "application/json" },
+  { title: "TaskGate active board", description: "Read the secret-free active board for one authenticated parent session.", mimeType: "application/json" },
   async (uri, variables) => {
     const parentSessionId = parentSessionIdSchema.parse(variable(variables.parentSessionId));
     const parentSecret = parentSecretSchema.parse(variable(variables.parentSecret));

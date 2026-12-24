@@ -2,7 +2,7 @@
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.
 
-Tsugi, Eien, Ne, Makaseru, Agent Guardians, Yubisashi, Shitatame, Chizu, JA Biz Lint, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
+Tsugi, Eien, Ne, TaskGate, Agent Guardians, Yubisashi, Shitatame, Chizu, JA Biz Lint, and Waza provide focused Copilot Chat workflows. Fastmd, Block Move, Mempressor, Editor Pack, and Copilot Chat Power Pack provide additional editor and productivity tools. Install extensions separately or get the coordinated Copilot Chat set from [the Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack).
 
 Japanese: [README.ja.md](README.ja.md)
 
@@ -11,7 +11,7 @@ Japanese: [README.ja.md](README.ja.md)
 | [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) | A long chat is getting fuzzy or slow: see context usage and continue in a fresh chat |
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at your nightly budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
-| Makaseru MCP | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
+| TaskGate | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
 | [Agent Guardians](extensions/shintoghi/README.md) | Install one extension for Secret, Code, Context, Reasoning, and Decision Guards; the existing `ShunsukeF.shintoghi` Marketplace ID is preserved |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
