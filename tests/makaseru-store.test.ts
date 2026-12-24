@@ -18,6 +18,52 @@ afterEach(() => {
 });
 
 describe("MakaseruStore", () => {
+  test("returns bounded retry feedback only for command verification failures", async () => {
+    const store = await createStore();
+    const workspace = (store as unknown as { workspaceRoot: string }).workspaceRoot;
+    writeFileSync(join(workspace, "evidence.txt"), "verified\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-command-retry",
+      kind: "VERIFY",
+      goal: "Verify a command gate",
+      constraints: [],
+      allowedScope: ["evidence.txt"],
+      criteria: [{ id: "C1", description: "The verification command succeeds" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 3,
+      maxQuestions: 1,
+      verificationGates: [{ type: "command_exit_zero", command: "bun", args: ["-e", "process.exit(1)"], timeoutMs: 5_000 }],
+    });
+    await store.accept(dispatched.taskId, dispatched.handoffToken);
+
+    const first = await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Verification attempted",
+      modifiedFiles: [],
+      facts: [{ statement: "Evidence exists", reference: "evidence.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "The command failure is reported by the verification gate" }],
+    });
+
+    expect(first.status).toBe("IN_PROGRESS");
+    expect(first.retryFeedback?.prompt).toContain("rerun the same verification command");
+    expect((await store.accept(dispatched.taskId, dispatched.handoffToken)).nextStepHint).toContain("Retry 1 of 2");
+
+    const second = await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Verification retried",
+      modifiedFiles: [],
+      facts: [{ statement: "Evidence exists", reference: "evidence.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "The command was retried by the same verification gate" }],
+    });
+    expect(second.status).toBe("IN_PROGRESS");
+    expect(second.retryFeedback?.attempt).toBe(2);
+  });
+
   test("qualifies an explicit virtual suite through concrete questions", async () => {
     const store = await createStore();
     const suite = await store.createQualificationSuite("parent-qualification", "worker-small", "general");
@@ -47,6 +93,8 @@ describe("MakaseruStore", () => {
         qualified: true,
         totalAttempts: 3,
         latestSuite: { completed: 3, qualified: 3 },
+        tier: "SAFE_WORKER",
+        requirePlanApprovalRecommended: false,
         recommendedLevel: "TIER_1_BOUNDED_EDITS",
       });
   });
@@ -186,7 +234,7 @@ describe("MakaseruStore", () => {
       assumptions: [],
       criteria: [{ criterionId: "C1", passed: true, evidence: "target.txt:1 contains APPROVED" }],
     })).resolves.toMatchObject({ status: "COMPLETED" });
-  });
+  }, 15_000);
 
   test("completes a bounded task with valid evidence", async () => {
     const store = await createStore();

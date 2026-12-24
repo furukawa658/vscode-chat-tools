@@ -1,23 +1,32 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.makaseru-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.makaseru-mcp.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-![Makaseru delegates, pauses, and verifies a bounded task](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/makaseru/makaseru-workflow.gif)
+![TaskGate delegates, pauses, and verifies a bounded task](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/makaseru/makaseru-workflow.gif)
 
-# Makaseru MCP: bounded task delegation and verification
+# TaskGate: bounded task delegation and verification
 
-For parent Copilot agents that delegate coding work but need explicit scope and completion evidence. Makaseru registers a task contract, lets a child agent execute or ask, and verifies file scope and criteria before reporting completion.
+**Formerly Makaseru MCP.** For parent Copilot agents that need explicit scope and completion evidence. TaskGate registers a bounded task contract, lets a child agent execute or ask, and verifies file scope and criteria before reporting completion.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/makaseru/README.ja.md)
 
 ## Quick start
 
-1. Install with `ext install ShunsukeF.makaseru-mcp`, reload VS Code, and approve the Makaseru MCP server when Copilot Chat requests it.
-2. Run **Makaseru MCP: Initialize Copilot Agent Rules** once, and configure `makaseru.allowedCommands` only for verification commands you intend to allow.
-3. Have the parent agent call `makaseru_dispatch_subtask`, pass only the returned child handoff prompt, then use `makaseru_complete_subtask` and the parent review tools to finish the task.
+1. Install with `ext install ShunsukeF.makaseru-mcp`, reload VS Code, and approve the TaskGate MCP server when Copilot Chat requests it.
+2. Run **TaskGate: Initialize Copilot Agent Rules** once, and configure `makaseru.allowedCommands` only for verification commands you intend to allow.
+3. Open **TaskGate: Open Delegation Board** to monitor active tasks, or dispatch one with `makaseru_dispatch_subtask` and pass only its child handoff prompt.
+
+## What's new in TaskGate 0.4.0
+
+- **TaskGate Delegation Board:** real-time four-column task flow for queued, active/plan, gate/review, and verified work.
+- **Qualification Leaderboard:** ranks only measured local three-question suite results and exports Markdown without sample scores.
+- **VS Code Problems panel:** reports objective scope, plan-scope, and unreported-change violations with source locations.
+- **Bounded retry feedback:** `taskgate.maxAutoRetries` applies only when the sole failure is `GATE_CMD_FAILED`; mixed, scope, evidence, plan, and policy failures are never auto-retried.
+- **Compatibility:** Marketplace ID `ShunsukeF.makaseru-mcp`, MCP tool prefix `makaseru_*`, URI scheme `makaseru://`, and `makaseru.allowedCommands` remain unchanged.
 
 ## Requirements, privacy, and support
 
 - Requires VS Code 1.105.0 or later, GitHub Copilot Chat with MCP approval, and a trusted workspace.
-- Commands: **Makaseru MCP: Show Status** and **Makaseru MCP: Initialize Copilot Agent Rules**. The `makaseru.allowedCommands` setting is a comma-separated allowlist.
+- Commands: **TaskGate: Show Status**, **TaskGate: Initialize Copilot Agent Rules**, and **TaskGate: Open Delegation Board**.
+- `makaseru.allowedCommands` is the preserved command allowlist. `taskgate.maxAutoRetries` defaults to `2` and `taskgate.diagnosticsEnabled` defaults to `true`.
 - Task state, scope, evidence, and status are stored locally per workspace; optional verification commands execute in that workspace under the configured allowlist.
 - Secrets and evidence stay in the local MCP workflow, but task handoff text may be passed to another agent. Keep `parentSecret` in parent context and share only `childHandoffPrompt`.
 - [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
@@ -29,7 +38,7 @@ For parent Copilot agents that delegate coding work but need explicit scope and 
 - Run explicit, virtual three-question qualification suites and inspect local role-specific recommendations.
 - Continue through each lifecycle step with `nextStepHint` while preserving the parent/child tool contract.
 
-## Why Makaseru?
+## Why TaskGate?
 
 Lightweight agents are fast and cost-effective, but unconstrained delegation can produce predictable failures:
 
@@ -37,13 +46,13 @@ Lightweight agents are fast and cost-effective, but unconstrained delegation can
 - **Silent guesswork:** the agent chooses an interpretation instead of stopping for a parent decision.
 - **Premature completion:** the agent reports success without checking the actual Git diff, evidence, or test result.
 
-Makaseru enforces a **Contract -> Execute or Ask -> Verify** lifecycle. The parent defines the boundary, the child executes or pauses, and the server checks the submitted result before it is accepted.
+TaskGate enforces a **Contract -> Execute or Ask -> Verify** lifecycle. The parent defines the boundary, the child executes or pauses, and the server checks the submitted result before it is accepted.
 
 ## How It Works
 
-1. **Dispatch:** The parent registers one bounded task with acceptance criteria, allowed paths, and optional verification gates. Makaseru returns a `childHandoffPrompt` while keeping the `parentSecret` private.
+1. **Dispatch:** The parent registers one bounded task with acceptance criteria, allowed paths, and optional verification gates. TaskGate returns a `childHandoffPrompt` while keeping the `parentSecret` private.
 2. **Execute or pause:** The child accepts the handoff with `makaseru_accept_subtask`. If the task is blocked or requires a choice, it calls `makaseru_ask_parent` instead of guessing.
-3. **Verify:** The child submits changed files, evidence, line references, assumptions, and criterion results with `makaseru_complete_subtask`. Makaseru checks the submission against the task contract, workspace state, and configured gates before recording completion.
+3. **Verify:** The child submits changed files, evidence, line references, assumptions, and criterion results with `makaseru_complete_subtask`. TaskGate checks the submission against the task contract, workspace state, and configured gates before recording completion.
 
 Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of completing it automatically.
 
@@ -59,11 +68,13 @@ Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of compl
 
    ```json
    {
-     "makaseru.allowedCommands": "cargo,npm,bun,pnpm,yarn,dotnet,pytest,python,go,git"
+     "makaseru.allowedCommands": "cargo,npm,bun,pnpm,yarn,dotnet,pytest,python,go,git",
+     "taskgate.maxAutoRetries": 2,
+     "taskgate.diagnosticsEnabled": true
    }
    ```
 
-3. Run **Makaseru MCP: Initialize Copilot Agent Rules** from the Command Palette. The command adds a marked policy section to existing Copilot instructions and creates missing parent and worker agent definitions. Existing agent files are never overwritten without confirmation.
+3. Run **TaskGate: Initialize Copilot Agent Rules** from the Command Palette. The command adds a marked policy section to existing Copilot instructions and creates missing parent and worker agent definitions. Existing agent files are never overwritten without confirmation.
 4. Ask your parent Copilot Chat agent to dispatch one bounded task with `makaseru_dispatch_subtask`. Set `requirePlanApproval: true` for complex or sensitive edits.
 5. Pass only the returned `childHandoffPrompt` to the child agent. Keep `parentSecret` private in parent context.
 6. For plan-gated work, the child submits `makaseru_submit_plan` before editing. The parent calls `makaseru_review_plan` to approve or request a revision.
@@ -71,9 +82,9 @@ Unverified assumptions can move a task to `NEEDS_PARENT_REVIEW` instead of compl
 
 For a new or unverified lightweight worker, the parent may call `makaseru_create_qualification_suite` before production delegation. The generated three tasks are explicitly marked as qualification mode, contain only virtual context, and never grant workspace access. Use `makaseru_get_agent_profile` after the suite; its recommendation never expands production `allowedScope` or bypasses plan and verification gates.
 
-Makaseru responses include a `nextStepHint` so the parent and child can continue the lifecycle without selecting an unrelated file-editing tool. For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. In a multi-root window, dispatch may set `workspace` to an exact root path, unique folder label, or 12-character workspace hash. Omit it to use the primary workspace. Parent and child calls use the same single Makaseru MCP connection; the server routes the task ID to its workspace database. Makaseru reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId` in that workspace, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
+TaskGate responses include a `nextStepHint` so the parent and child can continue the lifecycle without selecting an unrelated file-editing tool. For every later parent-tool call, use the exact `taskId` and `parentSecret` from the dispatch result and the exact `questionId` returned by the child tool. In a multi-root window, dispatch may set `workspace` to an exact root path, unique folder label, or 12-character workspace hash. Omit it to use the primary workspace. Parent and child calls use the same single TaskGate MCP connection; the server routes the task ID to its workspace database. TaskGate reuses the same `parentSecret` for later tasks dispatched with the same `parentSessionId` in that workspace, so the parent can consistently inspect that session's board. Passing the exact `parentSecret` back to a parent tool is required; do not redact it, replace it with a sample value, or include it in child handoff text.
 
-If Makaseru reports `PARENT_IDENTITY_MISMATCH`, repeat the call with the original task ID, parent secret, and parent session ID from the dispatch result. If that result is no longer available, dispatch a new task instead of inventing a replacement secret.
+If TaskGate reports `PARENT_IDENTITY_MISMATCH`, repeat the call with the original task ID, parent secret, and parent session ID from the dispatch result. If that result is no longer available, dispatch a new task instead of inventing a replacement secret.
 
 ## MCP Tools
 
@@ -102,7 +113,7 @@ Task resources expose only the child-visible contract and state. The parent boar
 
 ## Verification Gates
 
-Makaseru stores task state in a SQLite-compatible database and verifies:
+TaskGate stores task state in a SQLite-compatible database and verifies:
 
 - task identity and state transitions;
 - allowed file scope;
@@ -111,13 +122,13 @@ Makaseru stores task state in a SQLite-compatible database and verifies:
 - file and line references;
 - optional file-content and command-exit gates.
 
-Verification commands are restricted to the command names configured by `makaseru.allowedCommands`. Objective checks run outside the database lock, and Makaseru rejects stale completion results if task state changes during verification.
+Verification commands are restricted to the command names configured by `makaseru.allowedCommands`. Objective checks run outside the database lock, and TaskGate rejects stale completion results if task state changes during verification.
 
 ## Workspace Isolation and Status
 
-A VS Code window registers one Makaseru MCP server definition. That server routes task and parent identities to a distinct SQLite-compatible database for each resolved workspace path, so callers cannot accidentally select a different server definition for the parent and child. Cross-process file locking protects state transitions. Schema checks migrate supported databases while stopping on unknown future versions without modifying them.
+A VS Code window registers one TaskGate MCP server definition. That server routes task and parent identities to a distinct SQLite-compatible database for each resolved workspace path, so callers cannot accidentally select a different server definition for the parent and child. Cross-process file locking protects state transitions. Schema checks migrate supported databases while stopping on unknown future versions without modifying them.
 
-The status bar shows the number of tasks waiting for a parent answer, waiting for review, and escalated. Makaseru publishes these counts to a secret-free status file and refreshes the display periodically.
+The status bar shows the number of tasks waiting for a parent answer, waiting for review, and escalated. TaskGate publishes these counts to a secret-free status file and refreshes the display periodically.
 
 ## Requirements and support
 

@@ -2,9 +2,9 @@ export const MAKASERU_POLICY_BEGIN = "<!-- BEGIN MAKASERU MCP POLICY -->";
 export const MAKASERU_POLICY_END = "<!-- END MAKASERU MCP POLICY -->";
 
 export const MAKASERU_INSTRUCTIONS = `${MAKASERU_POLICY_BEGIN}
-## Task Delegation and Scope Control (Makaseru MCP)
+## Task Delegation and Scope Control (TaskGate, formerly Makaseru MCP)
 
-Use Makaseru when a request is repetitive, crosses independently owned modules, adds tests, or can be isolated as a bounded subtask. Do not delegate a single-file judgment where the handoff would add more work than the implementation.
+Use TaskGate when a request is repetitive, crosses independently owned modules, adds tests, or can be isolated as a bounded subtask. The compatibility tool prefix remains \`makaseru_*\`. Do not delegate a single-file judgment where the handoff would add more work than the implementation.
 
 For delegated work:
 
@@ -12,15 +12,15 @@ For delegated work:
 2. Define one goal, at most three criteria, a strict \`allowedScope\`, and objective verification gates.
 3. Pass only \`childHandoffPrompt\` to the worker. Never expose \`parentSecret\`.
 4. Resolve \`WAITING_PARENT\` questions and inspect \`NEEDS_PARENT_REVIEW\` evidence before approval.
-5. Follow Makaseru response hints to the next action instead of editing the delegated files directly.
+5. Follow TaskGate response hints to the next action instead of editing the delegated files directly.
 ${MAKASERU_POLICY_END}`;
 
 export const ORCHESTRATOR_AGENT_TEMPLATE = `---
 name: makaseru-orchestrator
-description: Plans bounded work, dispatches Makaseru tasks, resolves questions, and verifies completion.
+description: Plans bounded work, dispatches TaskGate tasks, resolves questions, and verifies completion.
 ---
 
-You coordinate work through Makaseru MCP. You do not edit implementation files directly.
+You coordinate work through TaskGate's compatibility \`makaseru_*\` tools. You do not edit implementation files directly.
 
 1. Inspect the repository only enough to identify one bounded outcome and its allowed paths.
 2. Before delegating complex work to an unverified lightweight worker, optionally call \`makaseru_create_qualification_suite\` and inspect \`makaseru_get_agent_profile\`.
@@ -31,10 +31,10 @@ You coordinate work through Makaseru MCP. You do not edit implementation files d
 
 export const WORKER_AGENT_TEMPLATE = `---
 name: makaseru-worker
-description: Executes one Makaseru task within allowedScope and stops to ask instead of guessing.
+description: Executes one TaskGate task within allowedScope and stops to ask instead of guessing.
 ---
 
-You execute one bounded Makaseru task.
+You execute one bounded TaskGate task through the compatibility \`makaseru_*\` tools.
 
 1. Call \`makaseru_accept_subtask\` before reading or editing implementation files.
 2. If the contract is explicitly marked as qualification, use only its virtual context and never touch workspace files.

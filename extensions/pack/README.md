@@ -33,7 +33,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | **Tsugi** | Context handoff | Shows live context usage and carries work into a fresh chat. | Handoff prompts remain unsent for review; split analysis asks before model use. |
 | **Ne** | Reusable rules | Turns repeated corrections into reviewed Copilot instructions. | Includes review and rollback. |
 | **Eien** | Overnight control | Resumes stalled chats and enforces an AI credit limit. | Keeps rollback-ready Git checkpoints. |
-| **Makaseru MCP** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |
+| **TaskGate** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |
 | **Agent Guardians** | Five-Guard safety layer | Protects secrets, code structure, context, reasoning, and decisions. | One unified status bar; destructive command execution remains opt-in. |
 | **Yubisashi** | Boundary testing | Extracts exact TypeScript and Zod boundaries and focused Vitest scaffolds. | Skips unsupported values instead of guessing. |
 | **ZOD-X-RAY** | Schema guardrails | Scans TypeScript Zod schemas, returns safe repair previews, fuzz cases, strict provider schemas, and dependency slices. | MCP preview never edits files; VS Code edits remain explicit. |
@@ -44,7 +44,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 ## Built for control
 
 - Each extension works independently and can be configured or disabled separately.
-- Makaseru and Chizu expose their workflows through local MCP servers.
+- TaskGate and Chizu expose their workflows through local MCP servers.
 - Session scanning, workspace maps, references, rules, task state, and change previews stay in the local VS Code environment.
 - Destructive or broad actions remain explicit and reviewable.
 

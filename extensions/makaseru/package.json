@@ -1,7 +1,7 @@
 {
   "name": "makaseru-mcp",
-  "displayName": "Makaseru MCP - Task Handoff & Verification",
-  "description": "Route Copilot delegation through bounded task contracts, parent decisions, and objective completion gates with safe workspace setup.",
+  "displayName": "TaskGate - Bounded Task Handoff & Verification",
+  "description": "Bounded task delegation, scope control, verification gates, and worker qualification for Copilot agents via MCP.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -28,9 +28,11 @@
     "verification",
     "hallucination",
     "scope-control",
-    "git-scope"
+    "git-scope",
+    "taskgate",
+    "guardrails"
   ],
-  "version": "0.3.6",
+  "version": "0.4.0",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -38,27 +40,43 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "shunsukef.makaseru-mcp",
-        "label": "Makaseru MCP"
+        "label": "TaskGate"
       }
     ],
     "configuration": {
-      "title": "Makaseru MCP",
+      "title": "TaskGate (formerly Makaseru MCP)",
       "properties": {
         "makaseru.allowedCommands": {
           "type": "string",
           "default": "cargo,npm,bun,pnpm,yarn,dotnet,pytest,python,go,git",
-          "description": "Comma-separated command names that Makaseru may execute as objective verification gates."
+          "description": "Comma-separated command names that TaskGate may execute as objective verification gates."
+        },
+        "taskgate.maxAutoRetries": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Maximum automatic retry feedback attempts after objective command verification failures. Scope, evidence, plan, and policy failures are never auto-retried."
+        },
+        "taskgate.diagnosticsEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Publish TaskGate scope and evidence diagnostics to the VS Code Problems panel."
         }
       }
     },
     "commands": [
       {
         "command": "makaseru.showStatus",
-        "title": "Makaseru MCP: Show Status"
+        "title": "TaskGate: Show Status"
       },
       {
         "command": "makaseru.initAgentRules",
-        "title": "Makaseru MCP: Initialize Copilot Agent Rules"
+        "title": "TaskGate: Initialize Copilot Agent Rules"
+      },
+      {
+        "command": "makaseru.showBoard",
+        "title": "TaskGate: Open Delegation Board"
       }
     ]
   },

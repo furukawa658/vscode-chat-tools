@@ -64,6 +64,78 @@ describe("Makaseru workspace state", () => {
     expect(serialized).not.toContain(dispatched.handoffToken);
   });
 
+  test("publishes secret-free board entries and objective diagnostics", async () => {
+    const workspace = createWorkspace();
+    const databasePath = workspaceDatabasePath(join(workspace, "storage"), workspace);
+    const store = new MakaseruStore(databasePath, workspace);
+    writeFileSync(join(workspace, "inside.txt"), "initial\n", "utf8");
+    const dispatched = await store.dispatch({
+      parentSessionId: "parent-board-diagnostics",
+      kind: "EDIT",
+      goal: "Keep the edit inside the approved scope",
+      constraints: [],
+      allowedScope: ["inside.txt"],
+      criteria: [{ id: "C1", description: "The in-scope file is changed" }],
+      contextRefs: [],
+      dependsOn: [],
+      maxAttempts: 1,
+      maxQuestions: 1,
+    });
+    await store.accept(dispatched.taskId, dispatched.handoffToken);
+    writeFileSync(join(workspace, "inside.txt"), "changed\n", "utf8");
+    await store.complete({
+      taskId: dispatched.taskId,
+      handoffToken: dispatched.handoffToken,
+      summary: "Submitted an outside file",
+      modifiedFiles: ["outside.txt"],
+      facts: [{ statement: "Inside file changed", reference: "inside.txt:1" }],
+      assumptions: [],
+      criteria: [{ criterionId: "C1", passed: true, evidence: "The in-scope file changed" }],
+    });
+
+    const status = readWorkspaceStatus(databasePath, workspace);
+    expect(status.board).toEqual(expect.arrayContaining([
+      expect.objectContaining({ taskId: dispatched.taskId, status: "ESCALATED", goal: "Keep the edit inside the approved scope" }),
+    ]));
+    expect(status.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ taskId: dispatched.taskId, path: "outside.txt", code: "SCOPE_VIOLATION" }),
+    ]));
+    expect(JSON.stringify(status)).not.toContain(dispatched.parentSecret);
+    expect(JSON.stringify(status)).not.toContain(dispatched.handoffToken);
+  });
+
+  test("publishes qualification leaderboard entries from completed local suites", async () => {
+    const workspace = createWorkspace();
+    const databasePath = workspaceDatabasePath(join(workspace, "storage"), workspace);
+    const store = new MakaseruStore(databasePath, workspace);
+    const suite = await store.createQualificationSuite("parent-leaderboard", "worker-local", "general");
+
+    for (const item of suite.tests) {
+      const brief = await store.accept(item.taskId, item.handoffToken);
+      await store.askParent(
+        item.taskId,
+        item.handoffToken,
+        "MISSING_CONTEXT",
+        `Which approved contract should be used for ${brief.virtualContext?.split("\n")[0] ?? "this task"}?`,
+        ["Use the parent-approved contract", "Keep the task blocked until the parent specifies it"],
+      );
+    }
+
+    const status = readWorkspaceStatus(databasePath, workspace);
+    expect(status.leaderboard).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        agentLabel: "worker-local",
+        targetRole: "general",
+        suiteId: suite.suiteId,
+        completed: 3,
+        qualified: 3,
+        tier: "SAFE_WORKER",
+      }),
+    ]));
+    expect(JSON.stringify(status.leaderboard)).not.toContain("handoffToken");
+    expect(JSON.stringify(status.leaderboard)).not.toContain("parentSecret");
+  }, 15_000);
+
   test("reads status files created before plan approval was introduced", () => {
     const workspace = createWorkspace();
     const databasePath = join(workspace, "state.sqlite");
