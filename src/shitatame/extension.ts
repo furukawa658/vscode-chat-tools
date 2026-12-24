@@ -11,6 +11,7 @@ import {
   mergeObservedDrifts,
   narrativeFromMarkdown,
   resolveWorkspaceOutputPath,
+  renderDriftReport,
   renderIndexMarkdown,
   renderUnitMarkdown,
 } from "./core";
@@ -42,7 +43,7 @@ async function loadIr(root: string): Promise<SpecIrDocument> {
     const value = JSON.parse(await readFile(filePath, "utf8")) as unknown;
     if (isSpecIr(value)) return value;
     await writeFile(`${filePath}.invalid`, JSON.stringify(value, null, 2), "utf8");
-    void vscode.window.showWarningMessage("Shitatame found an invalid spec-ir.json. It was preserved as spec-ir.json.invalid; bootstrap is required.");
+    void vscode.window.showWarningMessage("CodeSpec Sync found an invalid spec-ir.json. It was preserved as spec-ir.json.invalid; bootstrap is required.");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
@@ -127,7 +128,7 @@ async function summarizeDriftsWithLanguageModel(drifts: DriftItem[]): Promise<Ma
       if (unitId && summary && summaries.has(unitId.trim())) summaries.set(unitId.trim(), summary.trim());
     }
   } catch (error) {
-    console.warn("Shitatame language-model summary unavailable", error);
+    console.warn("CodeSpec Sync language-model summary unavailable", error);
   }
   return summaries;
 }
@@ -184,7 +185,7 @@ class ShitatameCodeLensProvider implements vscode.CodeLensProvider {
     return this.drifts
       .filter((drift) => drift.sourceFiles.some((file) => normalized.endsWith(file)))
       .map((drift) => new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
-        title: `$(sync) Shitatame: Sync ${drift.unitId}`,
+        title: `$(sync) CodeSpec Sync: Sync ${drift.unitId}`,
         command: "shitatame.syncDrift",
         arguments: [drift.unitId],
       }));
@@ -207,7 +208,7 @@ export function activate(context: vscode.ExtensionContext) {
     return;
   }
   if ((vscode.workspace.workspaceFolders?.length ?? 0) > 1) {
-    void vscode.window.showWarningMessage(`Shitatame manages one root per VS Code window and will use ${vscode.workspace.workspaceFolders?.[0]?.name ?? root} only.`);
+    void vscode.window.showWarningMessage(`CodeSpec Sync manages one root per VS Code window and will use ${vscode.workspace.workspaceFolders?.[0]?.name ?? root} only.`);
   }
 
   const showDrifts = (drifts: DriftItem[]) => {
@@ -221,7 +222,7 @@ export function activate(context: vscode.ExtensionContext) {
       const items = byFile.get(file) ?? [];
       items.push(new vscode.Diagnostic(
         new vscode.Range(0, 0, 0, 1),
-        `[Shitatame] ${formatDrift(drift)}`,
+        `[CodeSpec Sync] ${formatDrift(drift)}`,
         vscode.DiagnosticSeverity.Information,
       ));
       byFile.set(file, items);
@@ -248,7 +249,7 @@ export function activate(context: vscode.ExtensionContext) {
   const parserRoot = join(extensionRoot, "dist", "parsers");
   context.subscriptions.push(mcp.registerMcpServerDefinitionProvider("shunsukef.shitatame", {
     provideMcpServerDefinitions: () => [new Definition(
-      "Shitatame Basic Design Sync",
+      "CodeSpec Sync",
       process.execPath,
       [serverPath, "--workspace", root, "--parser-root", parserRoot, "--docs-directory", vscode.workspace.getConfiguration("shitatame").get<string>("docsDirectory", "docs/basic-design")],
       { ELECTRON_RUN_AS_NODE: "1" },
@@ -260,8 +261,13 @@ export function activate(context: vscode.ExtensionContext) {
     diagnostics,
     vscode.languages.registerCodeLensProvider([{ language: "csharp" }, { language: "typescript" }, { language: "typescriptreact" }, { language: "sql" }], codeLens),
     vscode.commands.registerCommand("shitatame.checkDrift", async () => runCheck(undefined, true)),
+    vscode.commands.registerCommand("shitatame.copyDriftReport", async () => {
+      const { drifts } = await runCheck(undefined, true);
+      await vscode.env.clipboard.writeText(renderDriftReport(drifts));
+      void vscode.window.showInformationMessage(`CodeSpec Sync: copied ${drifts.length} design drift${drifts.length === 1 ? "" : "s"} as PR-ready Markdown.`);
+    }),
     vscode.commands.registerCommand("shitatame.bootstrap", async () => {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Shitatame: Bootstrapping basic design" }, async () => {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "CodeSpec Sync: Bootstrapping basic design" }, async () => {
         const baseline = await loadIr(root);
         const units = await extractWorkspace(root, parserRoot);
         const drifts = detectDrift(baseline, units, { fullScan: true });
@@ -270,12 +276,12 @@ export function activate(context: vscode.ExtensionContext) {
         await writeAll(root, document);
         await runCheck(undefined, true);
       });
-      void vscode.window.showInformationMessage("Shitatame: basic design baseline created.");
+      void vscode.window.showInformationMessage("CodeSpec Sync: basic design baseline created.");
     }),
     vscode.commands.registerCommand("shitatame.syncDrift", async (unitId?: string) => {
       const targets = unitId ? currentDrifts.filter((drift) => drift.unitId === unitId) : currentDrifts;
       if (targets.length === 0) {
-        void vscode.window.showInformationMessage("Shitatame: no design drift to synchronize.");
+        void vscode.window.showInformationMessage("CodeSpec Sync: no design drift to synchronize.");
         return;
       }
       const baseline = await loadIr(root);
@@ -284,7 +290,7 @@ export function activate(context: vscode.ExtensionContext) {
       await runCheck(undefined, true);
     }),
     vscode.commands.registerCommand("shitatame.exportFull", async () => {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Shitatame: Exporting full basic design" }, async () => {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "CodeSpec Sync: Exporting full basic design" }, async () => {
         const baseline = await loadIr(root);
         const units = await extractWorkspace(root, parserRoot);
         const drifts = detectDrift(baseline, units, { fullScan: true });
@@ -293,21 +299,22 @@ export function activate(context: vscode.ExtensionContext) {
         await writeAll(root, document);
         await runCheck(undefined, true);
       });
-      void vscode.window.showInformationMessage("Shitatame: full basic design export completed.");
+      void vscode.window.showInformationMessage("CodeSpec Sync: full basic design export completed.");
     }),
     vscode.commands.registerCommand("shitatame.showMenu", async () => {
       const choices = [
         ...(currentDrifts.length > 0 ? [{ label: `$(sync) Sync ${currentDrifts.length} design drift(s)`, command: "shitatame.syncDrift" }] : []),
+        { label: "$(clippy) Copy PR drift report", command: "shitatame.copyDriftReport" },
         { label: "$(search) Check all design drift", command: "shitatame.checkDrift" },
         { label: "$(export) Export full basic design", command: "shitatame.exportFull" },
       ];
-      const selection = await vscode.window.showQuickPick(choices, { placeHolder: "Shitatame" });
+      const selection = await vscode.window.showQuickPick(choices, { placeHolder: "CodeSpec Sync" });
       if (selection) await vscode.commands.executeCommand(selection.command);
     }),
     vscode.workspace.onDidDeleteFiles(() => {
       void runCheck(undefined, true).catch((error) => {
-        console.error("Shitatame delete check failed", error);
-        void vscode.window.showErrorMessage(`Shitatame delete check failed: ${String(error)}`);
+        console.error("CodeSpec Sync delete check failed", error);
+        void vscode.window.showErrorMessage(`CodeSpec Sync delete check failed: ${String(error)}`);
       });
     }),
     vscode.workspace.onDidSaveTextDocument((document) => {
@@ -319,8 +326,8 @@ export function activate(context: vscode.ExtensionContext) {
         const uris = [...pendingUris.values()];
         pendingUris.clear();
         void runCheck(uris, false).catch((error) => {
-          console.error("Shitatame drift check failed", error);
-          void vscode.window.showErrorMessage(`Shitatame drift check failed: ${String(error)}`);
+          console.error("CodeSpec Sync drift check failed", error);
+          void vscode.window.showErrorMessage(`CodeSpec Sync drift check failed: ${String(error)}`);
         });
       }, 500);
     }),

@@ -40,8 +40,12 @@ describe("Shitatame MCP stdio server", () => {
       expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
         "check_design_drift",
         "export_full_design",
+        "render_design_drift_report",
         "sync_design_drift",
       ]);
+      const report = await client.callTool({ name: "render_design_drift_report", arguments: {} });
+      expect(report.content[0]).toMatchObject({ type: "text" });
+      expect((report.content[0] as { text: string }).text).toContain("## CodeSpec Sync: Design Drift");
       await client.callTool({ name: "export_full_design", arguments: {} });
 
       const specRoot = join(workspace, "spec", "custom-design");
