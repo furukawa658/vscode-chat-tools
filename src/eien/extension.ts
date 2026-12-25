@@ -10,6 +10,7 @@ import { diagnose } from "../core/diagnose";
 import { checkpoint } from "../core/git";
 import { chatSessionsDir, workspaceFolders, sendToCurrentChat } from "../core/workspace";
 import { calculateSessionCreditDelta, CreditBaseline, hasUnmeasuredCompletedRequest, isBudgetReached, snapshotSessionCredits } from "./budget";
+import { formatStopReport, shouldSendContinuation } from "./policy";
 
 const CONTINUE_PROMPT =
   "作業を続ける。利用者への質問で止まらず、判断できない事項は eien-questions.md に書き、他の作業を先に進める。完了したら完了条件を満たしたか確認して報告する。";
@@ -57,6 +58,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   let interventions = 0;
   let creditBudget = 0;
   let creditBaselines: Record<string, CreditBaseline> = {};
+  let runGeneration = 0;
   let timer: NodeJS.Timeout | undefined;
   const bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   ctx.subscriptions.push(bar);
@@ -70,21 +72,40 @@ export function activate(ctx: vscode.ExtensionContext) {
 
   const stop = (why: string) => {
     active = false;
+    runGeneration += 1;
     if (timer) clearInterval(timer);
     bar.hide();
-    report(`停止: ${why}`);
+    let detail = `${why} 消費=不明 介入=${interventions}`;
+    try {
+      detail = formatStopReport(why, consumedCredits(), interventions);
+    } catch (error) {
+      detail += ` 消費確認失敗=${(error as Error).message}`;
+    }
+    report(`停止: ${detail}`);
     vscode.window.showInformationMessage(`Eien停止: ${why}。朝の報告を開く`, "開く").then((p) => p && vscode.commands.executeCommand("eien.report"));
   };
 
-  const saveCheckpoint = (number: number, label: string) => {
-    for (const folder of workspaceFolders()) {
+  const saveCheckpoint = (number: number, label: string): boolean => {
+    const folders = workspaceFolders();
+    if (folders.length === 0) {
+      report(`チェックポイント#${number}失敗: Gitワークスペースがない`);
+      return false;
+    }
+    let allSaved = true;
+    for (const folder of folders) {
       try {
         const commit = checkpoint(folder, "refs/eien/checkpoint", join(tmpdir(), `eien-index-${Date.now()}`), `eien checkpoint #${number}${label ? ` (${label})` : ""}`);
         if (commit) report(`チェックポイント#${number} ${folder} ${commit.slice(0, 8)}`);
+        else {
+          report(`チェックポイント#${number}失敗 ${folder}: Gitリポジトリではない`);
+          allSaved = false;
+        }
       } catch (error) {
         report(`チェックポイント#${number}失敗 ${folder}: ${(error as Error).message}`);
+        allSaved = false;
       }
     }
+    return allSaved;
   };
 
   const captureCreditBaselines = () => {
@@ -118,6 +139,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   let tickRunning = false;
   const tick = async () => {
     if (!active || !dir || tickRunning) return;
+    const tickGeneration = runGeneration;
     tickRunning = true;
     try {
       const maxHours = cfg().get<number>("maxHours", 8);
@@ -148,11 +170,17 @@ export function activate(ctx: vscode.ExtensionContext) {
       if (cfg().get<boolean>("autoClickApprovals", false)) {
         const result = await clickApproval(ctx);
         if (result.clicked) {
-          report(`停止理由=処理中のまま${Math.round(idleSec)}秒更新なし。承認ボタンを自動クリック: ${result.detail}`);
+          if (!active || tickGeneration !== runGeneration) return;
+          report(`介入理由=処理中のまま${Math.round(idleSec)}秒更新なし。承認ボタンを自動クリック: ${result.detail}`);
           return;
         }
+        if (!shouldSendContinuation(active, false, tickGeneration === runGeneration)) return;
         report(`承認ボタンの自動クリックをスキップ: ${result.detail}`);
       }
+      if (!shouldSendContinuation(active, false, tickGeneration === runGeneration)) return;
+      const latestFiles = listSessionFiles(dir);
+      if (latestFiles.length === 0 || lastRequestState(loadSession(latestFiles[0].path)) !== "streaming") return;
+      if (!shouldSendContinuation(active, false, tickGeneration === runGeneration)) return;
       report(`停止理由=処理中のまま${Math.round(idleSec)}秒更新なし(承認待ちの可能性)。継続指示を送信`);
       await sendToCurrentChat(CONTINUE_PROMPT);
     } finally {
@@ -187,10 +215,14 @@ export function activate(ctx: vscode.ExtensionContext) {
       }
       await ctx.globalState.update("eien.nightCreditBudget", parsedBudget);
       creditBudget = parsedBudget;
-      active = true;
       interventions = 0;
+      if (!saveCheckpoint(0, "baseline")) {
+        active = false;
+        return vscode.window.showWarningMessage("チェックポイント#0を作成できないためEien監視を開始しない。");
+      }
+      runGeneration += 1;
+      active = true;
       report(`開始: 厳格なAIクレジット予算=${creditBudget}`);
-      saveCheckpoint(0, "baseline");
       bar.text = `$(shield) Eien 0/${creditBudget} AIC`;
       bar.command = "eien.stop";
       bar.show();

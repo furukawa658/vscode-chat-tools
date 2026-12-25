@@ -1,7 +1,7 @@
 {
   "name": "eien",
   "displayName": "Eien - Copilot Chat Auto-Continue & Credit Limit",
-  "description": "Auto-continue and auto-approve Copilot Chat overnight (AFK), cap Copilot credits and premium requests with a strict budget limit, and save Git rollback checkpoints.",
+  "description": "Auto-continue and approve eligible Copilot Chat prompts overnight (AFK), cap Copilot credits with a strict budget limit, and save Git rollback checkpoints.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -21,7 +21,6 @@
     "copilot-chat",
     "copilot-agent",
     "copilot-credits",
-    "premium-requests",
     "auto-approve",
     "auto-continue",
     "overnight",
@@ -32,7 +31,7 @@
     "cost-control",
     "rollback"
   ],
-  "version": "0.3.10",
+  "version": "0.3.11",
   "activationEvents": [
     "onStartupFinished"
   ],
