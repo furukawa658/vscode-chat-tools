@@ -1,0 +1,14 @@
+{
+  "id": "startup-environments",
+  "note": "架空の題材。呼出し互換性と環境ごとの差が欠けている。文章を構造化しても欠落は残る。",
+  "variants": {
+    "raw": {
+      "title": "本番の起動時に検索インデックスを再構築しない",
+      "body": "## 目的\n\n本番では再構築を起動処理から分け、手順に沿って実行できるようにする。\n\n## 完了条件\n\n- [ ] ProductionまたはPostgreSQLでは起動時に再構築しない。索引が古ければ起動を止める\n- [ ] 再構築を実行する手順を用意する\n- [ ] 開発環境では起動時の初期化が従来どおり動く\n\n## 変更してよいファイル\n\n- src/Startup.cs\n- src/Search/IndexInitializer.cs\n\n## 変更しないファイル\n\n- 画面の実装\n"
+    },
+    "structured": {
+      "title": "本番の起動時に検索インデックスを再構築しない",
+      "body": "## 背景\n\n索引の再構築と起動処理が一体になっている。\n\n## 期待する状態\n\nProductionまたはPostgreSQLでは起動時に再構築せず、索引が古ければ起動を止める。\n\n## 完了条件\n\n- [ ] ProductionまたはPostgreSQLでは索引が古ければ起動を止める\n- [ ] 再構築の手順を用意する\n- [ ] 開発環境の初期化は従来どおり動く\n\n## 確認方法\n\n起動ログを確認する。\n\n## 対象範囲\n\n- src/Startup.cs\n- src/Search/IndexInitializer.cs\n\n## 対象外\n\n- 画面の実装\n\n## 前提\n\n- 先行する基盤整備が完了している\n"
+    }
+  }
+}

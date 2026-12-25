@@ -1,0 +1,14 @@
+{
+  "id": "ready",
+  "note": "準備完了のIssue。所見が0件になる。",
+  "variants": {
+    "raw": {
+      "title": "CSV出力の文字コードをBOM付きUTF-8にする",
+      "body": "## 目的\n\n表計算ソフトで開いた利用者が文字化けを直さずに済むようにする。\n\n## 現状\n\nBOMなしのUTF-8で出力するため、日本語が崩れる。\n\n## 期待する状態\n\n出力ファイルの先頭にBOMを付ける。\n\n## 完了条件\n\n- [ ] 出力の先頭3バイトがBOMになる。確認: `bun test tests/export.test.ts`\n- [ ] 既存の列順と区切り文字が変わらないことをテストで確認する\n\n## 対象範囲\n\n- 一覧画面のCSV出力\n\n## 対象外\n\n- 取込み処理\n\n## 対象環境\n\n| 環境 | 確認内容 |\n| --- | --- |\n| Windows | 表計算ソフトで開く |\n\n## 互換性\n\n公開する形式の列とシグネチャは変えない。\n"
+    },
+    "english": {
+      "title": "Write CSV exports as UTF-8 with BOM",
+      "body": "## Purpose\n\nSpreadsheet users should not repair garbled text.\n\n## Current behavior\n\nExports are UTF-8 without a BOM.\n\n## Expected behavior\n\nExports start with a BOM.\n\n## Acceptance criteria\n\n- [ ] The first three bytes are the BOM. Verify: `bun test tests/export.test.ts`\n\n## Scope\n\n- CSV export on the list page\n\n## Out of scope\n\n- Import\n\n## Environments\n\n| Environment | What is verified |\n| --- | --- |\n| Windows | Open in a spreadsheet |\n"
+    }
+  }
+}

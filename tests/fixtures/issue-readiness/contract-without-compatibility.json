@@ -1,0 +1,10 @@
+{
+  "id": "contract-without-compatibility",
+  "note": "架空の題材。DBごとの型差に触れるが、内部メソッド名は本文に無いため要求してはならない。",
+  "variants": {
+    "raw": {
+      "title": "在庫の更新衝突をDBごとの版番号型で検出できるようにする",
+      "body": "## 目的\n\nDBが違っても、利用者には同じ衝突エラーが返るようにする。\n\n## 完了条件\n\n- [ ] 版番号を共通部品にし、PostgreSQLとSQLiteで型変換の違いを吸収する\n- [ ] 応答のステータスコードは変えない\n- [ ] 衝突を返すテストが成功する\n\n## 変更してよいファイル\n\n- src/Inventory/VersionToken*.cs\n- src/Inventory/Entities.cs\n\n## 変更しないファイル\n\n- src/Program.cs\n"
+    }
+  }
+}

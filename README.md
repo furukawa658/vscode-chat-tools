@@ -14,7 +14,7 @@ Japanese: [README.ja.md](README.ja.md)
 | [NightCap (formerly Eien)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Leave an overnight task with a strict AI credit circuit breaker: cancel at the entered run budget, resume stalls, and keep rollback-ready checkpoints |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | You keep repeating the same correction: review and save it as a reusable rule |
 | TaskGate | Delegate one bounded task to a lightweight agent, pause for a parent decision, and verify completion against scope, evidence, and file state |
-| [Agent Guardians](extensions/shintoghi/README.md) | Install one extension for Secret, Code, Context, Reasoning, and Decision Guards; the existing `ShunsukeF.shintoghi` Marketplace ID is preserved |
+| [Agent Guardians](extensions/shintoghi/README.md) | Install one extension for Secret, Code, Boundary, Context, Reasoning, Decision, and Issue Readiness Guards; the existing `ShunsukeF.shintoghi` Marketplace ID is preserved |
 | [Yubisashi](extensions/yubisashi/README.md) | You need exact TypeScript and Zod boundaries without generating guessed or duplicated tests |
 | Shitatame | Keep basic-design documents synchronized with C#, TypeScript Zod, and SQL DDL changes |
 | [RepoMap MCP](extensions/chizu/README.md) | Give the agent a compact workspace map, bounded symbol reads, token-saving estimates, and guarded impact-aware changes |

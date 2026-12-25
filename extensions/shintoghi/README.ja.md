@@ -4,7 +4,7 @@
 
 # Agent Guardians: AIエージェントの秘密情報と安全ガードレール
 
-AIコーディングエージェントによる秘密情報の漏えいと失敗ループを止める。Copilot hook、値を表示しない初回監査、秘密・コード・境界・コンテキスト・推論・意思決定を扱う6つのローカルMCP Guardを1つの拡張機能で使える。
+AIコーディングエージェントによる秘密情報の漏えいと失敗ループを止める。Copilot hook、値を表示しない初回監査、秘密・コード・境界・コンテキスト・推論・意思決定・Issueの準備度を扱う7つのローカルMCP Guardを1つの拡張機能で使える。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.md)
 
@@ -17,7 +17,7 @@ AIコーディングエージェントによる秘密情報の漏えいと失敗
 
 > hookは利用者が「Install Hooks」を選ぶまで書き込まれない。Marketplace IDは既存インストールへ更新を届けるため `ShunsukeF.shintoghi` のままとする。
 
-## 6つのGuardian
+## 7つのGuardian
 
 | Guardian | 役割 | 主な公開操作 |
 | --- | --- | --- |
@@ -27,10 +27,11 @@ AIコーディングエージェントによる秘密情報の漏えいと失敗
 | **Context Guard** | 大きなログ・読取りを縮小し、証跡を保持し、同じ失敗の反復を止める | `agentGuardians.context.setupAgentInstructions`, `agentGuardians.context.selectExecutionGateMode` |
 | **Reasoning Guard** | 仮説、編集、実行、範囲逸脱、チェックポイントをローカルへ記録する | `reasoning_anchor`, `reasoning_hypothesize`, `reasoning_scan`, `reasoning_checkpoint` |
 | **Decision Guard** | 修正停滞や重要な設計分岐でArchitect・Critic・Facilitatorのレビューを1回行う | `decision_review` |
+| **Issue Readiness Guard** | GitHub Issueを起票する前に、確認方法、範囲、環境、互換性判断、未確定事項の不足を検査する | `agentGuardians.issue.inspectDraft`, `issue_readiness_inspect` |
 
 ## 統合ステータスバー
 
-Agent Guardiansはステータスバーへ `$(shield-check) Guardians 6/6` を1つだけ表示する。Guardianが警告またはエラーを返した場合は色と件数が変わり、クリックすると6つのGuardianの主要操作を選べる。
+Agent Guardiansはステータスバーへ `$(shield-check) Guardians 7/7` を1つだけ表示する。Guardianが警告またはエラーを返した場合は色と件数が変わり、クリックすると7つのGuardianの主要操作を選べる。
 
 各統合module固有のstatus itemは非表示にし、複数のGuardが似たアイコンを並べない。
 
@@ -88,6 +89,74 @@ Boundary Guardは実装制約から $N-1$、$N$、$N+1$ の候補を抽出し、
 
 スタンドアロンの `ShunsukeF.yubisashi` がインストール済みの場合、Agent Guardiansは2つ目の分析を登録せず、その操作を利用する。新規利用者はAgent Guardiansだけで利用でき、既存Marketplace IDとリポジトリ名は維持する。
 
+## Issue Readiness Guard
+
+Issue草稿が実装へ渡せる状態かを検査する。対象は、目的、現状と期待する状態、完了条件とその確認方法、対象と対象外、環境ごとの確認内容、互換性の判断、未確定事項、曖昧な表現、認証情報らしい文字列である。判定は決定論的なルールだけで行い、AIモデルやGitHub APIは呼び出さない。**ready は内容の正しさを保証しない。** 起票の承認は人が行う。
+
+コマンドは、開いているMarkdown、選択範囲、または選んだファイルを対象にする。タイトルはfront matter、先頭の `# ` 見出し、入力欄の順で取得する。
+
+| コマンド | 動作 |
+| --- | --- |
+| `Issue Readiness Guard: Issue草稿を検査` | blocker、warning、questionを一覧する |
+| `Issue Readiness Guard: 不足節の差分を表示` | 記入欄だけの節を差分で示す。原文は変えない |
+| `Issue Readiness Guard: 選んだ節を草稿へ追加` | 選んだ節を、確認後にだけ末尾へ追加する |
+| `Issue Readiness Guard: 最新の判定JSONをコピー` | 構造化した判定結果をコピーする |
+| `Issue Readiness Guard: gh issue検査hookを導入` | 設定内容を表示し、承認後に `.github/hooks` へ書き込む |
+
+MCPの `issue_readiness_inspect` と `issue_readiness_preview` は同じ判定を返し、何も書き込まない。
+
+`ready` になる草稿の例:
+
+```markdown
+## 目的
+表計算ソフトで開く利用者が文字化けを直さずに済むようにする。
+## 現状
+BOMなしのUTF-8で出力している。
+## 期待する状態
+先頭にBOMを付けて出力する。
+## 完了条件
+- [ ] 先頭3バイトがBOMになる。確認: `bun test tests/export.test.ts`
+## 対象範囲
+- 一覧画面のCSV出力
+## 対象外
+- 取込み処理
+## 対象環境
+| 環境 | 確認内容 |
+| --- | --- |
+| Windows | 表計算ソフトで開く |
+```
+
+### gh issue検査hook（任意）
+
+Copilotの `preToolUse` で `gh issue create` と `gh issue edit` を実行前に検査する。
+
+- blockerがあれば拒否して不足項目を返す。warningとquestionは承認を求める。readyの場合は判定を返さず、通常の権限確認に進む
+- 本文はリポジトリ内のファイルを `--body-file` で渡す。`--body`、標準入力、エディター、Web、テンプレート入力は拒否する。リンク、リポジトリ外、2 MB超のファイル、同じ行で `gh issue` より前に別の処理を実行するコマンドも拒否する
+- Copilotを使わずに試す: `node .github/hooks/agent-guardians-issue-readiness.cjs --dry-run "gh issue create --title T --body-file draft.md"`
+- Node.jsが必要である。**hookがtimeout（10秒）した場合、Copilotは通常の権限確認へ進む。** `gh api`、`curl`、Web画面、aliasは検査しないため、完全なsandboxではない。無人実行では承認要求は拒否として扱われる
+
+### policy
+
+`.agent-guardians.json` でprojectごとに上書きする。不正な設定は警告して既定値を使う。policyからコマンド実行や検出パターンの追加はできない。
+
+```json
+{
+  "issueReadiness": {
+    "enabled": true,
+    "minimumAcceptanceItems": 1,
+    "requireEvidencePerAcceptance": true,
+    "requireEnvironmentMatrix": true,
+    "requireScope": true,
+    "requireOutOfScopeWhenContractChanges": true,
+    "unresolvedUnknownsBlock": true,
+    "requiredFields": [],
+    "ignoredRules": []
+  }
+}
+```
+
+検出は日本語と英語の見出し・語句に基づくため、見落としや過剰検出がある。合わないルールは `ignoredRules` で外せる。`secret-like-content` は外せない。
+
 ## 設定
 
 すべての設定を `agentGuardians.*` namespaceへ統一した。
@@ -100,10 +169,11 @@ Boundary Guardは実装制約から $N-1$、$N$、$N+1$ の候補を抽出し、
 | Secret Guard | `agentGuardians.secret.commandExecution.*`, `audit.maxFiles` |
 | Reasoning Guard | `agentGuardians.reasoning.enabled`, `autoCapture` |
 | Decision Guard | `agentGuardians.decision.autoExportAdr`, `adrDirectory` |
+| Issue Readiness Guard | `agentGuardians.issue.enabled` |
 
 ## MCP provider
 
-拡張機能は次の6 providerを公開する。
+拡張機能は次の7 providerを公開する。
 
 - `agent-guardians.secret`
 - `agent-guardians.code`
@@ -111,6 +181,7 @@ Boundary Guardは実装制約から $N-1$、$N$、$N+1$ の候補を抽出し、
 - `agent-guardians.context`
 - `agent-guardians.reasoning`
 - `agent-guardians.decision`
+- `agent-guardians.issue`
 
 ## プライバシーと制約
 

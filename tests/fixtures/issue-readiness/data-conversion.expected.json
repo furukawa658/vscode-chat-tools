@@ -1,0 +1,28 @@
+{
+  "raw": {
+    "level": "blocked",
+    "findings": [
+      "warning current-state-missing:1",
+      "blocker acceptance-evidence-missing:1",
+      "blocker acceptance-evidence-missing:2",
+      "blocker acceptance-evidence-missing:3",
+      "blocker acceptance-evidence-missing:4",
+      "blocker acceptance-evidence-missing:5",
+      "blocker environment-missing:1",
+      "blocker signature-change-unstated:1",
+      "question signature-change-unstated:2"
+    ]
+  },
+  "structured": {
+    "level": "blocked",
+    "findings": [
+      "warning current-state-missing:1",
+      "blocker acceptance-evidence-missing:1",
+      "blocker acceptance-evidence-missing:2",
+      "blocker acceptance-evidence-missing:3",
+      "blocker environment-missing:1",
+      "blocker signature-change-unstated:1",
+      "question signature-change-unstated:2"
+    ]
+  }
+}

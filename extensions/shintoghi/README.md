@@ -4,7 +4,7 @@
 
 # Agent Guardians: Secret & Safety Guardrails for AI Agents
 
-Stop a coding agent from leaking likely secrets and looping on failures. Agent Guardians adds enforceable Copilot hooks, a privacy-preserving first audit, and six local Guard MCP providers for secrets, code structure, boundary coverage, context, reasoning, and decisions.
+Stop a coding agent from leaking likely secrets and looping on failures. Agent Guardians adds enforceable Copilot hooks, a privacy-preserving first audit, and seven local Guard MCP providers for secrets, code structure, boundary coverage, context, reasoning, decisions, and issue readiness.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
@@ -17,7 +17,7 @@ Stop a coding agent from leaking likely secrets and looping on failures. Agent G
 
 > The hook command runs with the current user context and is disabled until you confirm **Install Hooks**. The Marketplace identifier remains `ShunsukeF.shintoghi` so existing installations receive updates.
 
-## Six Guardians
+## Seven Guardians
 
 | Guardian | Responsibility | Main user-facing operations |
 | --- | --- | --- |
@@ -27,10 +27,11 @@ Stop a coding agent from leaking likely secrets and looping on failures. Agent G
 | **Context Guard** | Trims large logs and reads, records bounded evidence, and stops repeated unchanged failures | `agentGuardians.context.setupAgentInstructions`, `agentGuardians.context.selectExecutionGateMode` |
 | **Reasoning Guard** | Records hypotheses, edits, executions, drift, and checkpoints in a local cognitive trace | `reasoning_anchor`, `reasoning_hypothesize`, `reasoning_scan`, `reasoning_checkpoint` |
 | **Decision Guard** | Runs a bounded Architect-Critic-Facilitator review for a blocked fix or major design fork | `decision_review` |
+| **Issue Readiness Guard** | Checks a GitHub issue draft for missing evidence, scope, environments, compatibility decisions, and unresolved items before it is filed | `agentGuardians.issue.inspectDraft`, `issue_readiness_inspect` |
 
 ## Unified status bar
 
-Agent Guardians installs one `$(shield-check) Guardians 6/6` item. It changes to a warning or error state when a Guard reports an issue, and clicking it opens actions for all six Guardians.
+Agent Guardians installs one `$(shield-check) Guardians 7/7` item. It changes to a warning or error state when a Guard reports an issue, and clicking it opens actions for all seven Guardians.
 
 The integrated module status indicators remain hidden, so multiple installed Guard extensions do not add competing status-bar items.
 
@@ -88,6 +89,74 @@ Boundary Guard turns implementation constraints into exact $N-1$, $N$, and $N+1$
 
 If the standalone `ShunsukeF.yubisashi` extension is installed, Agent Guardians uses that installation for Boundary Guard actions instead of registering a second analysis loop. New users can install Agent Guardians alone; the existing Marketplace identifier and repository name remain unchanged.
 
+## Issue Readiness Guard
+
+Issue Readiness Guard checks whether a draft is ready to be implemented: purpose, current and expected behavior, acceptance criteria with a verification method each, scope and out of scope, environment matrix, compatibility decisions, unresolved items, ambiguous wording, and credential-like text. Rules are deterministic and local; no model or GitHub API is called. **A ready result does not prove the issue is correct.** A human still approves it.
+
+Commands work on the active Markdown editor, a selection, or a chosen file. The title comes from front matter, a leading `# ` heading, or an input box.
+
+| Command | Behavior |
+| --- | --- |
+| `Issue Readiness Guard: Inspect Issue Draft` | Lists blockers, warnings, and questions |
+| `Issue Readiness Guard: Preview Missing Sections` | Shows a diff with placeholder sections; original text is unchanged |
+| `Issue Readiness Guard: Apply Selected Sections` | Appends the sections you pick, only after you confirm |
+| `Issue Readiness Guard: Copy Last Result JSON` | Copies the structured result |
+| `Issue Readiness Guard: Install gh issue Hook` | Writes a repository hook to `.github/hooks` after showing the configuration and asking |
+
+MCP tools `issue_readiness_inspect` and `issue_readiness_preview` return the same result and write nothing.
+
+Example draft that reaches `ready`:
+
+```markdown
+## Purpose
+Spreadsheet users should not repair garbled text.
+## Current behavior
+Exports are UTF-8 without a BOM.
+## Expected behavior
+Exports start with a BOM.
+## Acceptance criteria
+- [ ] The first three bytes are the BOM. Verify: `bun test tests/export.test.ts`
+## Scope
+- CSV export on the list page
+## Out of scope
+- Import
+## Environments
+| Environment | What is verified |
+| --- | --- |
+| Windows | Open in a spreadsheet |
+```
+
+### gh issue hook (opt-in)
+
+The hook runs on Copilot `preToolUse` for `gh issue create` and `gh issue edit`:
+
+- Blockers deny the command and list what is missing. Warnings and questions ask for your approval. A ready draft gets no decision, so normal permissions apply.
+- Pass the body with `--body-file` pointing to a file inside the repository. `--body`, standard input, editor, web, and template input are denied. So are links, paths outside the repository, files over 2 MB, and commands that run something else before `gh issue` in the same line.
+- Try it without Copilot: `node .github/hooks/agent-guardians-issue-readiness.cjs --dry-run "gh issue create --title T --body-file draft.md"`.
+- Requires Node.js. If the hook **times out (10 s), Copilot continues with its normal permission flow**. It does not inspect `gh api`, `curl`, the web UI, or aliases, so it is a guard rail rather than a sandbox. In unattended sessions, an approval request is treated as a denial.
+
+### Policy
+
+Override defaults per project in `.agent-guardians.json`. Invalid settings are ignored with a warning and the defaults apply. Policy cannot run commands or add patterns.
+
+```json
+{
+  "issueReadiness": {
+    "enabled": true,
+    "minimumAcceptanceItems": 1,
+    "requireEvidencePerAcceptance": true,
+    "requireEnvironmentMatrix": true,
+    "requireScope": true,
+    "requireOutOfScopeWhenContractChanges": true,
+    "unresolvedUnknownsBlock": true,
+    "requiredFields": [],
+    "ignoredRules": []
+  }
+}
+```
+
+Detection is keyword based for Japanese and English headings and can miss or over-report items. Use `ignoredRules` for rules that do not fit your project; `secret-like-content` cannot be ignored.
+
 ## Configuration
 
 All settings now use the `agentGuardians.*` namespace:
@@ -100,10 +169,11 @@ All settings now use the `agentGuardians.*` namespace:
 | Secret Guard | `agentGuardians.secret.commandExecution.*`, `audit.maxFiles` |
 | Reasoning Guard | `agentGuardians.reasoning.enabled`, `autoCapture` |
 | Decision Guard | `agentGuardians.decision.autoExportAdr`, `adrDirectory` |
+| Issue Readiness Guard | `agentGuardians.issue.enabled` |
 
 ## MCP providers
 
-The extension contributes six MCP providers:
+The extension contributes seven MCP providers:
 
 - `agent-guardians.secret`
 - `agent-guardians.code`
@@ -111,6 +181,7 @@ The extension contributes six MCP providers:
 - `agent-guardians.context`
 - `agent-guardians.reasoning`
 - `agent-guardians.decision`
+- `agent-guardians.issue`
 
 ## Privacy and limits
 

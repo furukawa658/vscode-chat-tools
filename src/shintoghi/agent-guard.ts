@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import path from "node:path";
 import { activateSecretGuard } from "../kagi/extension";
 import { activateBoundaryGuard } from "../yubisashi/extension";
+import { activateIssueReadinessGuard } from "./issue-readiness/extension";
 import { setGuardianState } from "./guardian-status";
 
 interface ExtensionModule {
@@ -120,9 +121,13 @@ export function activateBoundaryGuardModule(context: vscode.ExtensionContext): v
   });
 }
 
+export function activateIssueReadinessModule(context: vscode.ExtensionContext): void {
+  activateIssueReadinessGuard(context, (level, detail) => setGuardianState("issue", level, detail));
+}
+
 export function activateAgentGuard(context: vscode.ExtensionContext): void {
   process.env.AGENT_GUARDIANS_UNIFIED_STATUS = "1";
-  const activators = [activateContextGuard, activateReasoningGuard, activateDecisionGuard, activateSecretGuardModule, activateBoundaryGuardModule];
+  const activators = [activateContextGuard, activateReasoningGuard, activateDecisionGuard, activateSecretGuardModule, activateBoundaryGuardModule, activateIssueReadinessModule];
   const skipped = [
     ...integratedModules.filter((item) => vscode.extensions.getExtension(item.standaloneId)).map((item) => item.label),
     ...(vscode.extensions.getExtension("ShunsukeF.kagi-secret-guard") ? ["Secret Guard"] : []),

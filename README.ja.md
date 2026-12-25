@@ -10,7 +10,7 @@ Tsugi・NightCap・Ne・TaskGate・Agent Guardians・Yubisashi・Shitatame・Chi
 | [NightCap（旧称Eien）](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 実行ごとのAIクレジット上限で停止し、静かになったチャットを再開してGitのチェックポイントを残す |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示を繰り返す。内容を確認して、再利用できるルールにする |
 | TaskGate | 軽量エージェントへ小さな作業を渡す。親へ判断を戻し、完了後は許可範囲・根拠・ファイルの実状態を確かめる |
-| [Agent Guardians](extensions/shintoghi/README.ja.md) | Secret・Code・Context・Reasoning・Decision Guardを1拡張で導入する。既存の `ShunsukeF.shintoghi` Marketplace IDを維持する |
+| [Agent Guardians](extensions/shintoghi/README.ja.md) | Secret・Code・Boundary・Context・Reasoning・Decision・Issue Readiness Guardを1拡張で導入する。既存の `ShunsukeF.shintoghi` Marketplace IDを維持する |
 | [Yubisashi](extensions/yubisashi/README.ja.md) | TypeScriptとZodの境界値を推測ではなく式から算出し、対象テストだけを作る |
 | Shitatame | C#、TypeScript Zod、SQL DDLの変更と基本設計書の差分を検知し、該当文書だけ更新する |
 | [RepoMap MCP](extensions/chizu/README.ja.md) | VS Codeの地図・型・呼び出し元・トークン節約推定・依存関係を使い、影響を確認してから安全に変更する |

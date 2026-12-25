@@ -48,6 +48,8 @@ const required = [
   "extension/dist/secret-guard-mcp-server.js",
   "extension/dist/copilot-hook.cjs",
   "extension/dist/context-guard-mcp-proxy.cjs",
+  "extension/dist/issue-readiness-mcp-server.js",
+  "extension/dist/issue-readiness-hook.cjs",
   "extension/media/agent-guardians-demo.gif",
   "extension/package.nls.json",
   "extension/package.nls.ja.json",
@@ -59,7 +61,7 @@ for (const expected of required) {
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "shintoghi");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "2.1.1");
+assert.equal(manifest.version, "2.2.0");
 assert.equal(manifest.extensionPack, undefined);
 assert.equal(manifest.displayName, "Agent Guardians: AI Guardrails, Context & Testing");
 assert.equal(manifest.contributes.languageModelTools, undefined);
@@ -69,7 +71,7 @@ const contextTrimManifest = JSON.parse(strFromU8(files["extension/vendor/context
 assert.equal(contextTrimManifest.version, "2.0.3");
 
 const providerIds = new Set(manifest.contributes.mcpServerDefinitionProviders.map((provider) => provider.id));
-for (const providerId of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
+for (const providerId of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision", "agent-guardians.issue"]) {
   assert.ok(providerIds.has(providerId), `Missing integrated provider: ${providerId}`);
 }
 

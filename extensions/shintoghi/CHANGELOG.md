@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+- Add Issue Readiness Guard as the seventh Guard. It deterministically checks GitHub issue drafts for missing acceptance evidence, scope, environment matrix, compatibility decisions, unresolved items, ambiguous wording, and credential-like text.
+- Add commands to inspect a draft, preview missing sections, append selected sections after confirmation, and copy the result JSON.
+- Add the `agent-guardians.issue` MCP provider with read-only `issue_readiness_inspect` and `issue_readiness_preview` tools.
+- Add an opt-in repository hook that checks `gh issue create` and `gh issue edit` before they run, plus a `--dry-run` mode.
+- Add the `issueReadiness` policy in `.agent-guardians.json` and the `agentGuardians.issue.enabled` setting.
+
 ## 2.1.0
 
 - Add Boundary Guard as the sixth integrated Guard, powered by Yubisashi, with standalone-extension coexistence and a unified status action.
