@@ -1,4 +1,4 @@
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/ShunsukeF.shitatame?label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shitatame) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shitatame/LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shitatame/LICENSE)
 
 ![CodeSpec Sync feature overview](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shitatame/media/readme/shitatame-demo.gif)
 
