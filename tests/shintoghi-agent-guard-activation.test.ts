@@ -88,6 +88,7 @@ function sandbox(extensionInstalled: boolean, activationCount = 1) {
       onDidCloseTextDocument() { return disposables; },
       onDidChangeTextDocument() { return disposables; },
       onDidChangeConfiguration() { return disposables; },
+      registerTextDocumentContentProvider() { return disposables; },
     },
     commands: {
       registerCommand(id: string) { commands.push(id); return disposables; },
@@ -151,6 +152,8 @@ describe("Agent Guardians activation", () => {
     expect(result.commands).toContain("agentGuardians.showStatus");
     expect(result.activationErrors.filter((message) => message.includes("integrated Guard"))).toEqual([]);
     expect(result.commands).toContain("agentGuardians.boundary.scanDocument");
+    expect(result.commands.filter((command) => command === "agentGuardians.issue.inspectDraft")).toHaveLength(1);
+    expect(result.providers.filter((provider) => provider === "agent-guardians.issue")).toHaveLength(1);
     expect(result.statusItems).toBe(1);
     result.deactivate();
     expect(result.deactivated).toEqual(["Decision Guard", "Reasoning Guard", "Context Guard"]);

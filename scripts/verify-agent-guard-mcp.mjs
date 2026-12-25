@@ -104,6 +104,12 @@ await probe(
   ["decision_review"],
 );
 await probe(
+  "Issue Readiness Guard",
+  process.execPath,
+  [path.join(extensionRoot, "dist", "issue-readiness-mcp-server.js"), "--workspace", root],
+  ["issue_readiness_inspect", "issue_readiness_preview"],
+);
+await probe(
   "Secret Guard",
   process.execPath,
   [path.join(extensionRoot, "dist", "secret-guard-mcp-server.js"), "--workspace", root],

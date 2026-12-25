@@ -1,7 +1,7 @@
 {
   "name": "shintoghi",
   "displayName": "Agent Guardians: AI Guardrails, Context & Testing",
-  "description": "Stop AI coding agents from leaking secrets, looping on failed fixes, exceeding context, or shipping weak tests, with local MCP guardrails.",
+  "description": "Stop AI coding agents from leaking secrets, looping on failed fixes, exceeding context, shipping weak tests, or filing unready issues, with local MCP guardrails.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -38,9 +38,11 @@
     "context-engineering",
     "token-optimization",
     "circuit-breaker",
-    "openapi"
+    "openapi",
+    "github-issues",
+    "acceptance-criteria"
   ],
-  "version": "2.1.1",
+  "version": "2.2.0",
   "extensionKind": [
     "workspace"
   ],
@@ -57,7 +59,8 @@
     "onMcpServerDefinitionProvider:agent-guardians.context",
     "onMcpServerDefinitionProvider:agent-guardians.secret",
     "onMcpServerDefinitionProvider:agent-guardians.reasoning",
-    "onMcpServerDefinitionProvider:agent-guardians.decision"
+    "onMcpServerDefinitionProvider:agent-guardians.decision",
+    "onMcpServerDefinitionProvider:agent-guardians.issue"
   ],
   "contributes": {
     "mcpServerDefinitionProviders": [
@@ -84,6 +87,10 @@
       {
         "id": "agent-guardians.decision",
         "label": "%provider.agent-guardians.decision%"
+      },
+      {
+        "id": "agent-guardians.issue",
+        "label": "%provider.agent-guardians.issue%"
       }
     ],
     "commands": [
@@ -190,6 +197,26 @@
       {
         "command": "agentGuardians.decision.initRules",
         "title": "%command.agentGuardians.decision.initRules%"
+      },
+      {
+        "command": "agentGuardians.issue.inspectDraft",
+        "title": "%command.agentGuardians.issue.inspectDraft%"
+      },
+      {
+        "command": "agentGuardians.issue.previewRewrite",
+        "title": "%command.agentGuardians.issue.previewRewrite%"
+      },
+      {
+        "command": "agentGuardians.issue.applyRewrite",
+        "title": "%command.agentGuardians.issue.applyRewrite%"
+      },
+      {
+        "command": "agentGuardians.issue.copyResult",
+        "title": "%command.agentGuardians.issue.copyResult%"
+      },
+      {
+        "command": "agentGuardians.issue.installHook",
+        "title": "%command.agentGuardians.issue.installHook%"
       }
     ],
     "configuration": {
@@ -344,6 +371,12 @@
           "default": "docs/adr",
           "scope": "resource",
           "description": "%configuration.agentGuardians.decision.adrDirectory%"
+        },
+        "agentGuardians.issue.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "%configuration.agentGuardians.issue.enabled%"
         },
         "agentGuardians.secret.commandExecution.enabled": {
           "type": "boolean",

@@ -47,12 +47,12 @@ describe("Agent Guardians package contract", () => {
     expect(manifest.contributes.configuration.properties["agentGuardians.secret.commandExecution.enabled"].default).toBe(false);
   });
 
-  test("provides one MCP install entry for all six Guardians without duplicate language model tools", () => {
+  test("provides one MCP install entry for all seven Guardians without duplicate language model tools", () => {
     const commands = manifest.contributes.commands.map((item: { command: string }) => item.command);
     const providers = manifest.contributes.mcpServerDefinitionProviders.map((provider: { id: string }) => provider.id);
     expect(manifest.contributes.languageModelTools).toBeUndefined();
     for (const command of guardianCommands) expect(commands).toContain(command);
-    for (const provider of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
+    for (const provider of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision", "agent-guardians.issue"]) {
       expect(providers).toContain(provider);
     }
     const reasoning = readFileSync(join(extensionRoot, "vendor", "think-xray", "extension.cjs"), "utf8");
@@ -68,6 +68,7 @@ describe("Agent Guardians package contract", () => {
     expect(agentGuardSource).toContain("activateDecisionGuard");
     expect(agentGuardSource).toContain("activateSecretGuardModule");
     expect(agentGuardSource).toContain("activateBoundaryGuardModule");
+    expect(agentGuardSource).toContain("activateIssueReadinessModule");
     expect(agentGuardSource).toContain("legacy extensions");
   });
 
@@ -83,6 +84,8 @@ describe("Agent Guardians package contract", () => {
       "vendor/hyogi/LICENSE.txt",
       "dist/copilot-hook.cjs",
       "dist/context-guard-mcp-proxy.cjs",
+      "dist/issue-readiness-mcp-server.js",
+      "dist/issue-readiness-hook.cjs",
       "media/agent-guardians-demo.gif",
       "package.nls.json",
       "package.nls.ja.json",
@@ -115,6 +118,7 @@ describe("Agent Guardians package contract", () => {
       expect(text).toContain("Context Guard");
       expect(text).toContain("Reasoning Guard");
       expect(text).toContain("Decision Guard");
+      expect(text).toContain("Issue Readiness Guard");
       expect(text).not.toMatch(/Shintoghi|Kagi|Hyogi|THINK-X-RAY|ContextTrim/);
       expect(text).not.toMatch(/ext install ShunsukeF\.(?:inazuma-pwsh|think-xray|hyogi|kagi-secret-guard|agent-guard-pack)/);
     }

@@ -1,0 +1,14 @@
+{
+  "id": "data-conversion",
+  "note": "架空の題材。型変換、decimal精度、版番号、検索クラスの構築方法の互換性が欠けている。",
+  "variants": {
+    "raw": {
+      "title": "商品マスタの保存処理を特定のDBに依存しない形にする",
+      "body": "## 目的\n\n商品マスタを、SQLiteとPostgreSQLの両方で同じコードが扱えるようにする。\n\n## 完了条件\n\n- [ ] テーブル定義を `IEntityTypeConfiguration` へ移す\n- [ ] 特定のDB専用のSQLと型を使わない\n- [ ] 版番号を共通部品へ切り替える\n- [ ] 保存処理をリポジトリへ置き換える\n- [ ] 単価のdecimal精度を両方のDBで同じにする\n- [ ] 商品マスタのサーバーテストが成功する\n\n## 変更してよいファイル\n\n- src/Data/ProductSchema.cs\n- src/Application/ProductSearch.cs\n\n## 変更しないファイル\n\n- src/Program.cs\n"
+    },
+    "structured": {
+      "title": "商品マスタの保存処理を特定のDBに依存しない形にする",
+      "body": "## 背景\n\n商品マスタの定義と保存処理がSQLiteに依存している。\n\n## 期待する状態\n\nSQLiteとPostgreSQLで同じコードが動く。\n\n## 完了条件\n\n- [ ] テーブル定義を `IEntityTypeConfiguration` へ移す\n- [ ] 版番号を共通部品へ切り替える\n- [ ] 単価のdecimal精度が同じになる\n\n## 対象範囲\n\n- src/Data/ProductSchema.cs\n- src/Application/ProductSearch.cs\n\n## 対象外\n\n- src/Program.cs\n"
+    }
+  }
+}

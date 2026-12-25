@@ -1,0 +1,15 @@
+{
+  "raw": {
+    "level": "blocked",
+    "findings": [
+      "blocker outcome-missing:1",
+      "warning current-state-missing:1",
+      "warning expected-state-missing:1",
+      "blocker acceptance-missing:1",
+      "blocker scope-missing:1",
+      "warning environment-missing:1",
+      "blocker unresolved-unknown:1",
+      "blocker unresolved-unknown:2"
+    ]
+  }
+}
