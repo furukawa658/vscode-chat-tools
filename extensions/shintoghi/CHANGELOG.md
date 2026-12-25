@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - Add Boundary Guard as the sixth integrated Guard, powered by Yubisashi, with standalone-extension coexistence and a unified status action.
 - Add boundary coverage, contract drift, and focused test commands plus the `agent-guardians.boundary` MCP provider.
+- Add opt-in Copilot `preToolUse` and `postToolUse` enforcement for likely secret-file reads, destructive commands, and unchanged repeated failures.
+- Add a one-time Secret Guard workspace audit prompt, aggregate defense reports, and shareable SVG report export without secret values or tool arguments.
+- Ship an Agent Plugin with the same hook runtime and a repository policy file under the `hooks` key in `.agent-guardians.json`.
+- Rename Context Guard's public MCP tools from `contexttrim_*` to `guard_context_*` while preserving the underlying runtime through a local proxy.
+- Remove duplicate Reasoning and Decision language-model tool registration and expose each Guard through one MCP provider.
+- Add Japanese command and setting localization, a Marketplace demo GIF, stronger secret-safety positioning, and expanded discovery keywords.
 
 ## 2.0.1
 

@@ -81,8 +81,8 @@ function registerDecisionMcp(context: vscode.ExtensionContext): void {
 function activateModule(context: vscode.ExtensionContext, specification: typeof integratedModules[number], moduleContext = context): void {
   if (vscode.extensions.getExtension(specification.standaloneId)) return;
   const loaded = loadModule(context.extensionPath, specification.modulePath);
-  loaded.activate(moduleContext);
   activeModules.push(loaded);
+  loaded.activate(moduleContext);
 }
 
 export function activateContextGuard(context: vscode.ExtensionContext): void {

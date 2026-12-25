@@ -46,6 +46,11 @@ const required = [
   "extension/vendor/hyogi/LICENSE.txt",
   "extension/dist/boundary-guard-mcp-server.js",
   "extension/dist/secret-guard-mcp-server.js",
+  "extension/dist/copilot-hook.cjs",
+  "extension/dist/context-guard-mcp-proxy.cjs",
+  "extension/media/agent-guardians-demo.gif",
+  "extension/package.nls.json",
+  "extension/package.nls.ja.json",
 ];
 for (const expected of required) {
   assert.ok([...names].some((name) => expected.endsWith("/") ? name.startsWith(expected) : name === expected), `Missing VSIX entry: ${expected}`);
@@ -54,16 +59,15 @@ for (const expected of required) {
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "shintoghi");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "2.0.1");
+assert.equal(manifest.version, "2.1.0");
 assert.equal(manifest.extensionPack, undefined);
-assert.equal(manifest.displayName, "Agent Guardians");
+assert.equal(manifest.displayName, "%displayName%");
+assert.equal(manifest.contributes.languageModelTools, undefined);
+const baseLocalization = JSON.parse(strFromU8(files["extension/package.nls.json"]));
+assert.equal(baseLocalization.displayName, "Agent Guardians: Secret & Safety Guardrails for AI Agents");
 const contextTrimManifest = JSON.parse(strFromU8(files["extension/vendor/contexttrim/package.json"]));
 assert.equal(contextTrimManifest.version, "2.0.3");
 
-const toolNames = new Set(manifest.contributes.languageModelTools.map((tool) => tool.name));
-for (const toolName of ["reasoning_anchor", "reasoning_scan", "decision_review"]) {
-  assert.ok(toolNames.has(toolName), `Missing integrated tool: ${toolName}`);
-}
 const providerIds = new Set(manifest.contributes.mcpServerDefinitionProviders.map((provider) => provider.id));
 for (const providerId of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
   assert.ok(providerIds.has(providerId), `Missing integrated provider: ${providerId}`);
@@ -84,7 +88,7 @@ console.log(JSON.stringify({
   vsixPath,
   target,
   version: manifest.version,
-  integratedTools: [...toolNames],
   integratedProviders: [...providerIds],
+  localizedName: baseLocalization.displayName,
   entries: names.size,
 }));

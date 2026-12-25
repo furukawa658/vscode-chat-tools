@@ -1,18 +1,21 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-# Agent Guardians
+![Agent Guardians blocks a secret-file read, a destructive command, or a repeated failure before the agent continues](media/agent-guardians-demo.gif)
 
-For AI coding agents that need one local guardrail across secrets, code structure, boundary coverage, context, reasoning, and decisions. One installation provides six focused Guardians and one unified status bar.
+# Agent Guardians: Secret & Safety Guardrails for AI Agents
+
+Stop a coding agent from leaking likely secrets and looping on failures. Agent Guardians adds enforceable Copilot hooks, a privacy-preserving first audit, and six local Guard MCP providers for secrets, code structure, boundary coverage, context, reasoning, and decisions.
 
 [日本語版](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.ja.md)
 
-## Quick start
+## Quick start: install to first blocked action
 
 1. Install once: `ext install ShunsukeF.shintoghi`.
-2. Trust the workspace, start the MCP providers, and approve the requested tools.
-3. Use the `Agent Guardians` status-bar item to open a Guardian action, or let the coding agent call the MCP tools directly.
+2. Run **Secret Guard: Audit Workspace** to count files with unsealed values. The result never prints the values.
+3. Run **Agent Guardians: Enable Copilot Enforcement**, review the user-profile hook command, and start a fresh Copilot session.
+4. Ask Copilot to read a `.env` file or run a destructive command. Agent Guardians shows a denial reason before the agent receives the file or runs the command.
 
-> The Marketplace identifier remains `ShunsukeF.shintoghi` so existing installations receive this rebrand as an update. Version 2 removes the previous product names and public configuration, command, provider, and tool identifiers.
+> The hook command runs with the current user context and is disabled until you confirm **Install Hooks**. The Marketplace identifier remains `ShunsukeF.shintoghi` so existing installations receive updates.
 
 ## Six Guardians
 
@@ -47,9 +50,27 @@ Project-specific rules and exact allowlist entries live in `.agent-guardians.jso
   "extraRules": [
     { "type": "INTERNAL_TENANT_ID", "regex": "\\bTNT-[0-9]{8}\\b" }
   ],
-  "allowlist": ["dummy-test-key"]
+  "allowlist": ["dummy-test-key"],
+  "hooks": {
+    "protectedFilesEnabled": true,
+    "destructiveCommandsEnabled": true,
+    "repeatFailureThreshold": 3,
+    "allowlist": ["config/example.env"],
+    "protectedFilePatterns": ["(^|/)internal-credentials\\.json$"]
+  }
 }
 ```
+
+## Copilot enforcement and defense reports
+
+The opt-in user hook runs on `preToolUse` and `postToolUse` in a Copilot session. It can deny reads of likely secret files, destructive commands, and commands that failed unchanged at the configured threshold. Failure history stores command fingerprints, not command text, and defense reports store aggregate counts only.
+
+- `Agent Guardians: Show Defense Report` summarizes blocked operations.
+- `Agent Guardians: Export Defense Report` writes a shareable local SVG without prompts, arguments, or secret values.
+- `Agent Guardians: Disable Copilot Enforcement` removes only the files created by this extension.
+- Teams can also install the `agent-guardians@vscode-chat-tools` Agent Plugin to load the same hook from a supported plugin marketplace.
+
+Hooks are an additional control, not a complete sandbox. A shell command can still encode or transform a file read; the hook timeout falls through to normal permissions. Keep secrets in a dedicated secret manager and protect repository access separately. Hook execution requires a trusted workspace and Node.js on the agent execution host.
 
 ## Code Guard
 

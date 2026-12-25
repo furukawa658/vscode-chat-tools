@@ -1,18 +1,21 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-# Agent Guardians
+![Agent Guardiansが秘密ファイル読取り・破壊的コマンド・反復失敗を停止するデモ](media/agent-guardians-demo.gif)
 
-AIコーディングエージェントの秘密情報、コード構造、境界カバレッジ、コンテキスト、推論、意思決定を、1つのローカル拡張機能で守る。6つのGuardianと統合ステータスバーを1回のインストールで利用できる。
+# Agent Guardians: AIエージェントの秘密情報と安全ガードレール
+
+AIコーディングエージェントによる秘密情報の漏えいと失敗ループを止める。Copilot hook、値を表示しない初回監査、秘密・コード・境界・コンテキスト・推論・意思決定を扱う6つのローカルMCP Guardを1つの拡張機能で使える。
 
 [English](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shintoghi/README.md)
 
-## クイックスタート
+## クイックスタート: 最初の停止まで
 
 1. `ext install ShunsukeF.shintoghi` を実行する
-2. ワークスペースを信頼し、MCPサーバーとツール呼出しを承認する
-3. ステータスバーの `Agent Guardians` を選ぶか、AIエージェントからMCPツールを直接呼び出す
+2. `Secret Guard: ワークスペースを監査` を実行し、未封印の値があるファイル数を確認する。値は表示しない
+3. `Agent Guardians: Copilot強制モードを有効化` を実行し、ユーザープロファイルのhookを確認して新しいCopilotセッションを開始する
+4. Copilotへ `.env` の読取りや破壊的コマンドを依頼する。エージェントへ内容や実行結果が渡る前に、停止理由を表示する
 
-> Marketplace IDは既存インストールへ更新を届けるため `ShunsukeF.shintoghi` のままとする。バージョン2では旧製品名および旧公開設定、コマンド、provider、tool名を廃止した。
+> hookは利用者が「Install Hooks」を選ぶまで書き込まれない。Marketplace IDは既存インストールへ更新を届けるため `ShunsukeF.shintoghi` のままとする。
 
 ## 6つのGuardian
 
@@ -47,9 +50,27 @@ project固有のruleとexact allowlistは `.agent-guardians.json` に置く。
   "extraRules": [
     { "type": "INTERNAL_TENANT_ID", "regex": "\\bTNT-[0-9]{8}\\b" }
   ],
-  "allowlist": ["dummy-test-key"]
+  "allowlist": ["dummy-test-key"],
+  "hooks": {
+    "protectedFilesEnabled": true,
+    "destructiveCommandsEnabled": true,
+    "repeatFailureThreshold": 3,
+    "allowlist": ["config/example.env"],
+    "protectedFilePatterns": ["(^|/)internal-credentials\\.json$"]
+  }
 }
 ```
+
+## Copilot強制モードと防御レポート
+
+user hookはCopilotセッションの `preToolUse` と `postToolUse` で動作する。秘密情報を含みそうなfileの読取り、破壊的コマンド、しきい値を超えた同一失敗を拒否できる。失敗履歴にはコマンド本文を保存せずfingerprintだけを使い、防御レポートには件数だけを残す。
+
+- `Agent Guardians: 防御レポートを表示`: 停止した操作を件数表示する
+- `Agent Guardians: 防御レポートを画像へ出力`: prompt、引数、secret valueを含まないSVGを作る
+- `Agent Guardians: Copilot強制モードを無効化`: 拡張機能が作成したuser hookだけを削除する
+- teamではAgent Plugin `agent-guardians@vscode-chat-tools` から同じhookを導入できる
+
+hookは追加の統制であり、完全なsandboxではない。shell経由でfile読取りを変形すると回避される場合がある。timeout時は通常のpermission確認へ進む。secretは専用のsecret managerへ置き、repository accessも別に制限する。hookの実行hostにはNode.jsが必要で、repository hookにはtrusted workspaceが必要である。
 
 ## Code Guard
 

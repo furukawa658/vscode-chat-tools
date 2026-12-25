@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { extname, join } from "node:path";
 import { activateAgentGuard, deactivateAgentGuard } from "./agent-guard";
 import { activateGuardianStatus, setGuardianState } from "./guardian-status";
+import { registerCopilotHookCommands } from "./hook-installation";
 import { binaryPath, runVerdict, type RustVerdict } from "./runtime";
 
 interface McpProviderApi {
@@ -76,6 +77,7 @@ async function explainOutlier(document: vscode.TextDocument, verdict: RustVerdic
 export function activate(context: vscode.ExtensionContext): void {
   activateGuardianStatus(context);
   activateAgentGuard(context);
+  registerCopilotHookCommands(context);
 
   const extensionRoot = context.extensionUri.fsPath;
   const executable = binaryPath(extensionRoot);

@@ -5,11 +5,16 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 const extensionRoot = join(root, "extensions", "shintoghi");
 const manifest = JSON.parse(readFileSync(join(root, "extensions", "shintoghi", "package.json"), "utf8"));
+const localization = JSON.parse(readFileSync(join(root, "extensions", "shintoghi", "package.nls.json"), "utf8"));
 const contextTrimManifest = JSON.parse(readFileSync(join(extensionRoot, "vendor", "contexttrim", "package.json"), "utf8"));
 const extensionSource = readFileSync(join(root, "src", "shintoghi", "extension-rust.ts"), "utf8");
 const agentGuardSource = readFileSync(join(root, "src", "shintoghi", "agent-guard.ts"), "utf8");
 
 const guardianCommands = [
+  "agentGuardians.installCopilotHooks",
+  "agentGuardians.uninstallCopilotHooks",
+  "agentGuardians.showDefenseReport",
+  "agentGuardians.exportDefenseReport",
   "agentGuardians.code.scanDocument",
   "agentGuardians.code.scanFolder",
   "agentGuardians.code.copyLastResult",
@@ -23,21 +28,15 @@ const guardianCommands = [
   "agentGuardians.secret.purgeVault",
 ];
 
-const guardianTools = [
-  "reasoning_anchor",
-  "reasoning_hypothesize",
-  "reasoning_record_event",
-  "reasoning_scan",
-  "reasoning_checkpoint",
-  "decision_review",
-];
-
 describe("Agent Guardians package contract", () => {
   test("preserves only the Marketplace identity and exposes the new brand", () => {
     expect(manifest.name).toBe("shintoghi");
     expect(manifest.publisher).toBe("ShunsukeF");
     expect(manifest.main).toBe("./dist/extension.js");
-    expect(manifest.displayName).toBe("Agent Guardians");
+    expect(manifest.displayName).toBe("%displayName%");
+    expect(localization.displayName).toBe("Agent Guardians: Secret & Safety Guardrails for AI Agents");
+    expect(localization.description).toBe("Stop your coding agent from leaking secrets and looping on failures.");
+    expect(manifest.keywords).toEqual(expect.arrayContaining(["guardrails", "secret-redaction", "dotenv", "agent-loop", "github-copilot"]));
     expect(contextTrimManifest.version).toBe("2.0.3");
     for (const command of guardianCommands) {
       expect(manifest.contributes.commands.map((item: { command: string }) => item.command)).toContain(command);
@@ -48,15 +47,18 @@ describe("Agent Guardians package contract", () => {
     expect(manifest.contributes.configuration.properties["agentGuardians.secret.commandExecution.enabled"].default).toBe(false);
   });
 
-  test("provides one install entry for all six Guardians", () => {
+  test("provides one MCP install entry for all six Guardians without duplicate language model tools", () => {
     const commands = manifest.contributes.commands.map((item: { command: string }) => item.command);
-    const tools = manifest.contributes.languageModelTools.map((tool: { name: string }) => tool.name);
     const providers = manifest.contributes.mcpServerDefinitionProviders.map((provider: { id: string }) => provider.id);
+    expect(manifest.contributes.languageModelTools).toBeUndefined();
     for (const command of guardianCommands) expect(commands).toContain(command);
-    for (const tool of guardianTools) expect(tools).toContain(tool);
     for (const provider of ["agent-guardians.code", "agent-guardians.boundary", "agent-guardians.context", "agent-guardians.secret", "agent-guardians.reasoning", "agent-guardians.decision"]) {
       expect(providers).toContain(provider);
     }
+    const reasoning = readFileSync(join(extensionRoot, "vendor", "think-xray", "extension.cjs"), "utf8");
+    const decision = readFileSync(join(extensionRoot, "vendor", "hyogi", "extension.cjs"), "utf8");
+    expect(reasoning).toContain("if (!process.env.AGENT_GUARDIANS_UNIFIED_STATUS)");
+    expect(decision).toContain("if (process.env.AGENT_GUARDIANS_UNIFIED_STATUS) return");
   });
 
   test("activates all integrated modules from the Agent Guardians extension host", () => {
@@ -79,6 +81,11 @@ describe("Agent Guardians package contract", () => {
       "vendor/hyogi/extension.cjs",
       "vendor/hyogi/mcp-server.cjs",
       "vendor/hyogi/LICENSE.txt",
+      "dist/copilot-hook.cjs",
+      "dist/context-guard-mcp-proxy.cjs",
+      "media/agent-guardians-demo.gif",
+      "package.nls.json",
+      "package.nls.ja.json",
       "THIRD-PARTY-NOTICES.txt",
       "CHANGELOG.md",
     ]) {
@@ -140,5 +147,15 @@ describe("Agent Guardians package contract", () => {
     }
     expect(publish).toContain('vsce unpublish "$extension_id" --force');
     expect(publish.indexOf("vsce unpublish")).toBeGreaterThan(publish.indexOf("vsce publish --no-dependencies --skip-license --packagePath"));
+
+    const pluginManifest = JSON.parse(readFileSync(join(root, "plugins", "agent-guardians", "plugin.json"), "utf8"));
+    const pluginHooks = JSON.parse(readFileSync(join(root, "plugins", "agent-guardians", "com.github.copilot", "hooks", "hooks.json"), "utf8"));
+    const marketplace = JSON.parse(readFileSync(join(root, ".claude-plugin", "marketplace.json"), "utf8"));
+    expect(pluginManifest.name).toBe("agent-guardians");
+    expect(pluginHooks.hooks.preToolUse[0].command).toContain("${PLUGIN_ROOT}/scripts/copilot-hook.cjs");
+    expect(pluginHooks.hooks.postToolUse).toHaveLength(1);
+    expect(marketplace.plugins[0].source).toBe("./plugins/agent-guardians");
+    expect(existsSync(join(root, "plugins", "agent-guardians", "scripts", "copilot-hook.cjs"))).toBe(true);
+    expect(readFileSync(join(extensionRoot, "README.md"), "utf8")).toContain("media/agent-guardians-demo.gif");
   });
 });

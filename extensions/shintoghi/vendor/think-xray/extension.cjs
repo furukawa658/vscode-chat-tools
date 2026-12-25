@@ -935,7 +935,7 @@ function activate(context) {
   };
   context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider("agent-guardians.reasoning", provider));
   const root = () => workspaceFolder()?.uri.fsPath ?? "";
-  context.subscriptions.push(
+  if (!process.env.AGENT_GUARDIANS_UNIFIED_STATUS) context.subscriptions.push(
     vscode.lm.registerTool("reasoning_anchor", { invoke: (invocation) => languageModelResult(anchorWorkspace(root(), invocation.input)) }),
     vscode.lm.registerTool("reasoning_hypothesize", { invoke: (invocation) => languageModelResult(registerHypothesis(root(), invocation.input)) }),
     vscode.lm.registerTool("reasoning_record_event", { invoke: async (invocation) => {
