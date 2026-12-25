@@ -160,3 +160,9 @@ Token-saving estimates are stored in VS Code `globalState` for the current and a
 ## Feedback and Source
 
 Open an issue or inspect the source at [furukawa658/vscode-chat-tools](https://github.com/furukawa658/vscode-chat-tools).
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.chizu-mcp&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

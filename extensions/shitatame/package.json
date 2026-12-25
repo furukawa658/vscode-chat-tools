@@ -36,7 +36,10 @@
     "ast",
     "mcp",
     "markdown",
-    "vscode-extension"
+    "vscode-extension",
+    "design-docs",
+    "contract-sync",
+    "documentation-drift"
   ],
   "version": "0.2.10",
   "activationEvents": [

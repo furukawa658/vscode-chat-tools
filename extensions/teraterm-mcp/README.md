@@ -77,3 +77,9 @@ Ask Copilot Chat: "Preflight and run `show version` on 192.0.2.10 with credentia
 ## Support
 
 Report problems at [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues). The extension is licensed under [MIT](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE).
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.teraterm-mcp&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

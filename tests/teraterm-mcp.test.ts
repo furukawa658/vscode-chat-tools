@@ -137,7 +137,7 @@ describe("package contract", () => {
   test("manifest", () => {
     expect(manifest.name).toBe("teraterm-mcp");
     expect(manifest.displayName).toContain("TERATERM-X-RAY");
-    expect(manifest.version).toBe("0.2.0");
+    expect(manifest.version).toBe("0.2.1");
     expect(manifest.contributes.mcpServerDefinitionProviders[0].id).toBe("shunsukef.teraterm-mcp");
     expect(manifest.os).toEqual(["win32"]);
   });

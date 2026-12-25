@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Improve Marketplace discovery with task delegation, planning, scope-control, and verification search terms.
+- Add review, issue, and repository feedback links to the Marketplace README.
+
 ## 0.4.0
 
 - Rebrand the user-facing Marketplace experience as TaskGate while preserving the `makaseru-mcp` installation ID, tool prefix, settings, and MCP resources.

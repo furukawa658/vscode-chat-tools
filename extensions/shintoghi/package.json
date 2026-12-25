@@ -1,7 +1,7 @@
 {
   "name": "shintoghi",
-  "displayName": "%displayName%",
-  "description": "%description%",
+  "displayName": "Agent Guardians: AI Guardrails, Context & Testing",
+  "description": "Stop AI coding agents from leaking secrets, looping on failed fixes, exceeding context, or shipping weak tests, with local MCP guardrails.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -32,9 +32,15 @@
     "edge-cases",
     "test-coverage",
     "context-compression",
-    "mcp"
+    "mcp",
+    "agent-guardrails",
+    "mcp-security",
+    "context-engineering",
+    "token-optimization",
+    "circuit-breaker",
+    "openapi"
   ],
-  "version": "2.1.0",
+  "version": "2.1.1",
   "extensionKind": [
     "workspace"
   ],

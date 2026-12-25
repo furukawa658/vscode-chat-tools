@@ -96,3 +96,9 @@ Source extraction is syntax-derived. CodeSpec Sync does not infer arbitrary busi
 ## License and support
 
 [MIT License](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/shitatame/LICENSE) · [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues)
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shitatame&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

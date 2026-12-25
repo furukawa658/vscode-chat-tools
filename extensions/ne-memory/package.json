@@ -28,9 +28,12 @@
     "rules",
     "conventions",
     "system-prompt",
-    "self-improving"
+    "self-improving",
+    "copilot-custom-instructions",
+    "rule-memory",
+    "knowledge-base"
   ],
-  "version": "0.3.5",
+  "version": "0.3.6",
   "activationEvents": [
     "onStartupFinished"
   ],

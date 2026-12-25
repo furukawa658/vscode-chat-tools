@@ -140,3 +140,9 @@ The status bar shows the number of tasks waiting for a parent answer, waiting fo
 ## Security Note
 
 Keep `parentSecret` private. Pass only `childHandoffPrompt` to the child agent. Task resources expose child-visible state without returning parent secrets or child handoff tokens.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.makaseru-mcp&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

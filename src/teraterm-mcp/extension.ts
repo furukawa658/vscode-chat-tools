@@ -16,7 +16,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const ttpmacro = vscode.workspace.getConfiguration("teraterm-mcp").get<string>("ttpmacroPath", "");
       const env: Record<string, string | number | null> = { ELECTRON_RUN_AS_NODE: "1" };
       if (ttpmacro) env.TERATERM_MCP_TTPMACRO = ttpmacro;
-      return [new Definition("TERATERM-X-RAY", process.execPath, [serverPath], env, "0.2.0")];
+      return [new Definition("TERATERM-X-RAY", process.execPath, [serverPath], env, "0.2.1")];
     },
   }));
   context.subscriptions.push(vscode.commands.registerCommand("teraterm-mcp.showSetup", async () => {

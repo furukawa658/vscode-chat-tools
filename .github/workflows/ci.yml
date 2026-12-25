@@ -41,8 +41,10 @@ jobs:
           chmod +x extensions/shintoghi/bin/shintoghi-linux-x64
           cp LICENSE extensions/shintoghi/LICENSE
           mkdir -p tmp
-          (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target linux-x64 --out ../../tmp/agent-guardians-2.0.1-linux-x64.vsix)
-          node scripts/verify-agent-guard-vsix.mjs tmp/agent-guardians-2.0.1-linux-x64.vsix linux-x64
+          VERSION=$(node -p "require('./extensions/shintoghi/package.json').version")
+          OUT="tmp/agent-guardians-${VERSION}-linux-x64.vsix"
+          (cd extensions/shintoghi && ../../node_modules/.bin/vsce package --no-dependencies --skip-license --target linux-x64 --out "../../${OUT}")
+          node scripts/verify-agent-guard-vsix.mjs "$OUT" linux-x64
           node scripts/verify-agent-guard-mcp.mjs
           node scripts/verify-chizu-vsix.mjs
   mem-presser-windows:

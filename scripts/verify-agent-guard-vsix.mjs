@@ -59,9 +59,9 @@ for (const expected of required) {
 const manifest = JSON.parse(strFromU8(files["extension/package.json"]));
 assert.equal(manifest.name, "shintoghi");
 assert.equal(manifest.publisher, "ShunsukeF");
-assert.equal(manifest.version, "2.1.0");
+assert.equal(manifest.version, "2.1.1");
 assert.equal(manifest.extensionPack, undefined);
-assert.equal(manifest.displayName, "%displayName%");
+assert.equal(manifest.displayName, "Agent Guardians: AI Guardrails, Context & Testing");
 assert.equal(manifest.contributes.languageModelTools, undefined);
 const baseLocalization = JSON.parse(strFromU8(files["extension/package.nls.json"]));
 assert.equal(baseLocalization.displayName, "Agent Guardians: Secret & Safety Guardrails for AI Agents");

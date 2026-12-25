@@ -6,7 +6,7 @@ import { listSerialPorts } from "./ports";
 import { runSession } from "./session";
 import { assertCredentialName, assertSafeCommands, preflightSession } from "./ttl";
 
-const server = new McpServer({ name: "teraterm-xray", version: "0.2.0" });
+const server = new McpServer({ name: "teraterm-xray", version: "0.2.1" });
 const text = (value: unknown, isError = false) => ({ isError, content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
 server.registerTool("list_serial_ports", {

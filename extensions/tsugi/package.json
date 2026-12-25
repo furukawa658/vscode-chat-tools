@@ -28,9 +28,13 @@
     "split-chat",
     "session-management",
     "chat-history",
-    "summarize"
+    "summarize",
+    "context-management",
+    "chat-handoff",
+    "token-budget",
+    "copilot-context"
   ],
-  "version": "0.4.9",
+  "version": "0.4.10",
   "activationEvents": [
     "onStartupFinished"
   ],

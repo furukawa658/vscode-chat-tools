@@ -2,7 +2,7 @@
   "name": "editor-pack",
   "displayName": "Editor Pack - Fastmd & Block Move",
   "description": "Visual Markdown editing and structural YAML/JSON block movement in one VS Code extension pack.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",
@@ -20,7 +20,11 @@
     "jsonc",
     "editor",
     "extension pack",
-    "productivity"
+    "productivity",
+    "markdown-editor",
+    "yaml-editor",
+    "json-editor",
+    "extension-pack"
   ],
   "repository": {
     "type": "git",

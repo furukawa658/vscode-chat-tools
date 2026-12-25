@@ -80,7 +80,7 @@ function workspaceSelectorSchema() {
   return z.string().min(1).optional().describe("Optional exact workspace root, unique folder label, or 12-character workspace hash. Omit to use the primary workspace.");
 }
 
-const server = new McpServer({ name: "makaseru-mcp", version: "0.4.0" });
+const server = new McpServer({ name: "makaseru-mcp", version: "0.4.1" });
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 const resourceText = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.toString(), mimeType: "application/json", text: JSON.stringify(value) }] });
 const variable = (value: string | string[]) => decodeURIComponent(Array.isArray(value) ? value[0] : value);

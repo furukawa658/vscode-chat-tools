@@ -87,3 +87,9 @@ The bundled stdio MCP server exposes read-only tools:
 All analysis is local. Test-file reads are limited to eight concurrent operations so large workspaces do not exhaust file handles. Unsupported expressions, dynamic constraints, custom validators, and unresolved domain mappings are omitted instead of fabricated. Pruning is diagnostic-only. Focused execution requires a local Vitest binary and never falls back to a full-suite run. Complex C# inheritance, custom SQL dialects, and arbitrary OpenAPI references remain conservative omissions.
 
 Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

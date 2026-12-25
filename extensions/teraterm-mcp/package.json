@@ -2,7 +2,7 @@
   "name": "teraterm-mcp",
   "displayName": "TERATERM-X-RAY - Safe Sessions for Copilot",
   "description": "Preflight and run SSH, Telnet and serial sessions through Tera Term with command blocking, credential isolation, masked logs and deterministic safety findings for Copilot Chat.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -38,7 +38,12 @@
     "preflight",
     "x-ray",
     "teraterm-xray",
-    "ai in the loop"
+    "ai in the loop",
+    "tera-term",
+    "teraterm-mcp",
+    "safe-ssh",
+    "serial-console",
+    "network-automation"
   ],
   "repository": {
     "type": "git",

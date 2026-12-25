@@ -5,7 +5,7 @@ import { join } from "node:path";
 const root = join(import.meta.dir, "..");
 
 describe("TaskGate Marketplace package", () => {
-  test("rebrands visible metadata to 0.4.0 without changing compatibility IDs", () => {
+  test("rebrands visible metadata to 0.4.1 without changing compatibility IDs", () => {
     const extensionPackage = JSON.parse(readFileSync(join(root, "extensions", "makaseru", "package.json"), "utf8")) as {
       name: string;
       displayName: string;
@@ -23,14 +23,14 @@ describe("TaskGate Marketplace package", () => {
 
     expect(extensionPackage.name).toBe("makaseru-mcp");
     expect(extensionPackage.displayName).toContain("TaskGate");
-    expect(extensionPackage.version).toBe("0.4.0");
+    expect(extensionPackage.version).toBe("0.4.1");
     expect(extensionPackage.contributes.mcpServerDefinitionProviders[0]).toMatchObject({
       id: "shunsukef.makaseru-mcp",
       label: "TaskGate",
     });
-    expect(extension).toContain('"0.4.0"');
-    expect(server).toContain('version: "0.4.0"');
-    expect(changelog).toContain("## 0.4.0");
+    expect(extension).toContain('"0.4.1"');
+    expect(server).toContain('version: "0.4.1"');
+    expect(changelog).toContain("## 0.4.1");
     expect(extensionPackage.keywords).toEqual(expect.arrayContaining(["taskgate", "guardrails", "task-planning", "scope-control", "copilot-agent"]));
     expect(extensionPackage.contributes.configuration.properties).toHaveProperty(["makaseru.allowedCommands"]);
     expect(extensionPackage.contributes.configuration.properties).toHaveProperty(["taskgate.maxAutoRetries"]);
