@@ -8,7 +8,7 @@ export function activate(context: vscode.ExtensionContext): void {
   launcherKey.text = '$(history) CHAT LIFECYCLE';
   launcherKey.name = 'Copilot Chat lifecycle launcher';
   launcherKey.command = COMMAND_ID;
-  launcherKey.tooltip = 'Open the Tsugi, Eien, and Ne chat lifecycle launcher.';
+  launcherKey.tooltip = 'Open the Tsugi, NightCap, and Ne chat lifecycle launcher.';
   launcherKey.show();
 
   const openLauncher = vscode.commands.registerCommand(COMMAND_ID, async () => {

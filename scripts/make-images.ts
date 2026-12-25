@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 
 const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const root = join(import.meta.dir, "..");
+const target = process.argv[2];
 const W = 1200;
 const H = 520;
 
@@ -29,9 +30,9 @@ const images: Record<string, string> = {
     arrow(800, 315, 890, 315, "#2563eb") +
     box(900, 190, 240, 250, "#ffffff", "#2563eb") + text(930, 245, "New chat", 26, "#111827", 600) +
     text(930, 290, "Handoff is in the", 22, "#4b5563") + text(930, 320, "input box.", 22, "#4b5563") + text(930, 370, "Review, then send.", 22, "#2563eb", 600)),
-  eien: frame("#f97316", "Eien", "Keep Copilot going while you sleep (example timeline)",
+  eien: frame("#f97316", "NightCap (formerly Eien)", "Guard an unattended Copilot run with limits and checkpoints",
     `<line x1="90" y1="300" x2="1110" y2="300" stroke="#cbd5e1" stroke-width="6"/>` +
-    [["22:00", "Start", "#16a34a"], ["01:30", "Idle? Nudge + checkpoint", "#f97316"], ["04:10", "Idle? Nudge + checkpoint", "#f97316"], ["07:00", "Limit reached: stop", "#dc2626"]]
+    [["22:00", "Start + run budget 50", "#16a34a"], ["01:30", "Idle? Nudge + checkpoint", "#f97316"], ["04:10", "Idle? Nudge + checkpoint", "#f97316"], ["06:00", "8-hour limit: stop", "#dc2626"]]
       .map(([t, l, c], i) => `<circle cx="${150 + i * 300}" cy="300" r="20" fill="${c}"/>` + text(150 + i * 300, 250, t, 28, "#111827", 700, "middle") + text(150 + i * 300, 360, l, 22, "#374151", 400, "middle")).join("") +
     box(60, 410, 1080, 70, "#ffedd5", "#f97316") + text(600, 455, "Morning: open the report. Work is saved in refs/eien/checkpoint, no commits on your branch.", 24, "#9a3412", 600, "middle")),
   ne: frame("#7c3aed", "Ne", "Turn repeated corrections into rules, with your approval",
@@ -47,7 +48,7 @@ const images: Record<string, string> = {
 
 const tmp = join(root, "tmp-img");
 mkdirSync(tmp, { recursive: true });
-for (const [name, svg] of Object.entries(images)) {
+for (const [name, svg] of Object.entries(images).filter(([name]) => !target || name === target)) {
   const dir = name === "ne" ? "ne-memory" : name;
   const out = join(root, "extensions", dir, "images");
   mkdirSync(out, { recursive: true });

@@ -26,7 +26,7 @@ def render(frame_directory: str, output_path: str) -> None:
     frames = load_frames(frame_directory)
     height, width = frames[0].shape[:2]
     fps = 24
-    hold_frames = fps * 2
+    hold_frames = fps * 11 // 2
     transition_frames = 12
     writer = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
     if not writer.isOpened():

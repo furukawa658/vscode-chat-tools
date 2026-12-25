@@ -147,7 +147,7 @@ Token-saving estimates are stored in VS Code `globalState` for the current and a
 | Continue a long chat in a fresh session | [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) |
 | Reuse lessons across sessions | [Kioku](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) |
 | Turn repeated corrections into rules | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) |
-| Resume stalled tasks with a credit guard | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) |
+| Resume stalled tasks with a credit guard | [NightCap (formerly Eien)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) |
 | Install the coordinated workflow | [Copilot Chat Power Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) |
 
 ## Requirements and support

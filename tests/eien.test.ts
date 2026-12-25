@@ -5,6 +5,20 @@ import { calculateSessionCreditDelta, hasUnmeasuredCompletedRequest, isBudgetRea
 import { formatStopReport, isSafeApprovalLabel, shouldSendContinuation } from "../src/eien/policy";
 
 describe("eien intervention safety", () => {
+  test("NightCapへ改名しても拡張IDと既存契約を維持する", () => {
+    const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dir, "..", "extensions", "eien", "package.json"), "utf8"));
+    expect(manifest.name).toBe("eien");
+    expect(manifest.version).toBe("0.4.0");
+    expect(manifest.displayName).toStartWith("NightCap");
+    expect(manifest.contributes.commands.map((command: { command: string }) => command.command)).toEqual(["eien.start", "eien.stop", "eien.report"]);
+    expect(Object.keys(manifest.contributes.configuration.properties)).toEqual([
+      "eien.maxHours",
+      "eien.idleSeconds",
+      "eien.maxInterventions",
+      "eien.autoClickApprovals",
+    ]);
+  });
+
   test("Allow Alwaysは自動承認対象にしない", () => {
     expect(isSafeApprovalLabel("Allow")).toBe(true);
     expect(isSafeApprovalLabel("Allow Always")).toBe(false);

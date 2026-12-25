@@ -14,7 +14,7 @@ export const chatLifecycleChoices: ChatLifecycleChoice[] = [
   },
   {
     label: '$(play) Continue unattended work',
-    description: 'Eien: resume stalled chats, enforce limits, and keep rollback checkpoints',
+    description: 'NightCap: resume stalled chats, enforce limits, and keep rollback checkpoints',
     command: 'eien.start',
     extensionId: 'ShunsukeF.eien',
   },

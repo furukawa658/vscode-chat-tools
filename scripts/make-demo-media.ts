@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 
 const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const root = join(import.meta.dir, "..");
+const target = process.argv[2];
 const tempRoot = join(root, "tmp-demo-media");
 const width = 1280;
 const height = 720;
@@ -87,19 +88,20 @@ const frames: Record<string, string[]> = {
   eien: [
     shell("#f97316", "1 / 3  START NIGHT MONITORING", `
       ${label(390, 110, "Command Palette", 24, "#f9fafb", 700)}
-      ${palette("#f97316", "Eien: Start Overnight Monitoring")}
+      ${palette("#f97316", "NightCap: Start Overnight Monitoring")}
       ${rect(470, 222, 650, 215, "#252526", 8, "#3f3f46")}
-      ${label(500, 270, "Limits", 20, "#d4d4d4", 600)}
-      ${label(500, 315, "Idle before resume: 120 seconds", 19, "#fdba74")}
-      ${label(500, 355, "Maximum runtime: 8 hours", 19, "#fdba74")}
-      ${label(500, 395, "Maximum interventions: 20", 19, "#fdba74")}
-    `, "Eien monitoring active"),
+      ${label(500, 270, "This run", 20, "#d4d4d4", 600)}
+      ${label(500, 306, "Credit limit: 50", 19, "#fdba74")}
+      ${label(500, 340, "Idle before resume: 120 seconds", 19, "#fdba74")}
+      ${label(500, 374, "Maximum runtime: 8 hours", 19, "#fdba74")}
+      ${label(500, 408, "Maximum interventions: 20", 19, "#fdba74")}
+    `, "NightCap monitoring active - run credit limit 50"),
     shell("#f97316", "2 / 3  CHECKPOINT AND RESUME", `
       ${label(390, 120, "Overnight timeline", 27, "#f9fafb", 700)}
       ${line(430, 300, 1150, 300, "#64748b", 5)}
       ${[150, 390, 630, 870].map((x, i) => {
         const markerX = 430 + x * 0.7;
-        return `${rect(markerX, 278, 44, 44, i === 3 ? "#dc2626" : "#f97316", 22)}${label(markerX + 22, 342, ["22:00", "01:30", "04:10", "07:00"][i], 18, "#f9fafb", 700)}${label(markerX + 22, 385, ["Start", "Resume", "Resume", "Stop"][i], 17, "#fdba74")}`;
+        return `${rect(markerX, 278, 44, 44, i === 3 ? "#dc2626" : "#f97316", 22)}${label(markerX + 22, 342, ["22:00", "01:30", "04:10", "06:00"][i], 18, "#f9fafb", 700)}${label(markerX + 22, 385, ["Start", "Resume", "Resume", "Stop"][i], 17, "#fdba74")}`;
       }).join("")}
       ${rect(390, 448, 790, 88, "#431407", 8, "#f97316")}
       ${label(420, 485, "Idle chat detected while processing. Continue prompt sent.", 20, "#ffedd5", 600)}
@@ -108,12 +110,13 @@ const frames: Record<string, string[]> = {
     shell("#f97316", "3 / 3  MORNING REPORT", `
       ${label(390, 120, "morning-report.md", 27, "#f9fafb", 700)}
       ${rect(390, 160, 820, 360, "#202124", 9, "#3f3f46")}
-      ${label(425, 210, "# Eien morning report", 22, "#fed7aa", 700)}
-      ${label(425, 258, "- 22:00 Started overnight monitoring", 18, "#d4d4d4")}
-      ${label(425, 297, "- 01:30 Idle while processing; continue prompt sent", 18, "#d4d4d4")}
-      ${label(425, 336, "- 01:30 Checkpoint saved to refs/eien/checkpoint", 18, "#d4d4d4")}
-      ${label(425, 375, "- 07:00 Stopped after reaching the time limit", 18, "#d4d4d4")}
-      ${label(425, 426, "No commit was added to your working branch.", 19, "#fb923c", 600)}
+      ${label(425, 210, "# NightCap morning report", 22, "#fed7aa", 700)}
+      ${label(425, 252, "- 22:00 Started overnight monitoring", 18, "#d4d4d4")}
+      ${label(425, 288, "- 01:30 Continued; checkpoint saved", 18, "#d4d4d4")}
+      ${label(425, 324, "- 04:10 Continued; checkpoint saved", 18, "#d4d4d4")}
+      ${label(425, 360, "- 06:00 Stopped after reaching the 8-hour time limit", 18, "#d4d4d4")}
+      ${label(425, 405, "Stop totals: consumed 8.25 of 50 credits; 2 interventions", 18, "#fed7aa", 600)}
+      ${label(425, 455, "No commit was added to your working branch.", 19, "#fb923c", 600)}
     `, "Morning report ready - review checkpoints before continuing"),
   ],
   ne: [
@@ -154,7 +157,7 @@ const frames: Record<string, string[]> = {
 rmSync(tempRoot, { recursive: true, force: true });
 mkdirSync(tempRoot, { recursive: true });
 
-for (const [name, framesForExtension] of Object.entries(frames)) {
+for (const [name, framesForExtension] of Object.entries(frames).filter(([name]) => !target || name === target)) {
   const extensionDir = name === "ne" ? "ne-memory" : name;
   const outputDir = join(root, "extensions", extensionDir, "images");
   const frameDir = join(tempRoot, name);
@@ -182,6 +185,12 @@ for (const [name, framesForExtension] of Object.entries(frames)) {
   const videoResult = spawnSync("python", [join(root, "scripts", "render-demo-video.py"), frameDir, join(outputDir, "demo.mp4")], { stdio: "inherit" });
   if (videoResult.status !== 0) {
     throw new Error(`${name} video rendering failed`);
+  }
+  if (name === "eien") {
+    const gifResult = spawnSync("python", [join(root, "scripts", "render-demo-gif.py"), frameDir, join(root, "extensions", "eien", "media", "readme", "eien-demo.gif")], { stdio: "inherit" });
+    if (gifResult.status !== 0) {
+      throw new Error("NightCap GIF rendering failed");
+    }
   }
   console.log(`${name}: wrote demo.png and demo.mp4`);
 }

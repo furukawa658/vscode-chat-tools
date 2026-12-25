@@ -15,12 +15,12 @@ For Copilot Chat users who want the coordinated workflow extensions installed to
 
 1. Install with `ext install ShunsukeF.vscode-chat-tools-pack` and reload VS Code if prompted.
 2. Open a trusted workspace and select `CHAT LIFECYCLE` in the status bar or run `Copilot Tools: Open Chat Lifecycle`.
-3. Choose Tsugi to hand off a chat, Eien to continue unattended work, or Ne to turn repeated guidance into reusable rules.
+3. Choose Tsugi to hand off a chat, NightCap to continue unattended work, or Ne to turn repeated guidance into reusable rules.
 
 ## Requirements, privacy, and support
 
 - Requires VS Code 1.105.0 or later.
-- The pack provides one launcher that delegates to Tsugi, Eien, and Ne. Each bundled extension keeps its own requirements and configuration.
+- The pack provides one launcher that delegates to Tsugi, NightCap, and Ne. Each bundled extension keeps its own requirements and configuration.
 - The launcher itself does not read chats or files and does not send input externally. Privacy behavior belongs to each included extension and is documented on its Marketplace page.
 - [Support and bug reports](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
 
@@ -32,7 +32,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | :--- | :--- | :--- | :--- |
 | **Tsugi** | Context handoff | Shows live context usage and carries work into a fresh chat. | Handoff prompts remain unsent for review; split analysis asks before model use. |
 | **Ne** | Reusable rules | Turns repeated corrections into reviewed Copilot instructions. | Includes review and rollback. |
-| **Eien** | Overnight control | Resumes stalled chats and enforces an AI credit limit. | Keeps rollback-ready Git checkpoints. |
+| **NightCap (formerly Eien)** | Overnight control | Resumes stalled chats and enforces an AI credit limit. | Keeps rollback-ready Git checkpoints. |
 | **TaskGate** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |
 | [**Agent Guardians**](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Agent safety guardrails | Blocks secret-file reads, destructive commands, and repeated failures while providing five local MCP Guards. | Hooks require explicit opt-in; reports contain aggregate counts only. |
 | **Yubisashi** | Boundary testing | Extracts exact TypeScript and Zod boundaries and focused Vitest scaffolds. | Skips unsupported values instead of guessing. |
