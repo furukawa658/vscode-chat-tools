@@ -3,14 +3,23 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { calculateSessionCreditDelta, hasUnmeasuredCompletedRequest, isBudgetReached, snapshotSessionCredits } from "../src/eien/budget";
 import { formatStopReport, isSafeApprovalLabel, shouldSendContinuation } from "../src/eien/policy";
+import { compatibilityIssueUrl, formatRunSummary, NightCapRunRecord } from "../src/eien/run-record";
 
 describe("eien intervention safety", () => {
   test("NightCapへ改名しても拡張IDと既存契約を維持する", () => {
     const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dir, "..", "extensions", "eien", "package.json"), "utf8"));
     expect(manifest.name).toBe("eien");
-    expect(manifest.version).toBe("0.4.0");
+    expect(manifest.version).toBe("0.4.1");
     expect(manifest.displayName).toStartWith("NightCap");
-    expect(manifest.contributes.commands.map((command: { command: string }) => command.command)).toEqual(["eien.start", "eien.stop", "eien.report"]);
+    expect(manifest.contributes.commands.map((command: { command: string }) => command.command)).toEqual([
+      "eien.start",
+      "eien.stop",
+      "eien.report",
+      "eien.copySummary",
+      "eien.reportCompatibility",
+      "eien.review",
+      "eien.restoreCheckpoint",
+    ]);
     expect(Object.keys(manifest.contributes.configuration.properties)).toEqual([
       "eien.maxHours",
       "eien.idleSeconds",
@@ -47,6 +56,49 @@ describe("eien intervention safety", () => {
     expect(python).toContain("STATE_ACTIVE");
     expect(applescript).not.toContain('acceptedNames to {"Allow", "Allow Always"');
     expect(applescript).toContain("frontmost is true");
+  });
+});
+
+describe("NightCap run record", () => {
+  const record: NightCapRunRecord = {
+    schemaVersion: 1,
+    runId: "run-1",
+    startedAt: "2026-12-25T22:00:00.000Z",
+    stoppedAt: "2026-12-26T06:00:00.000Z",
+    extensionVersion: "0.4.1",
+    stopReasonCode: "time-limit",
+    consumedCredits: 8.25,
+    interventions: 2,
+    checkpoints: 4,
+  };
+
+  test("要約は完了済み実行の数値記録だけから作る", () => {
+    const summary = formatRunSummary(record);
+    expect(summary).toContain("NightCap 0.4.1");
+    expect(summary).toContain("Stop reason: time-limit");
+    expect(summary).toContain("Saved credits: 8.25");
+    expect(summary).toContain("Interventions: 2");
+    expect(summary).not.toContain(record.runId);
+  });
+
+  test("互換報告URLへMorning Report本文やパスを入れない", () => {
+    const withPrivateText = { ...record, reportText: "C:\\private\\workspace\\morning-report.md" };
+    const url = new URL(compatibilityIssueUrl(withPrivateText, "1.147.0", "win32"));
+    expect(url.searchParams.get("template")).toBe("nightcap-compatibility.yml");
+    expect(url.searchParams.get("stop_reason")).toBe("time-limit");
+    expect(url.searchParams.get("consumed_credits")).toBe("8.25");
+    expect(url.searchParams.get("interventions")).toBe("2");
+    expect(url.searchParams.get("checkpoints")).toBe("4");
+    expect(url.toString()).not.toContain("morning-report");
+    expect(url.toString()).not.toContain("private");
+  });
+
+  test("サーキットブレーカーはcheckpoint前にChatをキャンセルする", () => {
+    const extension = readFileSync(path.resolve(import.meta.dir, "..", "src", "eien", "extension.ts"), "utf8");
+    const cancel = extension.indexOf('await vscode.commands.executeCommand("workbench.action.chat.cancel")');
+    const checkpointAtStop = extension.indexOf('saveCheckpoint(interventions + 1, "stop")');
+    expect(cancel).toBeGreaterThan(-1);
+    expect(checkpointAtStop).toBeGreaterThan(cancel);
   });
 });
 

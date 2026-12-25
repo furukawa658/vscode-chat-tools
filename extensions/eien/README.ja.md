@@ -35,7 +35,9 @@ NightCap（旧称Eien）は、処理中のまま止まったCopilot Chatを再�
 | 停止した処理の再開 | 最後の要求が処理中で、一定時間更新がない場合だけ継続指示を送る。完了済み応答には送らず、判断できない質問は `eien-questions.md` へ書いて他の作業を続けさせる |
 | 巻き戻せる記録 | 開始状態をチェックポイント#0にし、介入状態を `refs/eien/checkpoint` へ保存する。作業ブランチと通常indexは変えない |
 | 承認ボタンの任意操作 | 明示的に有効化した場合だけ、前面のVS Code窓にある一度限りの承認を操作する。`Allow Always` は押さない |
-| 自動停止と手動停止 | 時間、介入回数、実行クレジット予算、手動停止で終了する |
+| 自動停止と手動停止 | 時間、介入回数、実行クレジット予算、手動停止で終了し、最後のチェックポイントを残す |
+| ローカル実行記録 | 停止理由コード、保存済みクレジット消費量、介入数、checkpoint数をNightCapのglobal storage配下`runs`へ保存する |
+| 保護付き復元 | 通常indexを変えず、秘密候補を上書きせず、追加ファイルを削除せずに保存対象だけを復元する |
 | 朝の報告 | 開始、介入、チェックポイント、停止の記録を1つのローカルファイルで開く |
 
 ## 信頼性と制限
@@ -43,7 +45,10 @@ NightCap（旧称Eien）は、処理中のまま止まったCopilot Chatを再�
 - Marketplace ID、コマンドID、`eien.*` 設定、`refs/eien/checkpoint` は互換性のため維持する。公開名だけをNightCapへ変更した。
 - 一時indexを使い、通常indexと現在の作業ブランチは変更しない。
 - チェックポイント#0を開いているGitワークスペース全件で作成できた場合だけ監視を開始する。`.git/index.lock` があれば開始しない。
-- チェックポイントには追跡済み・未追跡ファイルが入る。認証情報や秘密を作業ツリーに残さないこと。
+- 0.4.1以降のcheckpointでは、`.env`、credential、secret、秘密鍵、証明書、認証ストアなどをステージ済み・未追跡を含めて除外する。`.env.example` は保存する。
+- 復元も同じ秘密候補の除外を使う。通常indexを変えず、除外対象を上書きせず、checkpointにない追加ファイルを削除しない。
+- 0.4.0以前のcheckpoint履歴には秘密候補が残り得る。共有前に`refs/eien/checkpoint`を確認し、漏洩した認証情報をローテーションする。ローカルrefは`git update-ref -d refs/eien/checkpoint`で削除し、reflog、clone、backup、保存期限を確認してから未到達オブジェクトを整理する。
+- linked worktreeごとに`refs/worktree/eien/checkpoint`へ保存し、互換用の`refs/eien/checkpoint`も更新する。複数窓ではref更新時に旧値を指定し、古い窓は新しいcheckpointを上書きしない。
 - クレジット上限はローカルに保存された `copilotCredits` を読む。GitHubのリアルタイム請求残高ではない。実行中要求分は保存前に消費されうる。
 - Copilot Chatの保存形式は公開仕様ではない。読めない場合は監視を開始せず、実行中なら停止する。
 - 承認ボタン操作は既定で無効で、有効化時はOSのアクセシビリティ権限が必要である。
@@ -53,8 +58,12 @@ NightCap（旧称Eien）は、処理中のまま止まったCopilot Chatを再�
 | コマンド | 用途 |
 | --- | --- |
 | `NightCap: Start Overnight Monitoring` | 実行ごとのクレジット上限を入力して監視を開始する |
-| `NightCap: Stop Overnight Monitoring` | 現在の実行を止め、集計を記録する |
+| `NightCap: Stop Overnight Monitoring` | 実行を止め、最後のcheckpointと集計を記録する |
 | `NightCap: Open Morning Report` | ローカルの朝の報告を開く |
+| `NightCap: Copy Last Run Summary` | 直近の完了記録から秘密を含まない要約をコピーする |
+| `NightCap: Report Compatibility` | 数値集計と停止理由コードを入れたIssue Formを開く |
+| `NightCap: Review on Marketplace` | Marketplaceのレビュー画面を開く |
+| `NightCap: Restore Last Checkpoint` | 秘密候補と追加ファイルに触れず保存対象を復元する |
 
 | 設定 | 既定値 | 内容 |
 | --- | --- | --- |
@@ -81,6 +90,7 @@ NightCap（旧称Eien）は、処理中のまま止まったCopilot Chatを再�
 ## 問い合わせ
 
 - [NightCapを評価・レビューする](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien&ssr=false#review-details)
-- [問題を報告する](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [互換性の問題を報告する](https://github.com/furukawa658/vscode-chat-tools/issues/new?template=nightcap-compatibility.yml)
 - [リポジトリ](https://github.com/furukawa658/vscode-chat-tools)
+- [変更履歴](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/eien/CHANGELOG.md)
 - ライセンス: MIT

@@ -34,7 +34,7 @@
     "monitoring",
     "nightcap"
   ],
-  "version": "0.4.0",
+  "version": "0.4.1",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -76,6 +76,22 @@
       {
         "command": "eien.report",
         "title": "NightCap: Open Morning Report"
+      },
+      {
+        "command": "eien.copySummary",
+        "title": "NightCap: Copy Last Run Summary"
+      },
+      {
+        "command": "eien.reportCompatibility",
+        "title": "NightCap: Report Compatibility"
+      },
+      {
+        "command": "eien.review",
+        "title": "NightCap: Review on Marketplace"
+      },
+      {
+        "command": "eien.restoreCheckpoint",
+        "title": "NightCap: Restore Last Checkpoint"
       }
     ]
   },
