@@ -35,7 +35,9 @@ For developers who can leave a task running but do not want to watch every stall
 | Resume stalled processing | Continues only when a Chat is still processing and has stopped updating. Finished conversations are left alone, and questions are written to `eien-questions.md` while Copilot moves to other work. |
 | Rollback-ready records | Stores the start state as checkpoint #0, then saves intervention states under `refs/eien/checkpoint`. The work branch and normal index are not changed. |
 | Controlled approval click | When explicitly enabled, clicks only a known one-time approval in the active VS Code window. `Allow Always` is excluded. |
-| Automatic and manual stop | Stops at configured time and intervention limits, the run credit budget, or a manual stop. |
+| Automatic and manual stop | Stops at configured time and intervention limits, the run credit budget, or a manual stop, then saves one final checkpoint. |
+| Local run record | Saves stop reason code, saved-credit total, intervention count, and checkpoint count under NightCap's global storage `runs` directory. |
+| Protected restore | Restores saved snapshot files without changing the normal index, overwriting protected secret-like paths, or deleting extra files. |
 | Morning Report | Opens one local report with start, intervention, checkpoint, and stop information. |
 
 ## Trust and limitations
@@ -43,7 +45,10 @@ For developers who can leave a task running but do not want to watch every stall
 - The Marketplace and internal IDs remain `ShunsukeF.eien`, `eien.*`, and `refs/eien/checkpoint` for compatibility. Only the public product name is NightCap.
 - Checkpoints use a temporary index and do not modify the normal Git index or current work branch.
 - Checkpoint #0 must succeed in every open Git workspace before monitoring starts. If `.git/index.lock` exists, the checkpoint is skipped and the run does not start.
-- Checkpoints include tracked and untracked working-tree content. Do not leave credentials or other secrets in the workspace.
+- New checkpoints exclude likely secret paths such as `.env`, credential or secret files, private keys, certificate files, and credential stores, including staged and untracked files. `.env.example` is retained.
+- Restore uses a temporary index and the same secret-path filter. It does not delete extra files or overwrite protected paths, including protected files present only in an older checkpoint.
+- NightCap 0.4.0 and earlier checkpoint histories may contain secret-like files. Before sharing a repository, inspect `refs/eien/checkpoint`, rotate exposed credentials, then delete the local ref with `git update-ref -d refs/eien/checkpoint`. Review reflogs, clones, backups, and local retention before pruning unreachable objects.
+- Linked worktrees keep separate `refs/worktree/eien/checkpoint` state while `refs/eien/checkpoint` remains as the compatibility alias. Concurrent writers use the old ref value; a stale writer stops instead of overwriting the newer checkpoint.
 - The credit guard reads locally saved `copilotCredits`, not a live GitHub billing balance. An in-flight request can consume credits before the saved value is visible.
 - Copilot Chat's save format is not documented by its publisher. If NightCap cannot read it, monitoring does not start or stops if already running.
 - Approval clicking is off by default and requires OS accessibility access when enabled.
@@ -53,8 +58,12 @@ For developers who can leave a task running but do not want to watch every stall
 | Command | Purpose |
 | --- | --- |
 | `NightCap: Start Overnight Monitoring` | Select the per-run credit budget and start monitoring. |
-| `NightCap: Stop Overnight Monitoring` | Stop the current run and record its totals. |
+| `NightCap: Stop Overnight Monitoring` | Stop the current run, save a final checkpoint, and record its totals. |
 | `NightCap: Open Morning Report` | Open the local morning-report file. |
+| `NightCap: Copy Last Run Summary` | Copy a privacy-bounded summary of the latest completed run. |
+| `NightCap: Report Compatibility` | Open the Issue Form with numeric run totals and the stop reason code. |
+| `NightCap: Review on Marketplace` | Open the NightCap review page. |
+| `NightCap: Restore Last Checkpoint` | Restore saved paths while leaving protected and extra files untouched. |
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -81,6 +90,7 @@ For developers who can leave a task running but do not want to watch every stall
 ## Feedback and support
 
 - [Rate or review NightCap](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien&ssr=false#review-details)
-- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Report a compatibility problem](https://github.com/furukawa658/vscode-chat-tools/issues/new?template=nightcap-compatibility.yml)
 - [Star the repository](https://github.com/furukawa658/vscode-chat-tools)
+- [Changelog](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/eien/CHANGELOG.md)
 - License: MIT

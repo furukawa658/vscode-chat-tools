@@ -70,7 +70,7 @@ async function run() {
 
   const definitions = {
     tsugi: { id: "ShunsukeF.tsugi", commands: ["tsugi.handoff", "tsugi.split"] },
-    eien: { id: "ShunsukeF.eien", commands: ["eien.start", "eien.stop", "eien.report"] },
+    eien: { id: "ShunsukeF.eien", commands: ["eien.start", "eien.stop", "eien.report", "eien.copySummary", "eien.reportCompatibility", "eien.review", "eien.restoreCheckpoint"] },
     "ne-memory": { id: "ShunsukeF.ne-memory", commands: ["ne.measure", "ne.analyze", "ne.undo"] },
     chizu: { id: "ShunsukeF.chizu-mcp", commands: ["chizu.showStatus"] },
     fastmd: { id: "ShunsukeF.fastmd", commands: ["fastmd.open", "fastmd.openSource"] },
