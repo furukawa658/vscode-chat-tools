@@ -66,6 +66,13 @@ console.log("built yubisashi server");
 await build({ entryPoints: ["src/yubisashi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "boundary-guard-mcp-server.js"), minify: true });
 await build({ entryPoints: ["src/kagi/mcp-server.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "secret-guard-mcp-server.js"), minify: true });
 console.log("built Secret Guard server");
+await build({ entryPoints: ["src/shintoghi/hook-runner.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "copilot-hook.cjs"), minify: true });
+console.log("built Agent Guardians Copilot hook");
+const agentGuardPluginScripts = join("plugins", "agent-guardians", "scripts");
+mkdirSync(agentGuardPluginScripts, { recursive: true });
+copyFileSync(join("extensions", "shintoghi", "dist", "copilot-hook.cjs"), join(agentGuardPluginScripts, "copilot-hook.cjs"));
+await build({ entryPoints: ["src/shintoghi/context-mcp-proxy.ts"], bundle: true, platform: "node", format: "cjs", outfile: join("extensions", "shintoghi", "dist", "context-guard-mcp-proxy.cjs"), minify: true });
+console.log("built Agent Guardians Context Guard MCP proxy");
 
 const teratermDist = join("extensions", "teraterm-mcp", "dist");
 mkdirSync(teratermDist, { recursive: true });

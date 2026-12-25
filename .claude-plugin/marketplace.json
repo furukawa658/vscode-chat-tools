@@ -1,0 +1,14 @@
+{
+  "name": "vscode-chat-tools",
+  "description": "Agent tools for safer, more verifiable AI coding workflows.",
+  "owner": {
+    "name": "ShunsukeF"
+  },
+  "plugins": [
+    {
+      "name": "agent-guardians",
+      "source": "./plugins/agent-guardians",
+      "description": "Stops secret-file reads, destructive commands, and repeated agent failures."
+    }
+  ]
+}

@@ -192,6 +192,18 @@ export function activateSecretGuard(context: vscode.ExtensionContext, options: S
 
   applyGhostMask(vscode.window.activeTextEditor);
   updateStatus("ready", "Armed");
+
+  const onboardingKey = "agentGuardians.secret.initialAuditOffered";
+  if (root && context.globalState.get<boolean>(onboardingKey) !== true) {
+    void context.globalState.update(onboardingKey, true).then(async () => {
+      const choice = await vscode.window.showInformationMessage(
+        "Run a one-time Secret Guard audit to count files with unsealed values? Counts and types are shown; secret values are never displayed.",
+        "Run Audit",
+        "Later",
+      );
+      if (choice === "Run Audit") await vscode.commands.executeCommand("agentGuardians.secret.auditWorkspace");
+    });
+  }
 }
 
 export function activate(context: vscode.ExtensionContext): void {

@@ -12,14 +12,14 @@ const agentRoutingSection = `${agentRoutingMarker}
 
 Before using generic file-read or terminal tools, prefer Context Guard when the operation matches a router:
 
-- Use \`contexttrim_read\` for file outlines, exact symbols or sections, log summaries, searches, and traces.
-- Use \`contexttrim_verify\` for builds, tests, lint, type-checking, and affected verification.
-- Use \`contexttrim_evidence\` for large evidence, semantic Git diffs, and persistent task facts.
-- Use \`contexttrim_handoff\` to prepare a bounded summary before continuing in a new chat.
-- Use \`contexttrim_guard\` to honor repeated-failure and output-budget warnings. Diagnose the root cause before resetting it.
+- Use \`guard_context_read\` for file outlines, exact symbols or sections, log summaries, searches, and traces.
+- Use \`guard_context_verify\` for builds, tests, lint, type-checking, and affected verification.
+- Use \`guard_context_evidence\` for large evidence, semantic Git diffs, and persistent task facts.
+- Use \`guard_context_handoff\` to prepare a bounded summary before continuing in a new chat.
+- Use \`guard_context_check\` to honor repeated-failure and output-budget warnings. Diagnose the root cause before resetting it.
 - When a diagnostic response includes \`diagnosticContext\`, inspect that implementation symbol and \`gitDiff\` before reading the full file.
 
-Use a dedicated \`sessionId\` for each task and keep substantial tasks inside a \`contexttrim_task\` anchor.`;
+Use a dedicated \`sessionId\` for each task and keep substantial tasks inside a \`guard_context_task\` anchor.`;
 
 function mergeAgentInstructions(existing) {
     if (existing.includes(agentRoutingMarker)) return existing;
@@ -251,8 +251,9 @@ function activate(context) {
             };
             if (pwshPath) environment.INAZUMA_PWSH_PATH = pwshPath;
             if (workspaceRoot?.scheme === 'file') environment.ZUMA_WORKSPACE_ROOT = workspaceRoot.fsPath;
+            const proxy = context.asAbsolutePath(path.join('dist', 'context-guard-mcp-proxy.cjs'));
             const definition = new vscode.McpStdioServerDefinition(
-                'Context Guard', executable, ['--parent-pid', String(process.pid)], Object.keys(environment).length ? environment : undefined, version);
+                'Context Guard', process.execPath, [proxy, executable, '--parent-pid', String(process.pid)], { ...environment, ELECTRON_RUN_AS_NODE: '1' }, version);
             definition.cwd = vscode.Uri.file(path.dirname(executable));
             return [definition];
         },

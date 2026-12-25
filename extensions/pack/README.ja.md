@@ -27,7 +27,7 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 夜間に処理が止まる。チャットを再開し、Gitのチェックポイントを残す |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示が戻ってくる。一度確認して再利用できるルールにする |
 | TaskGate | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
-| Agent Guardians | 秘密情報、コード構造、コンテキスト、推論、意思決定を5つのGuardで保護する |
+| [Agent Guardians](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | 秘密ファイル読取り、破壊的コマンド、反復失敗を停止し、5つのMCP Guardを提供する |
 | Yubisashi | TypeScriptとZodの境界値を式から算出し、対象テストのひな形を作る |
 | RepoMap MCP | コードベース全体を読む前に地図・節約推定を返し、影響を確認して安全な変更を支援する |
 | JA Biz Lint | 日本語ビジネス文書の読みづらさをローカル診断し、MCPへ修正候補を返す |

@@ -506,7 +506,10 @@ function activate(context) {
   const provider = new VscodeLmProvider();
   context.subscriptions.push(
     vscode2.commands.registerCommand("agentGuardians.decision.openMonitor", () => getOrCreateMonitor()),
-    vscode2.commands.registerCommand("agentGuardians.decision.initRules", initializeRules),
+    vscode2.commands.registerCommand("agentGuardians.decision.initRules", initializeRules)
+  );
+  if (process.env.AGENT_GUARDIANS_UNIFIED_STATUS) return;
+  context.subscriptions.push(
     vscode2.lm.registerTool("decision_review", {
       prepareInvocation(options) {
         return { invocationMessage: `Decision Guard is deliberating: ${options.input.stuckReason.slice(0, 72)}` };

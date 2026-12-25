@@ -73,10 +73,21 @@ await probe(
   ["verify_file", "verify_and_rank_candidates"],
 );
 await probe(
+  "Boundary Guard",
+  process.execPath,
+  [path.join(extensionRoot, "dist", "boundary-guard-mcp-server.js")],
+  ["get_boundary_gaps", "verify_4tier_boundaries", "prune_redundant_tests"],
+);
+await probe(
   "Context Guard",
-  path.join(extensionRoot, "server", runtime.directory, runtime.executable),
-  ["--parent-pid", String(process.pid)],
-  ["contexttrim_task", "contexttrim_verify", "contexttrim_guard", "contexttrim_handoff"],
+  process.execPath,
+  [
+    path.join(extensionRoot, "dist", "context-guard-mcp-proxy.cjs"),
+    path.join(extensionRoot, "server", runtime.directory, runtime.executable),
+    "--parent-pid",
+    String(process.pid),
+  ],
+  ["guard_context_task", "guard_context_verify", "guard_context_check", "guard_context_handoff"],
   { ELECTRON_RUN_AS_NODE: "1", ZUMA_HANDOFF_ENABLED: "true" },
 );
 await probe(

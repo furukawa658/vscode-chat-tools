@@ -27,6 +27,8 @@ const states: GuardianState[] = [
 ];
 
 const actions: GuardianAction[] = [
+  { label: "$(shield) Enable Copilot Enforcement", description: "Block secret-file reads, destructive commands, and repeated failures", guardian: "secret", command: "agentGuardians.installCopilotHooks" },
+  { label: "$(graph) Defense Report", description: "Review operations stopped by Agent Guardians", guardian: "context", command: "agentGuardians.showDefenseReport" },
   { label: "$(lock) Secret Guard", description: "Audit the workspace for unsealed secrets", guardian: "secret", command: "agentGuardians.secret.auditWorkspace" },
   { label: "$(search) Code Guard", description: "Scan the active source file", guardian: "code", command: "agentGuardians.code.scanDocument" },
   { label: "$(target) Boundary Guard", description: "Scan boundary coverage in the active file", guardian: "boundary", command: "agentGuardians.boundary.scanDocument" },

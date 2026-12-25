@@ -34,7 +34,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | **Ne** | Reusable rules | Turns repeated corrections into reviewed Copilot instructions. | Includes review and rollback. |
 | **Eien** | Overnight control | Resumes stalled chats and enforces an AI credit limit. | Keeps rollback-ready Git checkpoints. |
 | **TaskGate** | Bounded delegation | Gives an agent a scoped task and verifies completion evidence. | Pauses for parent decisions. |
-| **Agent Guardians** | Five-Guard safety layer | Protects secrets, code structure, context, reasoning, and decisions. | One unified status bar; destructive command execution remains opt-in. |
+| [**Agent Guardians**](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Agent safety guardrails | Blocks secret-file reads, destructive commands, and repeated failures while providing five local MCP Guards. | Hooks require explicit opt-in; reports contain aggregate counts only. |
 | **Yubisashi** | Boundary testing | Extracts exact TypeScript and Zod boundaries and focused Vitest scaffolds. | Skips unsupported values instead of guessing. |
 | **RepoMap MCP** | Codebase navigation | Returns maps, symbol ranges, dependencies, types, callers, token-saving estimates, and guarded change previews. | Edits are disabled by default and roll back on new errors. |
 | **JA Biz Lint** | Japanese business writing | Shows local readability diagnostics and provides an MCP repair report for agents. | Treats scores as guidance, not proof of authorship. |
@@ -52,6 +52,7 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | When you need... | Extension | Role |
 | :--- | :--- | :--- |
 | Long-term recall across chats | [Kioku](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | Saves and searches lessons from earlier tasks. |
+| Stop secret leaks and repeated agent failures | [Agent Guardians](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Denies protected reads and destructive operations before the agent continues. |
 | Structured test and build diagnostics | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.inazuma-pwsh) | Returns concise failures from supported development tools. |
 | Exact TypeScript and Zod boundaries | [Yubisashi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) | Reviews deterministic boundary matrices and copies focused Vitest scaffolds. |
 
