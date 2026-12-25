@@ -33,7 +33,7 @@ describe("Agent Guardians package contract", () => {
     expect(manifest.name).toBe("shintoghi");
     expect(manifest.publisher).toBe("ShunsukeF");
     expect(manifest.main).toBe("./dist/extension.js");
-    expect(manifest.displayName).toBe("%displayName%");
+    expect(manifest.displayName).toBe("Agent Guardians: AI Guardrails, Context & Testing");
     expect(localization.displayName).toBe("Agent Guardians: Secret & Safety Guardrails for AI Agents");
     expect(localization.description).toBe("Stop your coding agent from leaking secrets and looping on failures.");
     expect(manifest.keywords).toEqual(expect.arrayContaining(["guardrails", "secret-redaction", "dotenv", "agent-loop", "github-copilot"]));

@@ -1,3 +1,5 @@
+[![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.vscode-chat-tools-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.vscode-chat-tools-pack.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 # vscode-chat-tools
 
 Keep Copilot Chat moving: before context runs out, when a task stalls overnight, after repeated corrections, while checking exact test boundaries, and when generated code or impact crosses project boundaries.

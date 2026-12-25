@@ -80,10 +80,16 @@ Your repeated instruction becomes reusable project knowledge instead of another 
 
 | When you need... | Extension | Role |
 | --- | --- | --- |
-| Concise failures instead of raw build and test logs | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.inazuma-pwsh) | Returns focused diagnostics, file sections, and task-scope reminders. |
+| Concise failures instead of raw build and test logs | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Returns focused diagnostics, file sections, and task-scope reminders. |
 | Searchable lessons from past tasks | [Kioku](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | Stores reusable outcomes, causes, and lessons across chats. |
 | A fresh chat before context gets overloaded | [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) | Creates a reviewed handoff prompt for the next chat. |
 | Overnight continuation with a credit limit | [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | Resumes stalled work and stops at the configured budget. |
 | The complete Copilot Chat workflow | [Copilot Chat Power Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Installs all eight included Copilot Chat workflow extensions together. |
 
 Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

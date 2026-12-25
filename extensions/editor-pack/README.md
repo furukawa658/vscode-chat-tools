@@ -39,3 +39,9 @@ Install Fastmd and Block Move together for two focused editing workflows in the 
 Fastmd and Block Move process document content locally inside VS Code. The extension pack itself adds no code, telemetry, or remote services.
 
 Source and bug reports: [GitHub](https://github.com/furukawa658/vscode-chat-tools). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.editor-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

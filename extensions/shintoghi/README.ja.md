@@ -1,6 +1,6 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-![Agent Guardiansが秘密ファイル読取り・破壊的コマンド・反復失敗を停止するデモ](media/agent-guardians-demo.gif)
+![Agent Guardiansが秘密ファイル読取り・破壊的コマンド・反復失敗を停止するデモ](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shintoghi/media/agent-guardians-demo.gif)
 
 # Agent Guardians: AIエージェントの秘密情報と安全ガードレール
 

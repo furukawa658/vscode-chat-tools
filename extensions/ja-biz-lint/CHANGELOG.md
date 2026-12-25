@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- Improve Marketplace discovery with Japanese readability, proofreading, business-writing, and Markdown lint search terms.
+- Add review, issue, and repository feedback links to the Marketplace README.
+
 ## 0.6.1
 
 - Fixed the Marketplace version and install badges to use the active VS Marketplace badge endpoint.

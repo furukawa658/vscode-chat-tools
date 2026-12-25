@@ -4,7 +4,7 @@
   "description": "Trim inactive Windows working-set memory for VS Code in one click, keeping tabs and debug sessions open.",
   "publisher": "ShunsukeF",
   "license": "MIT",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "main": "./dist/extension.js",
   "repository": {
     "type": "git",
@@ -29,7 +29,9 @@
     "working set",
     "language server",
     "extension host",
-    "tsserver"
+    "tsserver",
+    "vscode-memory",
+    "memory-cleanup"
   ],
   "activationEvents": [
     "onStartupFinished"

@@ -29,7 +29,10 @@
     "autonomous",
     "credit-limit",
     "cost-control",
-    "rollback"
+    "rollback",
+    "copilot-automation",
+    "auto-retry",
+    "budget-guard"
   ],
   "version": "0.3.11",
   "activationEvents": [

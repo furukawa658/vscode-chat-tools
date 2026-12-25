@@ -10,6 +10,11 @@ Analysis runs locally in a bundled Rust binary with Lindera's embedded dictionar
 
 Japanese: [README.ja.md](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/README.ja.md)
 
+## New in 0.6.2
+
+- Improve Marketplace discovery for Japanese proofreading, readability, business writing, and Markdown linting.
+- Add direct review, issue, and repository feedback links.
+
 ## New in 0.6.1
 
 - Uses the active VS Marketplace badge endpoint for version and install badges.
@@ -94,3 +99,9 @@ At the end of `/slide`, run `lint_storyline` and `lint_corpus` for content, run 
 - [Third-party notices](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/ja-biz-lint/THIRD_PARTY_NOTICES.md)
 
 Licensed under [MIT](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE).
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ja-biz-lint&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

@@ -37,7 +37,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         process.execPath,
         [serverPath, "--storage", storagePath, ...workspaceRoots.flatMap((workspaceRoot) => ["--workspace", workspaceRoot])],
         { ELECTRON_RUN_AS_NODE: "1", MAKASERU_ALLOWED_CMDS: allowedCommands, MAKASERU_SQL_WASM_PATH: wasmPath, TASKGATE_MAX_AUTO_RETRIES: String(maxAutoRetries), TASKGATE_DIAGNOSTICS_ENABLED: String(diagnosticsEnabled) },
-        "0.4.0",
+        "0.4.1",
       )];
     },
   };

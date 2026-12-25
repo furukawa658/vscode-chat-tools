@@ -2,7 +2,7 @@
   "name": "fastmd",
   "displayName": "Fastmd - Visual Markdown & Japanese PDF",
   "description": "Visually edit Markdown with Git review and create print-quality Japanese A4 PDFs, plus Mermaid, slides, HTML, and PNG export.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",

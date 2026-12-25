@@ -2,7 +2,7 @@
   "name": "ja-biz-lint",
   "displayName": "JA Biz Lint - Business Japanese Readability",
   "description": "MCP quality gate for Japanese business documents: profiles, readability, evidence, rewrite checks, and baseline diffs.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -49,7 +49,9 @@
     "baseline diff",
     "self-repair",
     "rust",
-    "lindera"
+    "lindera",
+    "japanese-linter",
+    "japanese-proofreading"
   ],
   "extensionKind": [
     "ui"

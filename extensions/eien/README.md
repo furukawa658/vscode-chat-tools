@@ -96,9 +96,15 @@ The strict circuit-breaker budget is entered interactively for each run so a pre
 
 | When you need... | Extension | Role |
 | --- | --- | --- |
-| Structured failures instead of raw build logs | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.inazuma-pwsh) | Returns concise build, test, lint, and type-check diagnostics. |
+| Structured failures instead of raw build logs | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Returns concise build, test, lint, and type-check diagnostics. |
 | A fresh chat before context gets overloaded | [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) | Creates a reviewed handoff prompt for the next chat. |
 | Reusable rules from repeated corrections | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | Turns recurring instructions into Copilot rules. |
 | The complete Copilot Chat workflow | [Copilot Chat Power Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack) | Installs all eight included Copilot Chat workflow extensions together. |
 
 Bugs and requests: [GitHub Issues](https://github.com/furukawa658/vscode-chat-tools/issues). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

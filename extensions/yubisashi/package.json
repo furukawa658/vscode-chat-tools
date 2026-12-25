@@ -30,9 +30,13 @@
     "openapi",
     "csharp",
     "mcp",
-    "static-analysis"
+    "static-analysis",
+    "contract-testing",
+    "schema-validation",
+    "api-drift",
+    "database-contract"
   ],
-  "version": "0.2.15",
+  "version": "0.2.16",
   "activationEvents": [
     "onLanguage:typescript",
     "onLanguage:typescriptreact",

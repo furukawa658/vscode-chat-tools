@@ -53,9 +53,15 @@ Keep Copilot work moving: preserve context, resume stalled tasks, automate workf
 | :--- | :--- | :--- |
 | Long-term recall across chats | [Kioku](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.kioku-search) | Saves and searches lessons from earlier tasks. |
 | Stop secret leaks and repeated agent failures | [Agent Guardians](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Denies protected reads and destructive operations before the agent continues. |
-| Structured test and build diagnostics | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.inazuma-pwsh) | Returns concise failures from supported development tools. |
+| Structured test and build diagnostics | [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | Returns concise failures from supported development tools. |
 | Exact TypeScript and Zod boundaries | [Yubisashi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.yubisashi) | Reviews deterministic boundary matrices and copies focused Vitest scaffolds. |
 
 [Japanese README](https://github.com/furukawa658/vscode-chat-tools/blob/main/extensions/pack/README.ja.md)
 
 Source and bug reports: [GitHub](https://github.com/furukawa658/vscode-chat-tools). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

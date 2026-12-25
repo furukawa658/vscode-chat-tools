@@ -2,7 +2,7 @@
   "name": "block-move",
   "displayName": "Block Move - YAML/JSONC Structural Mover",
   "description": "Move YAML sequence items and JSON/JSONC array blocks in the text editor while preserving comments, blank lines, and document style.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "icon": "icon.png",
@@ -29,7 +29,12 @@
     "reorder",
     "comments",
     "formatting",
-    "structural editing"
+    "structural editing",
+    "yaml-editor",
+    "json-editor",
+    "jsonc-editor",
+    "kubernetes",
+    "docker-compose"
   ],
   "activationEvents": [
     "onLanguage:yaml",
@@ -60,10 +65,18 @@
         "viewType": "blockMove.editor",
         "displayName": "Block Move",
         "selector": [
-          { "filenamePattern": "*.json" },
-          { "filenamePattern": "*.jsonc" },
-          { "filenamePattern": "*.yaml" },
-          { "filenamePattern": "*.yml" }
+          {
+            "filenamePattern": "*.json"
+          },
+          {
+            "filenamePattern": "*.jsonc"
+          },
+          {
+            "filenamePattern": "*.yaml"
+          },
+          {
+            "filenamePattern": "*.yml"
+          }
         ],
         "priority": "option"
       }

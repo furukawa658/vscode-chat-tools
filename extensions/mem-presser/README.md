@@ -123,3 +123,9 @@ macOS, Linux, remote workspaces, and WSL extension hosts are not supported.
 ## Private by design
 
 Mempressor runs locally and sends no data off the machine. It reads PIDs, parent PIDs, executable names, and working-set counters for VS Code process trees. It does not inspect source code, document contents, command lines, environment variables, or network activity.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.mem-presser&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)

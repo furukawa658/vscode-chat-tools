@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-guardians",
   "description": "Stops AI agents from reading likely secret files, running destructive commands, and repeating unchanged failures.",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "author": {
     "name": "ShunsukeF",
     "url": "https://github.com/furukawa658"

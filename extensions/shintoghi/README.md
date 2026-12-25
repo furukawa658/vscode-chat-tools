@@ -1,6 +1,6 @@
 [![Marketplace](https://vsmarketplacebadges.dev/version/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![Installs](https://vsmarketplacebadges.dev/installs/ShunsukeF.shintoghi.svg)](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/furukawa658/vscode-chat-tools/blob/main/LICENSE)
 
-![Agent Guardians blocks a secret-file read, a destructive command, or a repeated failure before the agent continues](media/agent-guardians-demo.gif)
+![Agent Guardians blocks a secret-file read, a destructive command, or a repeated failure before the agent continues](https://raw.githubusercontent.com/furukawa658/vscode-chat-tools/main/extensions/shintoghi/media/agent-guardians-demo.gif)
 
 # Agent Guardians: Secret & Safety Guardrails for AI Agents
 
@@ -128,3 +128,9 @@ The extension contributes six MCP providers:
 - A platform-targeted VSIX for Windows x64, macOS x64/arm64, or Linux x64/arm64.
 
 Source and support: [GitHub](https://github.com/furukawa658/vscode-chat-tools). License: MIT.
+
+## Feedback and support
+
+- [Rate or review this extension](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi&ssr=false#review-details)
+- [Report a problem](https://github.com/furukawa658/vscode-chat-tools/issues)
+- [Star the repository](https://github.com/furukawa658/vscode-chat-tools)
