@@ -44,7 +44,7 @@ It resumes only stalled processing, not completed conversations, and it does not
 | Resume stalled chats | When the chat has not updated for a set time (default 120 s) and the last request is still processing, it sends a continue instruction. Finished responses are left alone. |
 | No stopping on questions | The instruction asks Copilot to write questions to `eien-questions.md` and move on to other work. |
 | Rollback-ready records | The start state is saved as checkpoint #0, then each intervention is recorded under `refs/eien/checkpoint`. No work branch or normal index is changed. |
-| Optional approval click | When enabled, Eien uses the OS accessibility API to click a known VS Code approval button. If no button is found or permissions are missing, it sends the normal continuation prompt instead. |
+| Optional approval click | When enabled, Eien uses the OS accessibility API to click a known one-time approval button in the active VS Code window. It never clicks `Allow Always`; if the active window cannot be identified or permissions are missing, it falls back to a continuation prompt. |
 | Automatic stop | Stops at a time limit (default 8 h) or an intervention limit (default 20). |
 | Morning report | Opens one report of the start, interventions, checkpoints, and stop. |
 
@@ -60,8 +60,10 @@ It resumes only stalled processing, not completed conversations, and it does not
 - It does not touch your work branch or your normal Git index. It uses a temporary index and a dedicated `refs/eien/checkpoint` history.
 - Checkpoints are skipped while `.git/index.lock` exists. The start baseline makes rollback to the pre-run state possible.
 - The circuit breaker reads the AI credit value stored in each local Copilot Chat session. It does not read your GitHub billing balance, and an in-flight request can consume credits before its saved value becomes available.
-- At the budget limit, Eien cancels the active request and stops its timer. This prevents Eien from sending approval clicks or continuation prompts after the trip.
-- Approval clicking is disabled by default. Enable `eien.autoClickApprovals` only when you accept the OS accessibility behavior.
+- At the budget limit, Eien cancels the active request and stops its timer. Before every approval fallback or continuation prompt, it rechecks the stopped state.
+- Approval clicking is disabled by default. Enable `eien.autoClickApprovals` only when you accept the OS accessibility behavior. Eien limits the search to the active VS Code window and excludes `Allow Always`.
+- Checkpoint #0 must succeed for every open Git workspace before monitoring starts. If it cannot be created, Eien does not start the timer.
+- Morning Report includes the stop reason, saved-credit delta, and intervention count even for a manual stop.
 - The checkpoint uses `commit-tree` with GPG signing disabled, so hooks and signing prompts cannot freeze overnight work.
 - Checkpoints include untracked files. Do not keep credentials in the working tree.
 

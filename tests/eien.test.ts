@@ -1,5 +1,40 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { calculateSessionCreditDelta, hasUnmeasuredCompletedRequest, isBudgetReached, snapshotSessionCredits } from "../src/eien/budget";
+import { formatStopReport, isSafeApprovalLabel, shouldSendContinuation } from "../src/eien/policy";
+
+describe("eien intervention safety", () => {
+  test("Allow Alwaysは自動承認対象にしない", () => {
+    expect(isSafeApprovalLabel("Allow")).toBe(true);
+    expect(isSafeApprovalLabel("Allow Always")).toBe(false);
+    expect(isSafeApprovalLabel("continue")).toBe(true);
+  });
+
+  test("承認クリック待ち中に停止した場合は継続指示を送らない", () => {
+    expect(shouldSendContinuation(false, false)).toBe(false);
+    expect(shouldSendContinuation(true, true)).toBe(false);
+    expect(shouldSendContinuation(true, false, false)).toBe(false);
+    expect(shouldSendContinuation(true, false)).toBe(true);
+  });
+
+  test("通常停止の報告へ消費量と介入数を残す", () => {
+    expect(formatStopReport("手動停止", 1.25, 3)).toBe("手動停止 消費=1.25 介入=3");
+  });
+
+  test("OS scriptはAllow Alwaysを既定対象にせず前面窓に限定する", () => {
+    const scripts = path.resolve(import.meta.dir, "..", "extensions", "eien", "scripts");
+    const powershell = readFileSync(path.join(scripts, "auto-click.ps1"), "utf8");
+    const python = readFileSync(path.join(scripts, "auto-click.py"), "utf8");
+    const applescript = readFileSync(path.join(scripts, "auto-click.applescript"), "utf8");
+    expect(powershell.split("\n")[1]).not.toContain("Allow Always");
+    expect(powershell).toContain("FocusedElement");
+    expect(python.split("\n").find((line) => line.startsWith("ACCEPTED_NAMES"))).not.toContain("Allow Always");
+    expect(python).toContain("STATE_ACTIVE");
+    expect(applescript).not.toContain('acceptedNames to {"Allow", "Allow Always"');
+    expect(applescript).toContain("frontmost is true");
+  });
+});
 
 describe("eien credit circuit breaker", () => {
   test("開始前からあったリクエストは開始後の増分だけを数える", () => {

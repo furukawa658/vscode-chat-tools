@@ -1,5 +1,5 @@
 on matchesButton(buttonName)
-  set acceptedNames to {"Allow", "Allow Always", "Approve", "Accept", "Continue"}
+  set acceptedNames to {"Allow", "Approve", "Accept", "Continue"}
   return buttonName is in acceptedNames
 end matchesButton
 
@@ -10,6 +10,8 @@ on clickButtonIn(element)
       if elementRole is "AXButton" then
         set buttonName to name of element as text
         if my matchesButton(buttonName) then
+          set frontProcessName to name of first application process whose frontmost is true
+          if frontProcessName is not "Code" and frontProcessName is not "Code - Insiders" then return ""
           perform action "AXPress" of element
           return buttonName
         end if
@@ -26,11 +28,12 @@ end clickButtonIn
 on run
   try
     tell application "System Events"
-      if not (exists process "Code") then return "button-not-found"
-      repeat with codeWindow in (windows of process "Code")
-        set clickedName to my clickButtonIn(codeWindow)
-        if clickedName is not "" then return clickedName
-      end repeat
+      if not (exists process "Code") then return "active-window-unavailable"
+      set frontProcessName to name of first application process whose frontmost is true
+      if frontProcessName is not "Code" then return "active-window-not-vscode"
+      set activeWindow to front window of process "Code"
+      set clickedName to my clickButtonIn(activeWindow)
+      if clickedName is not "" then return clickedName
     end tell
     return "button-not-found"
   on error errorMessage
