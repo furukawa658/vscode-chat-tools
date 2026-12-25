@@ -82,7 +82,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       detail += ` 消費確認失敗=${(error as Error).message}`;
     }
     report(`停止: ${detail}`);
-    vscode.window.showInformationMessage(`Eien停止: ${why}。朝の報告を開く`, "開く").then((p) => p && vscode.commands.executeCommand("eien.report"));
+    vscode.window.showInformationMessage(`NightCap停止: ${why}。朝の報告を開く`, "開く").then((p) => p && vscode.commands.executeCommand("eien.report"));
   };
 
   const saveCheckpoint = (number: number, label: string): boolean => {
@@ -150,7 +150,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       } catch (error) {
         return void (await tripCircuitBreaker(`厳格モード: クレジット消費量を確認できない: ${(error as Error).message}`));
       }
-      bar.text = `$(shield) Eien ${consumed.toFixed(2)}/${creditBudget} AIC`;
+      bar.text = `$(shield) NightCap ${consumed.toFixed(2)}/${creditBudget} AIC`;
       if (isBudgetReached(consumed, creditBudget)) return void (await tripCircuitBreaker(`厳格モード: AIクレジットが予算${creditBudget}へ到達(消費${consumed.toFixed(4)})`));
       if (Date.now() - startedAt > maxHours * 3600_000) return stop(`経過${maxHours}時間の上限`);
       if (interventions >= maxInt) return stop(`介入${maxInt}回の上限`);
@@ -191,12 +191,12 @@ export function activate(ctx: vscode.ExtensionContext) {
   ctx.subscriptions.push(
     { dispose: () => timer && clearInterval(timer) },
     vscode.commands.registerCommand("eien.start", async () => {
-      if (active) return vscode.window.showInformationMessage("Eienはすでに監視中です。");
+      if (active) return vscode.window.showInformationMessage("NightCapはすでに監視中です。");
       if (!dir || !diagnose(dir).ok) return vscode.window.showWarningMessage("チャット保存ファイルを読めないため開始できない。");
       const previousBudget = ctx.globalState.get<number>("eien.nightCreditBudget");
       const input = await vscode.window.showInputBox({
-        title: "Eien: 厳格なAIクレジット予算",
-        prompt: "今夜Eienに使わせるAIクレジット上限を入力する。上限へ到達するとChatをキャンセルして再開を停止する。",
+        title: "NightCap: 厳格なAIクレジット予算",
+        prompt: "今夜NightCapに使わせるAIクレジット上限を入力する。上限へ到達するとChatをキャンセルして再開を停止する。",
         placeHolder: "例: 50",
         value: previousBudget ? String(previousBudget) : undefined,
         validateInput: (value) => {
@@ -218,12 +218,12 @@ export function activate(ctx: vscode.ExtensionContext) {
       interventions = 0;
       if (!saveCheckpoint(0, "baseline")) {
         active = false;
-        return vscode.window.showWarningMessage("チェックポイント#0を作成できないためEien監視を開始しない。");
+        return vscode.window.showWarningMessage("チェックポイント#0を作成できないためNightCap監視を開始しない。");
       }
       runGeneration += 1;
       active = true;
       report(`開始: 厳格なAIクレジット予算=${creditBudget}`);
-      bar.text = `$(shield) Eien 0/${creditBudget} AIC`;
+      bar.text = `$(shield) NightCap 0/${creditBudget} AIC`;
       bar.command = "eien.stop";
       bar.show();
       timer = setInterval(() => tick().catch((error) => report(`監視エラー: ${(error as Error).message}`)), 15000);

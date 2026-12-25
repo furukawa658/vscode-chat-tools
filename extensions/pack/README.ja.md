@@ -12,19 +12,19 @@ Copilot Chatの補助拡張をまとめて導入したい利用者向けであ�
 
 1. `ext install ShunsukeF.vscode-chat-tools-pack`でインストールし、必要ならVS Codeを再読み込みする。
 2. 信頼済みワークスペースを開き、ステータスバーの`CHAT LIFECYCLE`または`Copilot Tools: Open Chat Lifecycle`を実行する。
-3. 引き継ぐ場合はTsugi、停止した処理を再開する場合はEien、繰り返した指示をルール化する場合はNeを選ぶ。
+3. 引き継ぐ場合はTsugi、停止した処理を再開する場合はNightCap、繰り返した指示をルール化する場合はNeを選ぶ。
 
 ## 要件、プライバシー、サポート
 
 - VS Code 1.105.0以降が必要である。
-- PackはTsugi、Eien、Neへ処理を委譲するランチャーを提供する。要件と設定は同梱各拡張に従う。
+- PackはTsugi、NightCap、Neへ処理を委譲するランチャーを提供する。要件と設定は同梱各拡張に従う。
 - Packランチャー自体はチャットやファイルを読まず、入力を外部へ送らない。プライバシーは各同梱拡張のREADMEに記載する。
 - [問い合わせと不具合報告](https://github.com/furukawa658/vscode-chat-tools/issues)。ライセンス: MIT。
 
 | 拡張機能 | こんな場面で使う |
 | --- | --- |
 | [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi) | チャットが長くて重い。作業内容を新しいチャットへ引き継ぐ |
-| [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 夜間に処理が止まる。チャットを再開し、Gitのチェックポイントを残す |
+| [NightCap（旧称Eien）](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien) | 夜間に処理が止まる。チャットを再開し、Gitのチェックポイントを残す |
 | [Ne](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.ne-memory) | 同じ修正指示が戻ってくる。一度確認して再利用できるルールにする |
 | TaskGate | 軽量エージェントへ限定タスクを渡す。不明点は親へ戻し、完了根拠を検証する |
 | [Agent Guardians](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi) | 秘密ファイル読取り、破壊的コマンド、反復失敗を停止し、5つのMCP Guardを提供する |

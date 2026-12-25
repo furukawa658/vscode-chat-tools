@@ -66,7 +66,7 @@
 
 - [Zuma MCP](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.shintoghi): 巨大なビルド・テストログを、必要な失敗箇所と診断だけに絞る
 - [Tsugi](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.tsugi): 長くなったチャットを新しいチャットへ引き継ぐ
-- [Eien](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien): 夜間に止まったチャットを再開させる
+- [NightCap（旧称Eien）](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.eien): 夜間に止まったチャットを再開させる
 - 3つまとめて入れる: [Pack](https://marketplace.visualstudio.com/items?itemName=ShunsukeF.vscode-chat-tools-pack)
 
 不具合・要望は [GitHub](https://github.com/furukawa658/vscode-chat-tools/issues) へ。

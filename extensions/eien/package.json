@@ -1,7 +1,7 @@
 {
   "name": "eien",
-  "displayName": "Eien - Copilot Chat Auto-Continue & Credit Limit",
-  "description": "Auto-continue and approve eligible Copilot Chat prompts overnight (AFK), cap Copilot credits with a strict budget limit, and save Git rollback checkpoints.",
+  "displayName": "NightCap - Copilot Overnight Guard",
+  "description": "Monitor unattended Copilot Chat work, resume stalled tasks, enforce a run credit budget, and save rollback-ready Git checkpoints.",
   "publisher": "ShunsukeF",
   "license": "MIT",
   "main": "./dist/extension.js",
@@ -20,21 +20,21 @@
   "keywords": [
     "copilot-chat",
     "copilot-agent",
-    "copilot-credits",
-    "auto-approve",
-    "auto-continue",
+    "ai-agent",
     "overnight",
-    "afk",
     "unattended",
-    "autonomous",
+    "auto-continue",
     "credit-limit",
-    "cost-control",
+    "budget-guard",
     "rollback",
-    "copilot-automation",
-    "auto-retry",
-    "budget-guard"
+    "checkpoint",
+    "git",
+    "automation",
+    "afk",
+    "monitoring",
+    "nightcap"
   ],
-  "version": "0.3.11",
+  "version": "0.4.0",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -42,7 +42,7 @@
     "configuration": {
       "properties": {
         "eien.maxHours": {
-          "description": "Maximum number of hours Eien may run.",
+          "description": "Maximum number of hours NightCap may run.",
           "default": 8,
           "type": "number"
         },
@@ -52,7 +52,7 @@
           "type": "number"
         },
         "eien.maxInterventions": {
-          "description": "Maximum number of resume prompts Eien may send.",
+          "description": "Maximum number of resume prompts NightCap may send.",
           "default": 20,
           "type": "number"
         },
@@ -62,20 +62,20 @@
           "type": "boolean"
         }
       },
-      "title": "Eien"
+      "title": "NightCap"
     },
     "commands": [
       {
         "command": "eien.start",
-        "title": "Eien: Start Overnight Monitoring"
+        "title": "NightCap: Start Overnight Monitoring"
       },
       {
         "command": "eien.stop",
-        "title": "Eien: Stop Overnight Monitoring"
+        "title": "NightCap: Stop Overnight Monitoring"
       },
       {
         "command": "eien.report",
-        "title": "Eien: Open Morning Report"
+        "title": "NightCap: Open Morning Report"
       }
     ]
   },
