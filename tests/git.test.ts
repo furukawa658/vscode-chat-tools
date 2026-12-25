@@ -55,7 +55,7 @@ describe("checkpoint", () => {
     const changedSecretBlob = g(d, "hash-object", ".env");
     const tmpIndex = join(mkdtempSync(join(tmpdir(), "idx-")), "index");
     const commit = checkpoint(d, "refs/eien/checkpoint", tmpIndex, "eien checkpoint #0 (baseline)");
-    const treeFiles = g(d, "ls-tree", "-r", "--name-only", commit!).split(/\r?\n/);
+    const treeFiles = g(d, "ls-tree", "-r", "-z", "--name-only", commit!).split("\0").filter(Boolean);
 
     expect(treeFiles).not.toContain(".env");
     expect(treeFiles).not.toContain("secrets/staged.txt");
